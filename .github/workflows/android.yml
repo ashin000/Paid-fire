@@ -38,7 +38,7 @@ jobs:
           (cd build && sha256sum LastShore-Web.zip > LastShore-Web.zip.sha256)
       - uses: actions/upload-artifact@v6
         with:
-          name: LastShore-Online
+          name: LastShore-HD
           path: |
             build/LastShore.apk
             build/LastShore.apk.sha256
@@ -55,7 +55,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: LastShore-Online
+          name: LastShore-HD
       - name: Publish Android and web builds
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,5 +63,5 @@ jobs:
           sha256sum -c LastShore.apk.sha256 LastShore-Web.zip.sha256
           gh release create "android-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" LastShore.apk LastShore.apk.sha256 LastShore-Web.zip LastShore-Web.zip.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Last Shore Online #$GITHUB_RUN_NUMBER" \
-            --notes "Android 8+. Play with friends online or use Solo and Free Roam offline. Installs separately from Last Shore Preview. Each Online test build uses a new signing key. Removing an older Online build clears its local progress."
+            --title "Last Shore HD #$GITHUB_RUN_NUMBER" \
+            --notes "Last Shore HD 1.2.0 for Android 8+. New terrain materials, articulated characters, dynamic monsoon weather and projectile physics. Play solo offline or invite friends. This preview installs alongside Last Shore Online with separate progress. Each preview uses a temporary signing key."

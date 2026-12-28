@@ -1,7 +1,7 @@
 const fs=require('node:fs'),esbuild=require('esbuild')
 const src='dist/',dst='build/assets/'
 const read=f=>fs.readFileSync(src+f,'utf8')
-for (const file of fs.readdirSync(src)) if(/(mark\.svg|kumari\.png|LICENSE\.txt)$/.test(file))fs.copyFileSync(src+file,dst+file)
+for (const file of fs.readdirSync(src)) if(/(mark\.svg|kumari\.png|\.jpg|LICENSE\.txt)$/.test(file))fs.copyFileSync(src+file,dst+file)
 let css=read('game.css')
 for (const font of ['anton','barlow','condensed']){
  const data=fs.readFileSync(src+font+'.woff2').toString('base64')

@@ -1,3 +1,4 @@
+import { advanceShots } from '../dist/physics.js'
 import { Match } from '../dist/match.js'
 import { clamp, dist, face, height, openPoint, TAU } from '../dist/island.js'
 
@@ -63,15 +64,20 @@ export class Arena {
     }
     this.clock.updateZone()
     for (const m of [this.clock, ...this.players]) {
+      m.projectiles = this.clock.projectiles
       m.actors = this.actors
       m.harm = (...args) => this.harm(...args)
     }
     this.clock.me = this.actors[0]
   }
   event(i, key, value) {
+    if (key === 'impact') {
+      this.events.push(['impact', -1, round(value.x), round(value.y), round(value.z), value.hit])
+      return
+    }
     if (key === 'fire') {
       const { from, to, struck } = value
-      this.events.push(['shot', from.id, round(to.x), round(to.y), round(to.z), !!struck])
+      this.events.push(['shot', from.id, round(to.x), round(to.y), round(to.z), !!struck, value.speed])
     } else this.events.push([key, i, value])
   }
   input(i, data) {
@@ -148,6 +154,7 @@ export class Arena {
       m.camera(dt)
       if (req.fire || queue.includes('fire')) m.fire()
     }
+    advanceShots(world, dt)
     if (this.coop) world.me = this.actors.find((p) => p.human && p.alive) || world.me
     for (const p of this.actors) {
       if (!p.alive || this.over) continue
@@ -173,6 +180,7 @@ export class Arena {
         round(m?.pitch || 0),
         round(m?.reload || 0),
         round(m?.heal || 0),
+        round(p.vy),
       ]
     })
     const inventory = this.players.map((m) => [

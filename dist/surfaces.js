@@ -1,0 +1,197 @@
+import * as T from './three.js'
+const textures = [
+  'grass',
+  'grass-normal',
+  'road',
+  'road-normal',
+  'shore',
+  'wall',
+  'wall-normal',
+  'roof',
+  'roof-normal',
+  'bark',
+  'wood',
+  'stone',
+  'stone-normal',
+  'canvas',
+  'canvas-normal',
+]
+const groups = {
+  ground: ['grass', 'grass-normal', 'road', 'road-normal', 'shore'],
+  scenery: ['wall', 'wall-normal', 'roof', 'roof-normal', 'bark', 'wood', 'stone', 'stone-normal'],
+  fabric: ['canvas', 'canvas-normal'],
+}
+const key = (s) => 'tex_' + s.replace('-', '_')
+
+// Materials start with the original vertex colors while the scans stream in.
+// Each group becomes visible together so a missing normal never turns a surface black.
+export function scanLibrary(renderer) {
+  const maps = {},
+    ready = {},
+    wet = { value: 0 },
+    clock = { value: 0 }
+  for (const file of textures) maps[file] = { value: null }
+  for (const tag in groups) ready[tag] = { value: 0 }
+  let started = false
+  function load() {
+    if (started) return
+    started = true
+    const loader = new T.TextureLoader()
+    const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+    for (const name of textures) {
+      loader.load(
+        name + '.jpg',
+        (tex) => {
+          tex.wrapS = tex.wrapT = T.RepeatWrapping
+          tex.anisotropy = aniso
+          tex.colorSpace = name.endsWith('normal') ? T.NoColorSpace : T.SRGBColorSpace
+          maps[name].value = tex
+          for (const tag in groups) ready[tag].value = groups[tag].every((k) => maps[k].value) ? 1 : 0
+        },
+        undefined,
+        () => console.warn('Surface unavailable', name),
+      )
+    }
+  }
+  return {
+    load,
+    ready,
+    wet,
+    clock,
+    material(mesh, tag) {
+      const mat = new T.MeshStandardMaterial({
+        vertexColors: true,
+        side: mesh.material.side,
+        roughness: 0.84,
+        metalness: 0,
+      })
+      if (!mesh.geometry.attributes.normal) mesh.geometry.computeVertexNormals()
+      mesh.castShadow = tag !== 'ground'
+      mesh.receiveShadow = true
+      mat.shadowSide = T.DoubleSide
+      mat.customProgramCacheKey = () => tag
+      mat.onBeforeCompile = (shader) => {
+        const vars = groups[tag].map((k) => 'uniform sampler2D ' + key(k) + ';').join('\n')
+        for (const k of groups[tag]) shader.uniforms[key(k)] = maps[k]
+        Object.assign(shader.uniforms, { scans: ready[tag], wet, clock })
+        const attrs =
+          tag === 'ground' ? 'attribute vec2 coverage;' : tag === 'scenery' ? 'attribute float surface;' : ''
+        const varying = 'varying vec3 sPos; varying vec3 sNorm; varying vec2 sCoverage;'
+        const init =
+          tag === 'ground'
+            ? 'sCoverage=coverage;'
+            : tag === 'scenery'
+              ? 'sCoverage=vec2(surface,0.);'
+              : 'sCoverage=vec2(0.);'
+        shader.vertexShader =
+          attrs +
+          '\n' +
+          varying +
+          '\n' +
+          shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            `
+    #include <begin_vertex>
+    sPos=position;sNorm=normal;${init}
+   `,
+          )
+        shader.fragmentShader =
+          vars + '\n' + varying + '\nuniform float scans,wet,clock;\n' + shader.fragmentShader
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <color_fragment>',
+            `
+    #include <color_fragment>
+    vec3 scanNormal=vec3(0.,0.,1.);
+    vec2 scanUV=sPos.xz;
+    float film=wet;
+    if(scans>.5){
+      ${tag === 'ground' ? ground : tag === 'scenery' ? scenery : fabric}
+    }
+   `,
+          )
+          .replace(
+            '#include <roughnessmap_fragment>',
+            `
+    #include <roughnessmap_fragment>
+    roughnessFactor=mix(roughnessFactor,.19,film);
+    diffuseColor.rgb*=1.-film*.23;
+   `,
+          )
+          .replace(
+            '#include <normal_fragment_maps>',
+            `
+    #include <normal_fragment_maps>
+    vec3 pu=dFdx(-vViewPosition),pv=dFdy(-vViewPosition);
+    vec2 du=dFdx(scanUV),dv=dFdy(scanUV);
+    vec3 tangent=cross(pv,normal)*du.x+cross(normal,pu)*dv.x;
+    vec3 bitangent=cross(pv,normal)*du.y+cross(normal,pu)*dv.y;
+    float inv=inversesqrt(max(1.e-14,max(dot(tangent,tangent),dot(bitangent,bitangent))));
+    normal=normalize(normal*max(.3,scanNormal.z)+inv*(tangent*scanNormal.x+bitangent*scanNormal.y));
+   `,
+          )
+      }
+      return mat
+    },
+  }
+}
+
+const ground = `
+ scanUV=sPos.xz*.21;
+ float edge=texture2D(tex_grass,scanUV*.20).g;
+ float path=1.-smoothstep(2.28,3.68,sCoverage.x+edge*.38);
+ float beach=1.-smoothstep(8.,15.,sCoverage.y);
+ vec3 grass=texture2D(tex_grass,scanUV).rgb;
+ vec3 gravel=texture2D(tex_road,scanUV*.93).rgb;
+ vec3 sand=texture2D(tex_shore,scanUV*1.16).rgb;
+ vec3 gn=texture2D(tex_grass_normal,scanUV).xyz*2.-1.;
+ vec3 rn=texture2D(tex_road_normal,scanUV*.93).xyz*2.-1.;
+ scanNormal=mix(gn,rn,max(path,beach));
+ scanNormal.xy*=.63;
+ vec3 meadow=grass*vec3(.89,1.6,.85)+diffuseColor.rgb*.14;
+ vec3 track=gravel*vec3(1.17,.92,.70);
+ vec3 base=mix(mix(meadow,track,path),sand*vec3(2.45,2.27,2.),beach);
+ float variation=.9+.13*sin(.41*sPos.x+.14*sPos.z)+edge*.36;
+ float puddles=smoothstep(.09,.28,texture2D(tex_road,scanUV*.13).g)*path;
+ film*=mix(.22,.96,puddles);
+ vec2 ripple=fract(sPos.xz*1.32)-.5;
+ float wave=sin(49.*length(ripple)-clock*13.);
+ scanNormal.xy=mix(scanNormal.xy,ripple*wave*.15,film*film);
+ diffuseColor.rgb=mix(base*variation,diffuseColor.rgb*.77,.12+.32*smoothstep(38.,140.,length(vViewPosition)));
+`
+const scenery = `
+ vec3 an=abs(sNorm);
+ vec2 uv=an.y>.62?sPos.xz:(an.x>an.z?sPos.zy:sPos.xy);
+ float kind=sCoverage.x;
+ scanUV=uv*.26;
+ if(kind>.5&&kind<1.5){
+  vec3 plaster=texture2D(tex_wall,scanUV).rgb;
+  diffuseColor.rgb*=.42+2.35*plaster;
+  scanNormal=texture2D(tex_wall_normal,scanUV).xyz*2.-1.;
+ }else if(kind>=1.5&&kind<2.5){
+  scanUV=sPos.xz*.208;
+  vec3 tile=texture2D(tex_roof,scanUV).rgb;
+  diffuseColor.rgb=mix(tile*1.62,diffuseColor.rgb,.28);
+  scanNormal=texture2D(tex_roof_normal,scanUV).xyz*2.-1.;
+ }else if(kind>=2.5&&kind<3.5){
+  diffuseColor.rgb=mix(texture2D(tex_stone,scanUV).rgb*1.23,diffuseColor.rgb,.23);
+  scanNormal=texture2D(tex_stone_normal,scanUV).xyz*2.-1.;
+ }else if(kind>=3.5&&kind<4.5){
+  diffuseColor.rgb=mix(texture2D(tex_wood,uv*.74).rgb*1.48,diffuseColor.rgb,.32);
+ }else if(kind>=4.5&&kind<5.5){
+  diffuseColor.rgb=mix(texture2D(tex_bark,uv*vec2(.48,.56)).rgb*1.6,diffuseColor.rgb,.14);
+ }else if(kind>5.5){
+  diffuseColor.rgb*=vec3(.61,.82,.72);
+ }
+ scanNormal.xy*=.6;
+ film*=.35+.47*an.y;
+`
+const fabric = `
+ vec3 n=abs(sNorm);
+ scanUV=(n.y>.65?sPos.xz:(n.x>n.z?sPos.zy:sPos.xy))*3.8;
+ vec3 cloth=texture2D(tex_canvas,scanUV).rgb;
+ diffuseColor.rgb*=.65+clamp(cloth.g*2.8,.08,.87);
+ scanNormal=texture2D(tex_canvas_normal,scanUV).xyz*2.-1.;
+ scanNormal.xy*=.30;
+ film*=.24;
+`

@@ -1,0 +1,41 @@
+LAST SHORE  /  MATERIAL CREDITS
+
+The following scan textures are distributed by Poly Haven under CC0 1.0.
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Grass Ground by Charlotte Baglioni
+https://polyhaven.com/a/grass_ground
+grass.jpg, grass-normal.jpg
+
+Sandy Gravel by Charlotte Baglioni
+https://polyhaven.com/a/sandy_gravel
+road.jpg, road-normal.jpg
+
+Sand 02 by Charlotte Baglioni
+https://polyhaven.com/a/sand_02
+shore.jpg
+
+Plastered Wall 03 by Rob Tuytel
+https://polyhaven.com/a/plastered_wall_03
+wall.jpg, wall-normal.jpg
+
+Clay Roof Tiles by Amal Kumar
+https://polyhaven.com/a/clay_roof_tiles
+roof.jpg, roof-normal.jpg
+
+Palm Bark by Charlotte Baglioni
+https://polyhaven.com/a/palm_bark
+bark.jpg
+
+Denim Fabric by Rob Tuytel
+https://polyhaven.com/a/denim_fabric
+canvas.jpg, canvas-normal.jpg
+
+Rock Face 03 by Dario Barresi, Rico Cilliers
+https://polyhaven.com/a/rock_face_03
+stone.jpg, stone-normal.jpg
+
+Weathered Planks by Dario Barresi, Dimitrios Savva
+https://polyhaven.com/a/weathered_planks
+wood.jpg

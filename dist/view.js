@@ -1,3 +1,6 @@
+import { GRAVITY } from './physics.js'
+import { Climate } from './weather.js'
+import { Ranger } from './ranger.js'
 import { Effects } from './effects.js'
 import { daylight } from './daylight.js'
 import { SoftwareRenderer } from './software.js'
@@ -266,6 +269,16 @@ export class View {
     this.camera = new T.PerspectiveCamera(62, 1, 0.048, 575)
     this.land = scenery(this.scene)
     this.players = Array.from({ length: 16 }, (_, i) => person(this.scene, i))
+    for (const p of this.players) p.classic = [...p.body.children]
+    // Reuse high detail meshes within a limited radius. Faraway actors keep
+    // the lighter rig, including during a crowded co-op match.
+    this.rigs = gl
+      ? [
+          new Ranger(this.players[0].body),
+          ...[0x3585ac, 0xb04632, 0x687759, 0xaf733d, 0x5b758a].map((col) => new Ranger(this.scene, col)),
+        ]
+      : []
+    this.players[0].rig = this.rigs[0]
     this.chute = chute(this.players[0].body)
     this.crates = Object.fromEntries(Object.entries(items).map(([k, o]) => [k, crate(o)]))
     this.drops = group(this.scene)
@@ -282,9 +295,17 @@ export class View {
     this.temp = new T.Vector3()
     this.light = daylight(this.scene, this.renderer)
     this.fx = new Effects(this.scene)
+    this.climate = new Climate(this.scene, !!gl)
   }
   reset() {
     this.fx.reset()
+    this.rigs.forEach((rig) => {
+      rig.reset()
+      rig.owner = null
+    })
+    this.players.slice(1).forEach((p) => {
+      p.rig = null
+    })
     this.players.forEach((p) => {
       p.reset()
       p.body.visible = false
@@ -296,28 +317,108 @@ export class View {
       t.mesh.visible = false
     })
   }
-  resize(quality = 'auto') {
+  resize(quality = 'auto', weather = 'dynamic') {
+    if (this.renderer.isWebGLRenderer && quality === 'high') {
+      const cap = this.renderer.capabilities
+      // The scenery shader needs eight maps and a shadow sampler.
+      if (cap.maxTextures < 9 || (!cap.isWebGL2 && !this.renderer.extensions.has('OES_standard_derivatives')))
+        quality = 'auto'
+    }
+    this.climate.mode = weather
     this.quality = quality
     this.fx.low = quality === 'low'
     let cap = quality === 'low' ? 470000 : quality === 'high' ? 2600000 : 1220000
     let w = innerWidth,
       h = innerHeight
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(cap / (w * h))))
+    this.maxRatio = Math.min(devicePixelRatio, Math.sqrt(cap / (w * h)))
+    this.pixelRatio = this.maxRatio
+    this.windowFrames = this.windowTime = 0
+    this.renderer.setPixelRatio(this.pixelRatio)
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
   }
-  shoot(a, target, struck = false) {
-    const from = this.players[a.id].tip.getWorldPosition(new T.Vector3()),
+  adaptResolution(dt) {
+    if (!this.renderer.isWebGLRenderer || this.quality !== 'high' || this.maxRatio <= 1 || !dt) return
+    // Sample over several seconds. Avoid oscillation or resizing after a single
+    // slow frame while textures compile or the player switches apps.
+    this.windowTime += dt
+    this.windowFrames++
+    if (this.windowTime < 3) return
+    const fps = this.windowFrames / this.windowTime
+    this.windowTime = this.windowFrames = 0
+    const ratio = clamp(
+      this.pixelRatio * (fps < 29 ? 0.84 : fps > 51 ? 1.09 : 1),
+      Math.max(1, 0.58 * this.maxRatio),
+      this.maxRatio,
+    )
+    if (Math.abs(this.pixelRatio - ratio) > 0.02) {
+      this.pixelRatio = ratio
+      this.renderer.setPixelRatio(ratio)
+    }
+  }
+  animateRigs(m, dt) {
+    if (!this.rigs.length) return
+    const high = this.quality === 'high'
+    const near = high
+      ? m.actors
+          .slice(1)
+          .filter((p) => p.alive && dist(p, m.me) < (this.players[p.id].rig ? 36 : 31))
+          .sort((a, b) => dist(a, m.me) - dist(b, m.me))
+          .slice(0, 5)
+      : []
+    for (const rig of this.rigs) {
+      if (!rig.owner || near.includes(rig.owner)) continue
+      this.players[rig.owner.id].rig = null
+      rig.owner = null
+      rig.reset()
+    }
+    for (const p of near) {
+      const actor = this.players[p.id]
+      if (actor.rig) continue
+      const rig = this.rigs.find((r, i) => i > 0 && !r.owner)
+      rig.owner = p
+      actor.body.add(rig.root)
+      actor.rig = rig
+    }
+    for (const p of m.actors) {
+      const { rig, classic } = this.players[p.id]
+      const active = high && !!rig
+      for (const child of classic) child.visible = !active
+      if (!rig) continue
+      rig.root.visible = active
+      if (!active) continue
+      rig.update(
+        p,
+        p === m.me
+          ? m
+          : {
+              time: m.time,
+              descent: false,
+              pitch: p.pitch || 0,
+              gun: p.gun,
+              zoom: 0,
+              reload: p.reload,
+              heal: p.heal,
+            },
+        dt,
+      )
+    }
+  }
+  shoot(a, target, speed) {
+    const model = this.players[a.id]
+    const tip = model.rig?.root.visible ? model.rig.gun.tip : model.tip
+    const from = tip.getWorldPosition(new T.Vector3()),
       to = new T.Vector3(target.x, target.y, target.z)
     let t = this.traces.find((o) => o.ttl <= 0) || this.traces[0],
       ob = t.mesh
     this.fx.shot(a, from)
-    t.ttl = t.life = clamp(from.distanceTo(to) / 480, 0.062, 0.21)
+    t.flight = from.distanceTo(to) / (speed || 445)
+    t.ttl = t.life = clamp(t.flight, 0.065, 0.65)
     t.from = from
     t.to = to
-    t.struck = struck
-    t.hit = struck || from.distanceTo(to) < 124
+    t.drop = 0.5 * GRAVITY * t.flight * t.flight
+
     ob.visible = true
     ob.material.color.set(a.id ? 0xff9e40 : 0xffe7a1)
     ob.position.copy(from).lerp(to, 0.5)
@@ -339,7 +440,11 @@ export class View {
     cam.rotation.set(c.pitch + this.fx.recoil * (m.zoom ? 0.45 : 1), -c.yaw, this.fx.bank, 'YXZ')
     cam.fov = c.fov
     cam.updateProjectionMatrix()
-    this.land(m.time, cam, m.zone)
+    this.adaptResolution(dt)
+    this.animateRigs(m, dt)
+    this.climate.update(m, dt, this.quality)
+    this.fx.wet = m.weather.rain > 0.4 && !m.weather.sheltered
+    this.land(m.time, cam, m.zone, m.weather)
     this.light(m, this.quality)
     this.chute.visible = m.descent
     this.chute.rotation.z = Math.sin(m.time * 1.91) * 0.057
@@ -360,15 +465,19 @@ export class View {
     }
     for (let t of this.traces)
       if (t.ttl > 0) {
-        const head = clamp(1 - t.ttl / t.life + 0.29, 0, 1),
-          tail = Math.max(0, head - 0.28)
-        t.mesh.position.copy(t.from).lerp(t.to, (head + tail) * 0.5)
-        t.mesh.scale.z = (head - tail) * t.from.distanceTo(t.to)
+        const head = clamp(1 - t.ttl / t.life + Math.min(0.3, 0.017 / t.life), 0, 1)
+        const tail = Math.max(0, head - Math.min(0.29, 0.018 / t.life))
+        const start = t.mesh.position.copy(t.from).lerp(t.to, tail)
+        const end = this.temp.copy(t.from).lerp(t.to, head)
+        start.y -= t.drop * tail * tail
+        end.y -= t.drop * head * head
+        t.mesh.scale.z = start.distanceTo(end)
+        start.lerp(end, 0.5)
+        t.mesh.lookAt(end)
         t.mesh.material.opacity = 0.93 * clamp(t.ttl / 0.043, 0, 1)
         t.ttl -= dt
-        t.mesh.visible = t.ttl > 0
-        if (t.ttl <= 0 && t.hit) this.fx.impact(t.to, t.struck)
-      }
+        t.mesh.visible = true
+      } else t.mesh.visible = false
     this.renderer.render(this.scene, cam)
   }
 }

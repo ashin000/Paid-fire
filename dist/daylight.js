@@ -1,90 +1,13 @@
+import { canopy } from './canopy.js'
+import { scanLibrary } from './surfaces.js'
 import * as T from './three.js'
 import { randomStream, height, shore, roadDist, inside } from './island.js'
-
-// A repeatable tile packs fine grit, broad mottling and wind noise in three
-// channels. Mip maps keep the distant terrain stable during the parachute drop.
-function surfaceTile() {
-  const random = randomStream(1543),
-    n = 256,
-    pixels = new Uint8Array(n * n * 4)
-  const grid = Float32Array.from({ length: 32 * 32 }, random)
-  function noise(x, y) {
-    const i = x | 0,
-      j = y | 0,
-      at = (a, b) => grid[(a & 31) + 32 * (b & 31)]
-    const a = x - i,
-      b = y - j
-    return (
-      ((1 - a) * at(i, j) + a * at(i + 1, j)) * (1 - b) + ((1 - a) * at(i, j + 1) + a * at(i + 1, j + 1)) * b
-    )
-  }
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < n; i++) {
-      const k = (j * n + i) * 4
-      pixels[k] = random() * 255
-      pixels[k + 1] = noise(i * 0.125, j * 0.125) * 255
-      pixels[k + 2] = noise(i * 0.25, j * 0.5) * 255
-      pixels[k + 3] = 255
-    }
-  const map = new T.DataTexture(pixels, n, n)
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.minFilter = T.LinearMipmapLinearFilter
-  map.magFilter = T.LinearFilter
-  map.generateMipmaps = true
-  map.anisotropy = 2
-  map.needsUpdate = true
-  return map
-}
-
-function sunlit(mesh, tile, terrain) {
-  const mat = new T.MeshLambertMaterial({ vertexColors: true, side: mesh.material.side })
-  if (!mesh.geometry.attributes.normal) mesh.geometry.computeVertexNormals()
-  mat.shadowSide = T.DoubleSide
-  if (tile) {
-    mat.customProgramCacheKey = () => (terrain ? 'dunes' : 'island')
-    mat.onBeforeCompile = (shader) => {
-      shader.uniforms.grit = { value: tile }
-      shader.vertexShader =
-        'varying vec3 worldPoint;\n' +
-        shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          '#include <begin_vertex>\nworldPoint=position;',
-        )
-      shader.fragmentShader =
-        'varying vec3 worldPoint;uniform sampler2D grit;\n' +
-        shader.fragmentShader.replace(
-          '#include <color_fragment>',
-          `
-    #include <color_fragment>
-    vec2 st=worldPoint.xz+worldPoint.y*vec2(.73,.32);
-    vec3 grain=texture2D(grit,st*.088).rgb-.5;
-    vec3 tint=texture2D(grit,st*.013).rgb-.5;
-    ${
-      terrain
-        ? `
-    float green=smoothstep(-.02,.11,diffuseColor.g-diffuseColor.r);
-    float mottled=1.+grain.r*.34+grain.b*.21+tint.g*.29+tint.b*.18;
-    diffuseColor.rgb*=mottled*mix(vec3(1.,.94,.90),vec3(.76,.89,.84),green);
-    diffuseColor.rgb+=vec3(.052,.036,.006)*green*tint.g;
-    `
-        : `
-    diffuseColor.rgb*=1.+grain.r*.13+grain.b*.085+tint.g*.10;
-    `
-    }
-   `,
-        )
-    }
-  }
-  mesh.castShadow = !terrain
-  mesh.receiveShadow = true
-  return mat
-}
 
 // Sparse clumps are generated once per terrain cell. Only nearby cells draw.
 function meadow(scene) {
   const random = randomStream(9564),
     cells = []
-  const material = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true })
+  const material = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   const clock = { value: 0 }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.breeze = clock
@@ -107,13 +30,13 @@ function meadow(scene) {
         tints = [],
         tips = []
       if (shore(cx, cz) < -6) continue
-      for (let j = 0; j < 140; j++) {
+      for (let j = 0; j < 240; j++) {
         const x = cx + (random() - 0.5) * 24,
           z = cz + (random() - 0.5) * 24
         if (roadDist(x, z) < 3.5 || shore(x, z) < 13 || inside(x, z)) continue
         const y = height(x, z) - 0.058,
           h = 0.12 + random() * 0.27
-        const col = new T.Color([0x708e32, 0x87ab42, 0xb0b94b, 0xa1bb43, 0xc9c451][j % 5])
+        const col = new T.Color([0x708e32, 0x87ab42, 0x889d33, 0x97b143, 0xadb351][j % 5])
         for (let k = 0; k < 4; k++) {
           const a = random() * 6.28,
             dx = Math.cos(a),
@@ -139,7 +62,9 @@ function meadow(scene) {
       geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
       geo.setAttribute('color', new T.Float32BufferAttribute(tints, 3))
       geo.setAttribute('tip', new T.Float32BufferAttribute(tips, 1))
+      geo.computeVertexNormals()
       const grass = new T.Mesh(geo, material)
+      grass.receiveShadow = true
       grass.visible = false
       scene.add(grass)
       cells.push({ grass, cx, cz })
@@ -163,20 +88,29 @@ export function daylight(scene, renderer) {
   light.shadow.normalBias = 0.038
   light.shadow.radius = 2
   renderer.shadowMap.type = T.PCFSoftShadowMap
-  const tile = surfaceTile(),
+  const scans = scanLibrary(renderer),
     pairs = []
   scene.traverse((obj) => {
     if (!obj.isMesh || !obj.material.vertexColors || obj.material.transparent || !obj.material.fog) return
     const terrain = obj.name === 'ground'
-    const prop = terrain || obj.name === 'scenery'
-    pairs.push([obj, obj.material, sunlit(obj, prop ? tile : null, terrain)])
+
+    pairs.push([
+      obj,
+      obj.material,
+      scans.material(obj, terrain ? 'ground' : obj.name === 'scenery' ? 'scenery' : 'fabric'),
+    ])
   })
+  const trees = canopy(scene)
   const grass = meadow(scene)
   const shade = scene.getObjectByName('shade')
+  const tint = new T.Color()
   let current
   return (m, quality) => {
     const high = quality === 'high'
+    scans.clock.value = m.time
+    scans.wet.value = m.weather?.wet || 0
     if (quality !== current) {
+      if (high) scans.load()
       renderer.shadowMap.enabled = high
       light.visible = fill.visible = high
       for (const [obj, base, lit] of pairs) obj.material = high ? lit : base
@@ -188,7 +122,13 @@ export function daylight(scene, renderer) {
     const z = Math.round((cam.z - Math.cos(cam.yaw) * 8) * 8) / 8
     const y = height(x, z)
     light.target.position.set(x, y, z)
-    light.position.set(x + 36, y + 59, z - 50)
+    const { rain, dusk, flash } = m.weather
+    light.color.setHex(0xffe6c7).lerp(tint.setHex(0xffa251), dusk).lerp(tint.setHex(0xd0e8ff), rain)
+    fill.color.setHex(0xe1f1ff).lerp(tint.setHex(0xb2b1dc), dusk).lerp(tint.setHex(0xbacbdd), rain)
+    light.intensity = 2.22 - 0.33 * dusk - 1.77 * rain
+    fill.intensity = 2.26 - 0.52 * dusk - 0.36 * rain + flash * 1.8
+    light.position.set(x + 36, y + 49 - dusk * 36, z - 56)
     grass(cam.x, cam.z, m.time, high)
+    trees(m.time, high, m.weather?.wet || 0)
   }
 }

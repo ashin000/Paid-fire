@@ -1,4 +1,4 @@
-# Last Shore
+# Last Shore HD
 
 [Play Last Shore online](https://last-shore.ashinravindran4.workers.dev/) · [Download Android builds](https://github.com/ashin000/Paid-fire/releases)
 
@@ -22,9 +22,19 @@ Open [localhost on port 5173](http://localhost:5173) in a browser. The game uses
 
 [Android APK runs](https://github.com/ashin000/Paid-fire/actions/workflows/android.yml) · [Download a published preview](https://github.com/ashin000/Paid-fire/releases)
 
-The **Android APK** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Online** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
+The **Android APK** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-HD** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
 
-**Last Shore Online** targets Android 8+ with an updated Android System WebView. The app installs alongside the previous Last Shore Preview. Each CI run signs with a new temporary test key. Replacing an older **Online** build requires removing it, which clears that build’s local progress. The only Android permission is internet access. Both solo modes work offline.
+**Last Shore HD 1.2.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous HD preview, which erases that preview’s local progress. The only Android permission is internet access. Both solo modes work offline, including all surface textures.
+
+## Graphics and movement
+
+- **Settings → Graphics → Ultra · HD** enables photographic textures, normal maps, moving shadows, wind in the trees and detailed characters near the camera. On high-density screens, the 3D render resolution adjusts to sustained frame times while the HUD stays sharp. Choose **Balanced** or **Performance** to reduce GPU load.
+- **Settings → Weather** cycles through daylight, sunset and a monsoon over 150 seconds in **Dynamic** mode. Select **Clear sky**, **Sunset** or **Monsoon** for a fixed look. Rain changes the fog, water, surface shine, footstep spray and ambient sound. Taking shelter under a roof quiets the rain. Weather is visual and audible, so players using different settings share the same movement rules.
+- The simulation uses metres and seconds. Jumps use gravity of 9.81 m/s². A parachute uses quadratic drag. Ground slope and surface type affect movement. Nearby characters bend their knees and elbows to position their feet on the slope and their hands on the weapon.
+- Rounds have travel time, drag and gravity. Shots test the path between frames for cover and moving players. Aim ahead of moving targets at distance. The room server calculates damage for online matches.
+- The game has a stylized 3D look. Full lighting and weather effects need a capable WebGL device. The software renderer keeps the game playable with simpler graphics.
+
+## Build an Android preview
 
 To build locally on Linux, install Node.js 22, JDK 17 or 21, OpenSSL, zip, unzip, and Android SDK Platform 35 with Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK folder and run these commands from the project root.
 
@@ -79,11 +89,11 @@ Run `npm test` to check gameplay, the match outcome, asset loading, scene geomet
 | --- | --- |
 | `island.js` | Terrain, buildings, collisions, sight lines and route planning |
 | `match.js` | Bot decisions, safe zones, weapons, pickups and the player camera |
-| `scenery.js`, `view.js` | Island meshes, shaders, rigged characters, animations and effects |
+| `scenery.js`, `view.js`, `ranger.js` | Island meshes, articulated character animation and rendering |
+| `physics.js` | Ground traction, gravity and projectile collision shared with the server |
+| `daylight.js`, `surfaces.js`, `canopy.js`, `weather.js` | Surface maps, light, vegetation, rain and the weather cycle |
 | `software.js` | Automatic CPU rendering when the browser cannot create a WebGL context |
 | `app.js`, `graphics.js` | Controls, sound effects, profile, lobby, compass and map |
-
-High graphics uses WebGL sunlight and moving shadows, textured surfaces, drifting clouds, wind-blown grass and reflective water. Change **Settings → Graphics** to **Balanced** or **Performance** on slower phones. The software fallback keeps the scene playable at reduced resolution with simpler lighting.
 
 ## Room server
 
@@ -97,6 +107,7 @@ The Worker uses a `ROOMS` Durable Object namespace bound to `IslandRoom` (SQLite
 
 ## Credits
 
+- [Texture credits and original scans](dist/materials-LICENSE.txt) from Poly Haven.
 - Three.js r160, distributed under the [MIT license](dist/three-LICENSE.txt).
 - [Anton](dist/anton-LICENSE.txt), [Barlow](dist/barlow-LICENSE.txt) and [Barlow Condensed](dist/barlow-condensed-LICENSE.txt), distributed under the SIL Open Font License.
 - The lobby uses an original AI-generated illustration. The 3D landscape, characters, items, symbols and sound effects are generated in code.

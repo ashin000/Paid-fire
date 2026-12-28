@@ -1,5 +1,6 @@
+import { move } from './physics.js'
 import { Match } from './match.js'
-import { TAU, clamp, diff, dist, mix, sees, stepActor } from './island.js'
+import { TAU, clamp, diff, dist, mix, sees } from './island.js'
 export const ORIGIN = 'https://last-shore.ashinravindran4.workers.dev'
 export function roomCode(input) {
   let text = (input || '').trim()
@@ -70,7 +71,7 @@ export class OnlineMatch extends Match {
     this.zone = packet.zone
     this.alive = 0
     packet.actors.forEach((row, i) => {
-      const [x, y, z, yaw, hp, armor, kills, run, walk, noise, gun, pitch, reload, heal] = row
+      const [x, y, z, yaw, hp, armor, kills, run, walk, noise, gun, pitch, reload, heal, vy] = row
       const p = this.slots[i]
       p.pose = { x, y, z, yaw, pitch, run, walk }
       if (initial || dist(p, p.pose) > 3.4) Object.assign(p, p.pose)
@@ -81,17 +82,19 @@ export class OnlineMatch extends Match {
           this.angle = yaw
           this.pitch = pitch
         }
+        p.vy = vy || 0
         Object.assign(this, { gun, reload, heal })
       }
     })
     const [a, b, reserve, kits, boost, zoom, shots, hits] = packet.inventory[this.slot]
     Object.assign(this, { mags: [a, b], reserve, kits, boost, zoom, shots, hits })
     for (const i of packet.taken) this.loot[i].taken = true
-    for (const [key, i, value, y, z, struck] of packet.events) {
+    for (const [key, i, value, y, z, struck, speed] of packet.events) {
       const p = this.slots[i]
-      if (key === 'shot') {
+      if (key === 'impact') this.events('impact', { x: value, y, z, hit: struck })
+      else if (key === 'shot') {
         p.flash = 0.077
-        this.events('fire', { from: p, to: { x: value, y, z }, struck })
+        this.events('fire', { from: p, to: { x: value, y, z }, struck, speed })
       } else if (key === 'down') this.events('elimination', { p, attacker: this.slots[value], left: y })
       else if (i === this.slot) this.events(key, value)
     }
@@ -114,9 +117,8 @@ export class OnlineMatch extends Match {
         z = ctrl.z || 0,
         s = Math.sin(this.angle),
         c = Math.cos(this.angle)
-      const d =
-        (dt * (this.heal ? 2 : this.zoom ? 3.7 : ctrl.sprint ? 9.3 : 7.15)) / Math.max(1, Math.hypot(x, z))
-      if (x || z) stepActor(me, (x * c + z * s) * d, (x * s - z * c) * d)
+      const d = (this.heal ? 2 : this.zoom ? 3.7 : ctrl.sprint ? 9.3 : 7.15) / Math.max(1, Math.hypot(x, z))
+      move(me, (x * c + z * s) * d, (x * s - z * c) * d, dt)
     }
     for (const p of this.actors) {
       p.flash = Math.max(0, p.flash - dt)

@@ -41,6 +41,7 @@ const mime = {
   js: 'text/javascript',
   svg: 'image/svg+xml',
   png: 'image/png',
+  jpg: 'image/jpeg',
   woff2: 'font/woff2',
   txt: 'text/plain',
 }
@@ -63,7 +64,7 @@ export default {
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(new Request(url, request))
     }
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1)
-    if (!/^[\w-]+\.(html|js|css|woff2|svg|png|txt)$/.test(file))
+    if (!/^[\w-]+\.(html|js|css|woff2|svg|png|jpg|txt)$/.test(file))
       return new Response('Not found', { status: 404 })
     const source = 'https://raw.githubusercontent.com/ashin000/Paid-fire/' + env.REVISION + '/dist/' + file
     const res = await fetch(source, {

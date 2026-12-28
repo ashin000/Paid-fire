@@ -41,12 +41,12 @@ export class Effects {
         a.y + 0.035,
         a.z + z * 0.18,
         x * v,
-        0.24 + random() * 0.5,
+        this.wet ? 0.4 + random() * 1.22 : 0.24 + random() * 0.5,
         z * v,
         0.04 + random() * 0.05,
         0.29 + random() * 0.31,
         'dust',
-        0xdac493,
+        this.wet ? 0xb7d9ed : 0xdac493,
       )
     }
     if (hard) this.drop = 0.125
@@ -125,7 +125,7 @@ export class Effects {
       }
       const shell = p.kind === 'shell',
         spark = p.kind === 'spark'
-      if (spark || shell) p.vy -= dt * 12.7
+      if (spark || shell) p.vy -= dt * 9.81
       else {
         p.vx *= Math.exp(-dt * 4)
         p.vz *= Math.exp(-dt * 4)

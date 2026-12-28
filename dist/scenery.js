@@ -28,10 +28,13 @@ export class Batch {
   constructor() {
     this.v = []
     this.c = []
+    this.kinds = []
+    this.layer = 0
   }
   tri(a, b, d, col, light = 1) {
     const c = color(col)
     this.v.push(...a, ...b, ...d)
+    this.kinds.push(this.layer, this.layer, this.layer)
     let r = c.r * light,
       g = c.g * light,
       blue = c.b * (0.18 + 0.82 * light)
@@ -90,7 +93,8 @@ export class Batch {
     let g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(this.v, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3))
-    this.v.length = this.c.length = 0
+    g.setAttribute('surface', new T.Float32BufferAttribute(this.kinds, 1))
+    this.v.length = this.c.length = this.kinds.length = 0
     return new T.Mesh(g, material || new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }))
   }
 }
@@ -108,6 +112,7 @@ function landColor(x, z, h, s) {
 function terrain(scene) {
   const pos = [],
     colors = [],
+    coverage = [],
     indices = [],
     n = 218,
     step = 1.7
@@ -126,6 +131,7 @@ function terrain(scene) {
           1.15,
         )
       pos.push(x, h, z)
+      coverage.push(Math.min(15, roadDist(x, z)), s)
       colors.push(col.r * light, col.g * light, col.b * light)
       let k = j * (n + 1) + i
       if (i < n && j < n && s > -5) indices.push(k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2)
@@ -133,6 +139,7 @@ function terrain(scene) {
   const t = new T.BufferGeometry()
   t.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   t.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  t.setAttribute('coverage', new T.Float32BufferAttribute(coverage, 2))
   t.setIndex(indices)
   const floor = new T.Mesh(t, new T.MeshBasicMaterial({ vertexColors: true }))
   floor.name = 'ground'
@@ -149,9 +156,9 @@ function atmosphere(scene) {
       depthWrite: false,
       vertexShader:
         'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      uniforms: { t: { value: 0 } },
+      uniforms: { t: { value: 0 }, rain: { value: 0 }, dusk: { value: 0 }, flash: { value: 0 } },
       fragmentShader: `varying vec3 v;
-uniform float t;
+uniform float t,rain,dusk,flash;
 float hash(vec2 p) {
   vec3 p3=fract(vec3(p.xyx)*.1031);
   p3+=dot(p3,p3.yzx+33.33);
@@ -168,18 +175,20 @@ float clouds(vec2 uv){
 void main(){
  vec3 d=normalize(v);
  float h=max(0.,d.y);
- vec3 sunDir=normalize(vec3(.42,.32,-.83));
+ vec3 sunDir=normalize(vec3(.42,.38-dusk*.28,-.83));
  float sun=max(0.,dot(d,sunDir));
  vec3 sky=mix(vec3(1.,.89,.71),vec3(.38,.76,.89),smoothstep(.0,.32,h));
  sky=mix(sky,vec3(.076,.36,.68),smoothstep(.19,.93,h));
+ sky=mix(sky,mix(vec3(1.,.56,.28),vec3(.12,.18,.39),smoothstep(.005,.61,h)),dusk);
  sky+=vec3(.34,.18,.045)*pow(sun,10.)+vec3(.40,.33,.22)*pow(sun,120.);
  vec2 uv=(d.xz/(.09+h))*2.4+vec2(.009*t,.004*t);
  float cloud=clouds(uv);
  float edge=smoothstep(.45,.66,cloud)*smoothstep(.015,.16,h);
  vec3 mist=mix(vec3(1.,.967,.87),vec3(.70,.78,.85),smoothstep(.53,.8,cloud));
  mist+=vec3(.19,.11,.055)*pow(sun,8.);
- sky=mix(sky,mist,edge*.91);
+ sky=mix(sky,mix(mist,vec3(.91,.55,.42),dusk*.62),edge*.91);
  sky+=vec3(.65,.58,.41)*pow(sun,700.)+vec3(1.)*smoothstep(.9994,.9996,sun);
+ sky=mix(sky,mix(vec3(.55,.66,.73),vec3(.095,.16,.26),h*.45+cloud*.69)+flash*.35,rain*.98);
  gl_FragColor=vec4(sky,1.);
 }
 `,
@@ -189,12 +198,15 @@ void main(){
   sky.renderOrder = -2
   scene.add(sky)
   const sea = new T.Mesh(
-    new T.PlaneGeometry(1250, 1250),
+    new T.PlaneGeometry(1250, 1250, 144, 144),
     new T.ShaderMaterial({
-      uniforms: { time: { value: 0 } },
-      vertexShader:
-        'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-      fragmentShader: `varying vec3 w;uniform float time;
+      uniforms: { time: { value: 0 }, dusk: { value: 0 }, rain: { value: 0 } },
+      vertexShader: `varying vec3 w;uniform float time,rain;void main(){
+      w=(modelMatrix*vec4(position,1.)).xyz;
+      float swell=sin(w.x*.22+w.z*.18+time*1.5)+.6*cos(w.z*.26-time*1.14);
+      w.y+=swell*(.16+.38*rain)*smoothstep(138.,198.,length(w.xz));
+      gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+      fragmentShader: `varying vec3 w;uniform float time,dusk,rain;
    void main(){
      float s=length(w.xz);float a=atan(w.z,w.x);
      float coast=s-158.-10.*sin(3.*a+1.)-6.*cos(6.*a+.2)-4.*sin(10.*a);
@@ -203,11 +215,13 @@ void main(){
      float ripples=sin(w.x*4.3+time*1.8+sin(w.z*2.9))*sin(w.z*5.7-time*1.5+k);
      vec3 n=normalize(vec3(k*.06,1.,ripples*.21));
      vec3 eye=normalize(cameraPosition-w);
-     float shine=pow(max(0.,dot(reflect(-eye,n),normalize(vec3(.42,.32,-.83)))),44.);
+     float shine=pow(max(0.,dot(reflect(-eye,n),normalize(vec3(.42,.38-dusk*.28,-.83)))),44.);
      c+=vec3(.92,.77,.48)*shine+vec3(.12,.14,.12)*smoothstep(1.55,1.76,k+ripples*.3);
      c=mix(c,vec3(.42,.74,.85),pow(1.-max(eye.y,0.),4.)*.6);
      c+=vec3(.50,.37,.33)*(1.-smoothstep(.6,1.2,coast+.48*k));
      c+=vec3(.43,.35,.3)*(1.-smoothstep(.05,.4,abs(coast-2.4+sin(time)+k*.34)));
+     c=mix(c,c*vec3(.99,.6,.59)+vec3(1.,.57,.19)*shine,dusk);
+     c=mix(c,c*vec3(.45,.53,.59),rain);
      gl_FragColor=vec4(mix(c,vec3(.8,.92,.89),smoothstep(180.,465.,length(cameraPosition-w))),1.);
    }`,
     }),
@@ -234,7 +248,9 @@ void main(){
     }),
   )
   scene.add(storm)
-  return (time, cam, z) => {
+  return (time, cam, z, weather = { rain: 0, dusk: 0, flash: 0 }) => {
+    for (const k of ['rain', 'dusk', 'flash']) sky.material.uniforms[k].value = weather[k]
+    for (const k of ['rain', 'dusk']) sea.material.uniforms[k].value = weather[k]
     sky.position.copy(cam.position)
     sky.material.uniforms.t.value = time
     sea.material.uniforms.time.value = time
@@ -262,6 +278,7 @@ export function scenery(scene) {
     for (let i = 0; i < 9; i++) sh.tri(mid, point((TAU * i) / 9), point((TAU * (i + 1)) / 9), 0x173346)
   }
   for (let { x, y, z, w, d, palette, walls } of houses) {
+    b.layer = 1
     let wall = [0xffe5ae, 0xfffcde, 0x80d3cd, 0xffcc81, 0xf4efcd][palette],
       trim = [0x136887, 0x41888b, 0x23627a, 0xab4830, 0x23577b][palette]
     for (let [xx, zz, ww, dd, lo, hi] of walls) {
@@ -282,6 +299,7 @@ export function scenery(scene) {
       b.box(x, y + 3.67, Z, w + 0.6, 0.18, 0.42, ivory)
     }
     b.box(x, y + 3.88, z, w + 1, 0.28, d + 1, ink)
+    b.layer = 2
     const e = w / 2 + 0.65,
       l = d / 2 + 0.65,
       t = y + 4.02,
@@ -317,11 +335,13 @@ export function scenery(scene) {
       b.box(x, t, z + k * l, w + 1.38, 0.2, 0.19, shingle)
     }
     b.box(x, t + 1.83, z, w - 2.55, 0.25, 0.3, shingle)
+    b.layer = 1
     b.box(x - w * 0.24, t + 1, z + 0.94, 0.74, 2.55, 0.69, ivory)
     b.box(x - w * 0.24, t + 2.35, z + 0.94, 0.95, 0.22, 0.95, trim)
     shadow(x - 1, z + 1.35, w * 0.7, d * 0.72)
   }
   for (let { kind, x, y, z, w, d, h, c } of props) {
+    b.layer = kind === 'rock' ? 3 : kind === 'crate' ? 4 : kind === 'wall' ? 1 : 0
     shadow(x - 0.6, z + 0.55, w * 0.81, d * 0.78)
     if (kind === 'rock')
       b.rock(
@@ -373,6 +393,7 @@ export function scenery(scene) {
       wind.push(blades)
     }
   }
+  b.layer = 1
   const x = 26,
     z = -106,
     y = ground(x, z)
@@ -389,13 +410,16 @@ export function scenery(scene) {
   }
   for (let i = 0; i < 3; i++) b.box(x, y + 2.5 + 6 * i, z + 3.26 - i * 0.34, 0.79, 1.36, 0.21, ink)
   shadow(x - 4, z + 3, 9.6, 3, -0.65)
+  const basicLeaves = new Batch()
   for (let { x, y, z, a, h, palm } of trees) {
     shadow(x - 1.42, z + 1.5, h * 0.64, h * 0.28, -0.91)
+    b.layer = 5
     if (palm) {
       const u = cos(a) * 1.2,
         v = sin(a) * 1.2
       b.cyl(x, y - 0.4, z, 0.39, 0.22, h * 0.59 + 0.4, 0x8b5836, 7, u * 0.22, v * 0.22)
       b.cyl(x + u * 0.22, y + 0.58 * h, z + v * 0.22, 0.23, 0.16, 0.42 * h, 0x9d6d3b, 7, u * 0.78, v * 0.78)
+      b.layer = 6
       for (let i = 0; i < 10; i++) {
         let t = a + (i * TAU) / 10,
           l = range(0.39, 0.57) * h,
@@ -404,14 +428,15 @@ export function scenery(scene) {
         let col = [0x38924b, 0x65a62e, 0x379750, 0x469731, 0x9aba33][i % 5]
         for (let sign of [-1, 1]) {
           let p = pt(l * 0.44, k - 0.27, sign * 0.75)
-          b.tri(pt(0, 0, 0), pt(l * 0.46, k, 0), p, col, sign < 0 ? 0.78 : 1.09)
-          b.tri(p, pt(l * 0.46, k, 0), pt(l, k - 2.03, 0), col, sign < 0 ? 0.68 : 0.95)
+          basicLeaves.tri(pt(0, 0, 0), pt(l * 0.46, k, 0), p, col, sign < 0 ? 0.78 : 1.09)
+          basicLeaves.tri(p, pt(l * 0.46, k, 0), pt(l, k - 2.03, 0), col, sign < 0 ? 0.68 : 0.95)
         }
       }
     } else {
       b.cyl(x, y - 0.4, z, 0.48, 0.28, h * 0.82, 0x68472e, 6)
-      b.rock(x, y + h * 0.84, z, h * 0.52, h * 0.54, h * 0.5, 0x529338, a)
-      b.rock(x + 1, y + h * 0.62, z - 1, h * 0.42, h * 0.35, h * 0.47, 0x76aa35, a)
+      b.layer = 6
+      basicLeaves.rock(x, y + h * 0.84, z, h * 0.52, h * 0.54, h * 0.5, 0x529338, a)
+      basicLeaves.rock(x + 1, y + h * 0.62, z - 1, h * 0.42, h * 0.35, h * 0.47, 0x76aa35, a)
     }
   }
   for (let i = 0; i < 4600; i++) {
@@ -422,13 +447,18 @@ export function scenery(scene) {
       h = range(0.25, 0.62),
       col = i % 7 === 0 ? 0xfbe173 : i % 2 ? 0xb8c83e : 0x73972f
     for (let j = -1; j <= 1; j++)
-      b.tri(
+      basicLeaves.tri(
         [x - 0.13, y, z + j * 0.08],
         [x + 0.19, y, z - j * 0.08],
         [x + j * 0.38, y + h - 0.09 * Math.abs(j), z],
         col,
       )
   }
+  const crowns = basicLeaves.mesh()
+  crowns.name = 'crowns'
+  crowns.userData.fixed = true
+  scene.add(crowns)
+  b.layer = 3
   for (let i = 0; i < 26; i++) {
     const a = range(0, TAU),
       r = range(265, 374),
@@ -439,6 +469,7 @@ export function scenery(scene) {
     b.rock(x, -7, z, w, h, w * 0.9, 0x657480, a)
     b.rock(x, 1, z, w * 0.82, h * 0.91, w * 0.84, 0x648756, a)
   }
+  b.layer = 0
   for (let i = 0; i < 16; i++) {
     const a = range(0, TAU),
       r = range(190, 235),
@@ -466,8 +497,8 @@ export function scenery(scene) {
   terrainProps.userData.fixed = true
   sunShadows.userData.fixed = true
   scene.add(terrainProps, sunShadows)
-  return (time, cam, zone) => {
-    sky(time, cam, zone)
+  return (time, cam, zone, weather) => {
+    sky(time, cam, zone, weather)
     wind.forEach((t, i) => (t.rotation.z = time * 0.49 + i * 0.93))
   }
 }

@@ -1,3 +1,4 @@
+import { GRAVITY, JUMP_SPEED, move, launch, advanceShots } from './physics.js'
 import {
   TAU,
   clamp,
@@ -6,7 +7,6 @@ import {
   face,
   openPoint,
   sees,
-  stepActor,
   supplies,
   randomStream,
   route,
@@ -68,7 +68,9 @@ function actor(x, z, id) {
     alive: true,
     kills: 0,
     yaw: 0,
+    vx: 0,
     vy: 0,
+    vz: 0,
     fire: 0,
     flash: 0,
     scan: 0,
@@ -86,6 +88,7 @@ export class Match {
     this.roam = roam
     this.events = events
     this.rand = randomStream(seed)
+    this.projectiles = []
     this.time = 0
     this.groundTime = 0
     this.me = actor(-8, 52, 0)
@@ -150,7 +153,7 @@ export class Match {
     }
     if (!this.active) return
     let p = this.me
-    if (key === 'jump' && !this.heal && p.y - height(p.x, p.z) < 0.08) p.vy = 6.6
+    if (key === 'jump' && !this.heal && p.vy === 0 && p.y - height(p.x, p.z) < 0.04) p.vy = JUMP_SPEED
     if (key === 'aim') this.zoom = !this.zoom
     if (['switch', '1', '2'].includes(key)) {
       let dest = key === 'switch' ? 1 - this.gun : Number(key) - 1
@@ -310,12 +313,15 @@ export class Match {
     let to
     if (best) {
       to = { x: best.x, y: best.y + (high ? 1.69 : 1.2), z: best.z }
-      this.harm(best, w.power * (!this.gun && this.boost ? 1.35 : 1) * (high ? 1.8 : 1), m)
     } else {
       let s = trace(c.x, c.y, c.z, dx, dy, dz, 130)
       to = { x: c.x + s * dx, y: c.y + s * dy, z: c.z + s * dz }
     }
-    this.events('fire', { from: m, to, struck: !!best })
+    const speed = this.gun ? 235 : 445
+    this.projectiles.push(
+      launch(m, to, speed, w.power * (!this.gun && this.boost ? 1.35 : 1) * (high ? 1.8 : 1)),
+    )
+    this.events('fire', { from: m, to, struck: !!best, speed })
     if (!this.mags[this.gun] && (this.gun || this.reserve)) this.action('reload')
   }
   take(s) {
@@ -383,7 +389,11 @@ export class Match {
         p.x += dx
         p.z += dz
       }
-      p.y -= (this.fastDrop ? 22 : 6.8) * dt
+      // Quadratic canopy drag converges to the selected terminal speed.
+      const terminal = this.fastDrop ? 26 : 6.8
+      this.sink = this.sink || 6.8
+      this.sink += dt * GRAVITY * (1 - (this.sink / terminal) ** 2)
+      p.y -= this.sink * dt
       const h = height(p.x, p.z),
         house = inside(p.x, p.z)
       if (p.y <= h + (house ? 5.7 : 1.5)) {
@@ -400,19 +410,9 @@ export class Match {
       }
       return
     }
-    const oldX = p.x,
-      oldZ = p.z
-    stepActor(p, dx, dz)
-    const mag = Math.hypot(p.x - oldX, p.z - oldZ)
-    p.run = mix(p.run, mag > 0.0002 ? 1 : 0, Math.min(1, dt * 15))
-    p.walk += mag * 1.91
-    p.vy -= dt * 19.5
-    p.y += p.vy * dt
-    const h = height(p.x, p.z)
-    if (p.y < h) {
-      p.y = h
-      p.vy = 0
-    }
+    const mag = move(p, (a * u + b * s) * speed, (a * s - b * u) * speed, dt)
+    p.run = mix(p.run, clamp(mag / Math.max(0.0001, dt * 6.2), 0, 1), 1 - Math.exp(-dt * 16))
+    p.walk += mag * (input.sprint ? 1.81 : 2.08)
     for (let s of this.loot) if (!s.taken && dist(s, p) < 2.25 && sees(p, s)) this.take(s)
   }
   bot(p, dt) {
@@ -463,8 +463,8 @@ export class Match {
           to.y += 1.6 * random()
           to.z += random() * 2 - 1
         }
-        this.events('fire', { from: p, to, struck: hit })
-        if (hit) this.harm(t, t === m ? 8 + random() * 5 : 14 + random() * 12, p)
+        this.events('fire', { from: p, to, struck: hit, speed: 295 })
+        this.projectiles.push(launch(p, to, 295, t === m || t.human ? 8 + random() * 5 : 14 + random() * 12))
       }
     } else if (!urgent) {
       if (!p.goal || p.ttl <= 0 || dist(p, p.goal) < 2) {
@@ -480,20 +480,16 @@ export class Match {
     if (goal) {
       if (p.path.length && dist(p, p.path[0]) < 0.2) p.path.shift()
       let dir = p.path.length ? face(p, p.path[0]) : face(p, goal) + (back ? Math.PI : 0)
-      let speed = (back ? 2.2 : urgent ? 5.9 : p.target ? 3.8 : 3.18) * dt,
-        ox = p.x,
-        oz = p.z
-      stepActor(p, speed * sin(dir), -speed * cos(dir))
-      moved = Math.hypot(p.x - ox, p.z - oz)
-      if (moved < speed * 0.58) p.stuck += dt
+      const speed = back ? 2.2 : urgent ? 5.9 : p.target ? 3.8 : 3.18
+      moved = move(p, speed * sin(dir), -speed * cos(dir), dt)
+      if (moved < speed * dt * 0.58) p.stuck += dt
       else p.stuck = Math.max(0, p.stuck - dt * 0.55)
       if (p.stuck > 0.23) {
         p.path = route(p, goal)
         p.stuck = 0
       }
-      p.y = height(p.x, p.z)
-    }
-    p.run = mix(p.run, moved > 0.001 ? 1 : 0, dt * 11)
+    } else moved = move(p, 0, 0, dt)
+    p.run = mix(p.run, clamp(moved / (dt * 3.4), 0, 1), 1 - Math.exp(-dt * 11))
     p.walk += moved * 2.06
   }
   tick(dt, input = {}) {
@@ -510,6 +506,7 @@ export class Match {
     this.groundTime += dt
     this.updateZone()
     if (input.fire) this.fire()
+    advanceShots(this, dt)
     if (!this.zone) return
     this.out = dist(this.me, this.zone) > this.zone.r
     for (let p of this.actors) {

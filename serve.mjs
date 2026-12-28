@@ -6,6 +6,7 @@ const types = {
   css: 'text/css',
   woff2: 'font/woff2',
   png: 'image/png',
+  jpg: 'image/jpeg',
   svg: 'image/svg+xml',
   txt: 'text/plain',
   webmanifest: 'application/manifest+json',

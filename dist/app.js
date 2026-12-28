@@ -16,6 +16,7 @@ const profile = {
   sound: true,
   sensitivity: 1,
   quality: 'high',
+  weather: 'dynamic',
   assist: true,
 }
 try {
@@ -311,13 +312,19 @@ function settings() {
   dialog(
     'settings',
     'Settings',
-    '<label>Sound effects<input id="sfx" type="checkbox"></label><label>Aim assist<input id="assist" type="checkbox"></label><label>Look sensitivity<input id="sense" type="range" min="0.35" max="2.2" step="0.05"></label><label>Graphics<select id="quality"><option value="auto">Balanced</option><option value="low">Performance</option><option value="high">High · HD</option></select></label>' +
+    '<label>Sound effects<input id="sfx" type="checkbox"></label><label>Aim assist<input id="assist" type="checkbox"></label><label>Look sensitivity<input id="sense" type="range" min="0.35" max="2.2" step="0.05"></label><label>Graphics<select id="quality"><option value="auto">Balanced</option><option value="low">Performance</option><option value="high">Ultra · HD</option></select></label><label>Weather<select id="weather"><option value="dynamic">Dynamic</option><option value="clear">Clear sky</option><option value="sunset">Sunset</option><option value="rain">Monsoon</option></select></label>' +
       btn('done', 'Done', true),
   )
   $('sfx').checked = profile.sound
   $('assist').checked = profile.assist
   $('sense').value = profile.sensitivity
   $('quality').value = profile.quality
+  $('weather').value = profile.weather
+  $('weather').onchange = (e) => {
+    profile.weather = e.target.value
+    save()
+    resize()
+  }
   $('sfx').onchange = (e) => {
     profile.sound = e.target.checked
     save()
@@ -502,7 +509,7 @@ async function start(game) {
 }
 click('play', start)
 function resize() {
-  if (view) view.resize(profile.quality)
+  if (view) view.resize(profile.quality, profile.weather)
   $('marks').width = innerWidth
   $('marks').height = innerHeight
   if (m && view) {
@@ -698,10 +705,13 @@ function events(key, data) {
       feed.length = Math.min(feed.length, 3)
       break
     }
+    case 'impact':
+      if (dist(data, m.me) < 86) view.fx.impact(data, data.hit)
+      break
     case 'fire': {
       let range = dist(data.from, m.me)
       if (range > 78) return
-      view.shoot(data.from, data.to, data.struck)
+      view.shoot(data.from, data.to, data.speed)
       let volume = data.from.id ? 0.115 / (1 + range * 0.06) : 0.37
       const pistol = data.from === m.me ? m.gun : data.from.gun
       sound(pistol ? 3850 : 2700, pistol ? 0.112 : 0.173, volume, 'noise')
@@ -875,8 +885,47 @@ function drawHud() {
     ctx.restore()
   }
 }
+let ambient,
+  nextRumble = 0
+function ambience() {
+  if (!ac || !profile.sound || !playing || !m?.weather) {
+    if (ambient) ambient.gain.gain.setTargetAtTime(0, ac.currentTime, 0.08)
+    return
+  }
+  const { rain, sheltered, flash } = m.weather
+  if (!ambient) {
+    const source = ac.createBufferSource(),
+      filter = ac.createBiquadFilter(),
+      gain = ac.createGain()
+    source.buffer = noise
+    source.loop = true
+    filter.type = 'lowpass'
+    gain.gain.value = 0
+    source.connect(filter)
+    filter.connect(gain)
+    gain.connect(ac.destination)
+    source.start()
+    ambient = { filter, gain }
+  }
+  if (ac.currentTime < (ambient.next || 0)) return
+  ambient.next = ac.currentTime + 0.1
+  ambient.filter.frequency.setTargetAtTime(sheltered ? 670 : 450 + rain * 2900, ac.currentTime, 0.08)
+  ambient.gain.gain.setTargetAtTime(
+    (sheltered ? 0.32 : 1) * (0.016 + rain * 0.094 + (m.descent ? 0.08 : 0)),
+    ac.currentTime,
+    0.15,
+  )
+  if (flash > 0.22 && ac.currentTime > nextRumble) {
+    nextRumble = ac.currentTime + 6
+    for (let i = 0; i < 6; i++) sound(145 + i * 9, 0.34, 0.37 / (1 + i * 0.33), 'noise', 0, 0.62 + i * 0.167)
+  }
+}
 function loop(stamp) {
   requestAnimationFrame(loop)
+  if (!playing && ambient && !ambient.muted) {
+    ambience()
+    ambient.muted = true
+  }
   if (!m) {
     if (!loading) embers(stamp * 0.001)
     return
@@ -893,6 +942,8 @@ function loop(stamp) {
     delta = elapsed / n
   for (let i = 0; i < n && !m.result; i++) m.tick(delta, input(delta))
   view.draw(m, elapsed)
+  ambience()
+  if (ambient) ambient.muted = false
   drawHud()
   if (m.result) finished()
 }

@@ -106,12 +106,12 @@ public final class MainActivity extends Activity {
                 // Executable content always comes from the signed APK.
                 if (target.startsWith(ASSETS)) {
                     String name = target.substring(ASSETS.length());
-                    if (name.matches("[a-zA-Z0-9_-]+[.](html|css|js|png|svg|txt)")) {
-                        String type = name.endsWith(".png") ? "image/png" : name.endsWith(".svg") ? "image/svg+xml" :
+                    if (name.matches("[a-zA-Z0-9_-]+[.](html|css|js|png|jpg|svg|txt)")) {
+                        String type = name.endsWith(".jpg") ? "image/jpeg" : name.endsWith(".png") ? "image/png" : name.endsWith(".svg") ? "image/svg+xml" :
                             name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" :
                             name.endsWith(".html") ? "text/html" : "text/plain";
                         try {
-                            return new WebResourceResponse(type, name.endsWith(".png") ? null : "UTF-8", getAssets().open(name));
+                            return new WebResourceResponse(type, type.startsWith("image/") ? null : "UTF-8", getAssets().open(name));
                         } catch (IOException missing) { /* Block network fallback. */ }
                     }
                 }

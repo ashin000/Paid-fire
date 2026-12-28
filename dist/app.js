@@ -1,328 +1,719 @@
-import {$,icon,embers,map,compass} from './graphics.js'
-import {dist,places,clamp,face,diff} from './island.js'
-import {Match} from './match.js'
-import {View} from './view.js'
+import { $, icon, embers, map, compass } from './graphics.js'
+import { dist, places, clamp, face, diff } from './island.js'
+import { Match } from './match.js'
+import { View } from './view.js'
 
-const q=s=>document.querySelector(s),click=(id,fn)=>$(id).onclick=fn,clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
-const profile={name:'Scout',xp:0,wins:0,played:0,kills:0,sound:true,sensitivity:1,quality:'auto',assist:true}
-try{Object.assign(profile,JSON.parse(localStorage.getItem('last-shore.v1')||'{}'))}catch{}
-function save(){
- try{localStorage.setItem('last-shore.v1',JSON.stringify(profile))}catch{}
- $('username').textContent=profile.name
- $('level').textContent='LV. '+(1+Math.floor(profile.xp/500))
- $('xp').style.width=profile.xp%500/5+'%'
- $('sound').innerHTML='<i>'+icon(profile.sound?'sound':'muted')+'</i>'
- $('sound').setAttribute('aria-label',profile.sound?'Mute sounds':'Enable sounds')
+const q = (s) => document.querySelector(s),
+  click = (id, fn) => ($(id).onclick = fn),
+  clock = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
+const profile = {
+  name: 'Scout',
+  xp: 0,
+  wins: 0,
+  played: 0,
+  kills: 0,
+  sound: true,
+  sensitivity: 1,
+  quality: 'auto',
+  assist: true,
+}
+try {
+  Object.assign(profile, JSON.parse(localStorage.getItem('last-shore.v1') || '{}'))
+} catch {}
+function save() {
+  try {
+    localStorage.setItem('last-shore.v1', JSON.stringify(profile))
+  } catch {}
+  $('username').textContent = profile.name
+  $('level').textContent = 'LV. ' + (1 + Math.floor(profile.xp / 500))
+  $('xp').style.width = (profile.xp % 500) / 5 + '%'
+  $('sound').innerHTML = '<i>' + icon(profile.sound ? 'sound' : 'muted') + '</i>'
+  $('sound').setAttribute('aria-label', profile.sound ? 'Mute sounds' : 'Enable sounds')
 }
 save()
-let ac,noise
-function enableSound(){
- try{
-  if(!ac){
-   ac=new (window.AudioContext||window.webkitAudioContext)()
-   noise=ac.createBuffer(1,Math.floor(ac.sampleRate*.35),ac.sampleRate)
-   const ar=noise.getChannelData(0)
-   for(let i=0;i<ar.length;i++)ar[i]=Math.random()*2-1
+let ac, noise
+function enableSound() {
+  try {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)()
+      noise = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.35), ac.sampleRate)
+      const ar = noise.getChannelData(0)
+      for (let i = 0; i < ar.length; i++) ar[i] = Math.random() * 2 - 1
+    }
+    if (ac.state === 'suspended') ac.resume().catch(() => {})
+  } catch {}
+}
+function sound(f = 460, length = 0.066, level = 0.06, kind = 'sine', end = 0, offset = 0) {
+  if (!profile.sound || !ac) return
+  let t = ac.currentTime + offset,
+    g = ac.createGain(),
+    o
+  if (kind === 'noise') {
+    o = ac.createBufferSource()
+    o.buffer = noise
+    let filter = ac.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = f
+    o.connect(filter)
+    filter.connect(g)
+  } else {
+    o = ac.createOscillator()
+    o.type = kind
+    o.frequency.setValueAtTime(f, t)
+    o.frequency.exponentialRampToValueAtTime(end || f * 0.61, t + length)
+    o.connect(g)
   }
-  if(ac.state==='suspended')ac.resume().catch(()=>{})
- }catch{}
+  g.connect(ac.destination)
+  g.gain.setValueAtTime(level, t)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + length)
+  o.start(t)
+  o.stop(t + length + 0.01)
 }
-function sound(f=460,length=.066,level=.06,kind='sine',end=0,offset=0){
- if(!profile.sound||!ac)return
- let t=ac.currentTime+offset,g=ac.createGain(),o
- if(kind==='noise'){
-   o=ac.createBufferSource();o.buffer=noise
-   let filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=f
-   o.connect(filter);filter.connect(g)
- }else{
-   o=ac.createOscillator();o.type=kind;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end||f*.61,t+length);o.connect(g)
- }
- g.connect(ac.destination);g.gain.setValueAtTime(level,t);g.gain.exponentialRampToValueAtTime(.0001,t+length);o.start(t);o.stop(t+length+.01)
+document.addEventListener(
+  'click',
+  (e) => {
+    if (e.target.closest('button')) {
+      enableSound()
+      sound(630, 0.052, 0.033, 'triangle')
+    }
+  },
+  true,
+)
+let m = null,
+  view = null,
+  roam = false,
+  page = '',
+  playing = false,
+  loading = false,
+  last = 0,
+  noticeTimer
+let touch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0
+function notice(text) {
+  $('notice').textContent = text
+  $('notice').hidden = false
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => ($('notice').hidden = true), 6200)
 }
-document.addEventListener('click',e=>{if(e.target.closest('button')){enableSound();sound(630,.052,.033,'triangle')}},true)
-let m=null,view=null,roam=false,page='',playing=false,loading=false,last=0,noticeTimer
-let touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
-function notice(text){
- $('notice').textContent=text;$('notice').hidden=false
- clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,6200)
-}
-click('sound',()=>{profile.sound=!profile.sound;save()})
-if(!document.fullscreenEnabled)$('fullscreen').hidden=true
-click('fullscreen',async()=>{
- try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
- catch{notice('Fullscreen unavailable in this browser')}
+click('sound', () => {
+  profile.sound = !profile.sound
+  save()
 })
-document.addEventListener('fullscreenchange',()=>{
- const on=!!document.fullscreenElement
- $('fullscreen').innerHTML='<i>'+icon(on?'shrink':'expand')+'</i>'
- $('fullscreen').setAttribute('aria-label',on?'Exit fullscreen':'Enter fullscreen')
- resize()
-})
-function choose(free){
- roam=free
- $('roam').setAttribute('aria-pressed',String(free));$('royale').setAttribute('aria-pressed',String(!free))
- $('countText').textContent=free?'No enemies':'1 + 15 bots'
- q('#play span').textContent=free?'Explore island':'Start match'
-}
-click('roam',()=>choose(true));click('royale',()=>choose(false))
-function dialog(id,title,html){
- playing=false;page=id;clearInput()
- if(document.pointerLockElement)document.exitPointerLock?.()
- $('dialogTitle').textContent=title;$('panel').innerHTML=html
- $('close').hidden=id==='result';$('modal').hidden=false
- q('#modal section').scrollTop=0
-}
-function closeDialog(){
- if(m?.result)return
- if(page==='pause'||page==='map')return resume()
- if(m)return pause()
- $('modal').hidden=true;page=''
-}
-click('close',closeDialog)
-$('modal').onclick=e=>{if(e.target===$('modal'))closeDialog()}
-const row=(a,b)=>'<div class="pair"><span>'+a+'</span><b>'+b+'</b></div>'
-const btn=(id,label,primary=false)=>'<button class="'+(primary?'cta':'secondary')+'" id="'+id+'">'+label+'</button>'
-function help(){
- let tips=touch?
-  row('Move','Left joystick')+row('Look around','Drag on the right')+row('Shoot & steer','Hold and drag fire')+row('Aim / Jump','Crosshair / Runner')+row('Switch guns','Tap ammo panel')+row('Heal / Reload','Medkit / Circle button')+row('View island','Tap the map'):
-  row('Move / Sprint','WASD / Shift')+row('Look','Mouse or drag · Arrows')+row('Fire / Aim','Left click or F / Right click')+row('Jump / Fast drop','Space')+row('Reload / Medkit','R / H')+row('Switch guns','Q or 1 / 2')+row('Map / Pause','M / Esc or P')
- dialog('help','How to play','<p><b>Solo Royale</b> pits you against 15 bots. Stay inside the white circle and survive. The dotted ring marks the next safe zone. Red dots show nearby threats.</p><p><b>Free Roam</b> lets you explore without enemies or a time limit.</p><h3>'+(touch?'Touch controls':'Desktop controls')+'</h3>'+tips+'<h3>Supplies</h3><p>Walk near crates to collect gear. The pistol has unlimited spare ammo.</p><p style="color:#46ceff">Blue · Armor</p><p style="color:#58eda8">Green · Medkit</p><p style="color:#ffca49">Gold · Rifle ammo</p><p style="color:#c991ff">Purple · Rifle upgrade</p>'+btn('done','Got it',true))
- click('done',closeDialog)
-}
-click('how',help)
-function settings(){
- dialog('settings','Settings','<label>Sound effects<input id="sfx" type="checkbox"></label><label>Aim assist<input id="assist" type="checkbox"></label><label>Look sensitivity<input id="sense" type="range" min="0.35" max="2.2" step="0.05"></label><label>Resolution<select id="quality"><option value="auto">Balanced</option><option value="low">Performance</option><option value="high">High</option></select></label>'+btn('done','Done',true))
- $('sfx').checked=profile.sound;$('assist').checked=profile.assist;$('sense').value=profile.sensitivity;$('quality').value=profile.quality
- $('sfx').onchange=e=>{profile.sound=e.target.checked;save();sound()}
- $('assist').onchange=e=>{profile.assist=e.target.checked;if(m)m.assist=profile.assist;save()}
- $('sense').oninput=e=>{profile.sensitivity=Number(e.target.value);save()}
- $('quality').onchange=e=>{profile.quality=e.target.value;save();resize()}
- click('done',closeDialog)
-}
-click('settings',settings)
-const stat=(n,s)=>'<span><b>'+n+'</b>'+s+'</span>'
-click('profile',()=>{
- dialog('profile','Player record','<p>Call sign</p><input id="name" type="text" aria-label="Call sign" autocomplete="off" maxlength="14"><div class="summary">'+
- stat(profile.played,'Matches')+stat(profile.wins,'Wins')+stat(profile.kills,'Eliminations')+'</div><p>Level '+(1+Math.floor(profile.xp/500))+' · '+profile.xp%500+' / 500 XP</p><p>Finish a match for 25 XP, plus 30 per elimination and 100 per win. Progress stays in this browser.</p>'+btn('done','Save',true))
- $('name').value=profile.name
- click('done',()=>{profile.name=$('name').value.trim()||profile.name;save();closeDialog()})
- $('name').onkeydown=e=>{if(e.key==='Enter')$('done').click()}
-})
-function pause(){
- if(!m||m.result)return
- dialog('pause','Paused','<p>Kumari Island · '+(roam?'Free Roam':'Solo Royale')+' · '+clock(m.time)+'</p>'+btn('resume','Resume',true)+btn('config','Settings')+btn('guide','How to play')+btn('leave','Return to lobby'))
- click('resume',resume);click('config',settings);click('guide',help);click('leave',lobby)
-}
-click('pause',pause)
-function mapDialog(){
- if(!m||m.result)return
- dialog('map','Kumari Island','<canvas width="768" height="768" id="bigmap"></canvas><p>'+(roam?'Explore the island at your own pace.':'White circle · Safe zone &nbsp; / &nbsp; Dotted line · Next zone')+'</p>'+btn('done','Resume',true))
- map($('bigmap'),m,true);click('done',resume)
-}
-click('mini',mapDialog)
-function finished(){
- const res=m.result,reward=25+30*m.me.kills+(res.win?100:0)
- profile.played++;profile.xp+=reward;profile.kills+=m.me.kills;if(res.win)profile.wins++
- save();sound(res.win?360:155,.62,.11,'triangle',res.win?1080:42)
- dialog('result',res.win?'Victory':'Eliminated','<p>'+(res.win?'You’re the last survivor on Kumari Island.':'Taken out by '+res.by)+'</p><div class="summary">'+stat('#'+res.rank,'Place')+stat(m.me.kills,'Eliminations')+stat(clock(m.time),'Time')+'</div><p>+'+reward+' XP · '+(m.shots?Math.round(100*m.hits/m.shots):0)+'% accuracy</p>'+btn('again','Play again',true)+btn('leave','Return to lobby'))
- click('again',start);click('leave',lobby)
-}
-function lobby(){
- playing=false;page='';m=null;clearInput();$('modal').hidden=true;$('hud').hidden=true;$('world').hidden=true;$('home').hidden=false
- if(document.pointerLockElement)document.exitPointerLock?.()
-}
-function resume(){page='';$('modal').hidden=true;playing=true;last=performance.now();lockMouse()}
-async function start(){
- if(loading)return
- loading=true;$('play').disabled=true;q('#play span').textContent='Loading island…';$('notice').hidden=true
- enableSound()
- await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
- try{
-  if(!view)view=new View($('world'))
-  view.reset();m=new Match(roam,events);m.assist=profile.assist;page='';clearInput()
-  hitTime=hurtTime=msgTime=lastMap=0;feed=[];info=''
-  $('home').hidden=true;$('hud').hidden=false;$('world').hidden=false;$('modal').hidden=true
-  $('hud').classList.toggle('mobile',touch)
-  resize();playing=true;last=performance.now();lockMouse()
- }catch(e){
-  console.error(e);lobby();notice('3D could not start. Try a WebGL-enabled browser with hardware acceleration.')
- }finally{loading=false;$('play').disabled=false;choose(roam)}
-}
-click('play',start)
-function resize(){
- if(view)view.resize(profile.quality)
- $('marks').width=innerWidth;$('marks').height=innerHeight
- if(m&&view){view.draw(m,0);drawHud()}
-}
-addEventListener('resize',resize)
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()})
-window.addEventListener('blur',()=>{if(playing)pause()})
-const held=new Set(),looks=new Map()
-let stickId=null,shootId=null,joyX=0,joyZ=0,mouseFire=false,wasLocked=false
-function clearInput(){
- held.clear();looks.clear();stickId=shootId=null;mouseFire=false;joyX=joyZ=0
- q('#stick b').style.transform='';$('fire').classList.remove('active')
-}
-function lockMouse(){
- if(touch||document.pointerLockElement||!$('world').requestPointerLock)return
- try{$('world').requestPointerLock()?.catch(()=>{})}catch{}
-}
-document.addEventListener('pointerlockchange',()=>{
- if(!document.pointerLockElement&&wasLocked&&playing&&!page)pause()
- wasLocked=!!document.pointerLockElement
-})
-document.oncontextmenu=e=>{if(m)e.preventDefault()}
-window.addEventListener('keydown',e=>{
- if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return
- let key=e.key.toLowerCase()
- if(key==='escape'||key==='p'){
-  if(e.repeat)return
-  if(page)closeDialog()
-  else if(playing)pause()
-  return
- }
- if(key==='m'&&page==='map'){resume();return}
- if(!playing||e.ctrlKey||e.altKey||e.metaKey)return
- e.preventDefault();held.add(key)
- if(e.repeat)return
- if(key==='m'){mapDialog();return}
- const action={' ':'jump',q:'switch',r:'reload',h:'heal','1':'1','2':'2',e:'aim'}[key]
- if(action)m.action(action)
-})
-window.addEventListener('keyup',e=>held.delete(e.key.toLowerCase()))
-function stick(e){
- let r=$('stick').getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2
- let limit=r.width*.42,l=Math.max(limit,Math.hypot(x,y))
- joyX=x/l;joyZ=-y/l
- q('#stick b').style.transform='translate('+joyX*limit+'px,'+(-joyZ*limit)+'px)'
-}
-window.addEventListener('pointerdown',e=>{
- if(!playing)return
- const button=e.target.closest('button')
- if(button&&button.id!=='fire')return
- const mobile=e.pointerType==='touch'||e.pointerType==='pen'
- if(mobile&&!touch){touch=true;$('hud').classList.add('mobile')}
- if(!mobile&&!touch){
-  if(e.button===2){m.action('aim');return}
-  if(e.button===0){mouseFire=true;lockMouse();m.fire()}
-  if(document.pointerLockElement)return
- }
- if(mobile&&e.target.closest('#move')&&stickId===null){stickId=e.pointerId;stick(e)}
- else{
-  if(button?.id==='fire'){shootId=e.pointerId;$('fire').classList.add('active');m.fire()}
-  looks.set(e.pointerId,{x:e.clientX,y:e.clientY})
- }
- try{e.target.setPointerCapture(e.pointerId)}catch{}
-})
-document.addEventListener('mousemove',e=>{
- if(playing&&document.pointerLockElement)m.aim(clamp(e.movementX,-160,160)*.0026*profile.sensitivity,-clamp(e.movementY,-160,160)*.0026*profile.sensitivity)
-})
-window.addEventListener('pointermove',e=>{
- if(!playing||document.pointerLockElement)return
- if(stickId===e.pointerId)return stick(e)
- const old=looks.get(e.pointerId)
- if(old){
-  const scale=3.05/Math.max(350,Math.min(innerHeight,640))*profile.sensitivity
-  m.aim((e.clientX-old.x)*scale,(old.y-e.clientY)*scale)
-  old.x=e.clientX;old.y=e.clientY
- }
-})
-function pointerEnd(e){
- if(e.pointerType==='mouse'&&e.button!==2)mouseFire=false
- if(e.pointerId===stickId){joyX=joyZ=0;stickId=null;q('#stick b').style.transform=''}
- if(e.pointerId===shootId){shootId=null;$('fire').classList.remove('active')}
- looks.delete(e.pointerId)
-}
-for(const k of ['pointerup','pointercancel'])window.addEventListener(k,pointerEnd)
-for(let id of ['jump','aim','heal','reload','weapon'])click(id,()=>{if(playing)m.action(id==='weapon'?'switch':id)})
-function input(dt){
- const k=key=>held.has(key)?1:0
- m.aim((k('arrowright')-k('arrowleft'))*dt*1.93,(k('arrowup')-k('arrowdown'))*dt*1.24)
- return {x:joyX+k('d')-k('a'),z:joyZ+k('w')-k('s'),sprint:k('shift')||joyZ>.94,fire:mouseFire||shootId!==null||k('f')}
-}
-let feed=[],msgTime=0,hitTime=0,hurtTime=0,hurtDir=0,lastMap=0,info=''
-function events(key,data){
- const t=m.time
- switch(key){
-  case 'toast':info=data;msgTime=t+1.65;break
-  case 'elimination':{
-    const from=data.attacker?.name||'Storm',to=data.p.name
-    if(data.attacker===m.me){info='Eliminated '+to;msgTime=t+2;sound(960,.18,.08,'triangle',1570)}
-    feed.unshift({html:from+' &nbsp; <b>×</b> &nbsp; '+to,time:t});feed.length=Math.min(feed.length,3)
-    break
+if (!document.fullscreenEnabled) $('fullscreen').hidden = true
+click('fullscreen', async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch {
+    notice('Fullscreen unavailable in this browser')
   }
-  case 'fire':{
-    let range=dist(data.from,m.me)
-    if(range>78)return
-    view.shoot(data.from,data.to)
-    let volume=data.from.id?.115/(1+range*.06):.37
-    sound(2700,.173,volume,'noise');sound(141,.14,volume*.56,'triangle',44)
-    break
+})
+document.addEventListener('fullscreenchange', () => {
+  const on = !!document.fullscreenElement
+  $('fullscreen').innerHTML = '<i>' + icon(on ? 'shrink' : 'expand') + '</i>'
+  $('fullscreen').setAttribute('aria-label', on ? 'Exit fullscreen' : 'Enter fullscreen')
+  resize()
+})
+function choose(free) {
+  roam = free
+  $('roam').setAttribute('aria-pressed', String(free))
+  $('royale').setAttribute('aria-pressed', String(!free))
+  $('countText').textContent = free ? 'No enemies' : '1 + 15 bots'
+  q('#play span').textContent = free ? 'Explore island' : 'Start match'
+}
+click('roam', () => choose(true))
+click('royale', () => choose(false))
+function dialog(id, title, html) {
+  playing = false
+  page = id
+  clearInput()
+  if (document.pointerLockElement) document.exitPointerLock?.()
+  $('dialogTitle').textContent = title
+  $('panel').innerHTML = html
+  $('close').hidden = id === 'result'
+  $('modal').hidden = false
+  q('#modal section').scrollTop = 0
+}
+function closeDialog() {
+  if (m?.result) return
+  if (page === 'pause' || page === 'map') return resume()
+  if (m) return pause()
+  $('modal').hidden = true
+  page = ''
+}
+click('close', closeDialog)
+$('modal').onclick = (e) => {
+  if (e.target === $('modal')) closeDialog()
+}
+const row = (a, b) => '<div class="pair"><span>' + a + '</span><b>' + b + '</b></div>'
+const btn = (id, label, primary = false) =>
+  '<button class="' + (primary ? 'cta' : 'secondary') + '" id="' + id + '">' + label + '</button>'
+function help() {
+  let tips = touch
+    ? row('Move', 'Left joystick') +
+      row('Look around', 'Drag on the right') +
+      row('Shoot & steer', 'Hold and drag fire') +
+      row('Aim / Jump', 'Crosshair / Runner') +
+      row('Switch guns', 'Tap ammo panel') +
+      row('Heal / Reload', 'Medkit / Circle button') +
+      row('View island', 'Tap the map')
+    : row('Move / Sprint', 'WASD / Shift') +
+      row('Look', 'Mouse or drag · Arrows') +
+      row('Fire / Aim', 'Left click or F / Right click') +
+      row('Jump / Fast drop', 'Space') +
+      row('Reload / Medkit', 'R / H') +
+      row('Switch guns', 'Q or 1 / 2') +
+      row('Map / Pause', 'M / Esc or P')
+  dialog(
+    'help',
+    'How to play',
+    '<p><b>Solo Royale</b> pits you against 15 bots. Stay inside the white circle and survive. The dotted ring marks the next safe zone. Red dots show nearby threats.</p><p><b>Free Roam</b> lets you explore without enemies or a time limit.</p><h3>' +
+      (touch ? 'Touch controls' : 'Desktop controls') +
+      '</h3>' +
+      tips +
+      '<h3>Supplies</h3><p>Walk near crates to collect gear. The pistol has unlimited spare ammo.</p><p style="color:#46ceff">Blue · Armor</p><p style="color:#58eda8">Green · Medkit</p><p style="color:#ffca49">Gold · Rifle ammo</p><p style="color:#c991ff">Purple · Rifle upgrade</p>' +
+      btn('done', 'Got it', true),
+  )
+  click('done', closeDialog)
+}
+click('how', help)
+function settings() {
+  dialog(
+    'settings',
+    'Settings',
+    '<label>Sound effects<input id="sfx" type="checkbox"></label><label>Aim assist<input id="assist" type="checkbox"></label><label>Look sensitivity<input id="sense" type="range" min="0.35" max="2.2" step="0.05"></label><label>Resolution<select id="quality"><option value="auto">Balanced</option><option value="low">Performance</option><option value="high">High</option></select></label>' +
+      btn('done', 'Done', true),
+  )
+  $('sfx').checked = profile.sound
+  $('assist').checked = profile.assist
+  $('sense').value = profile.sensitivity
+  $('quality').value = profile.quality
+  $('sfx').onchange = (e) => {
+    profile.sound = e.target.checked
+    save()
+    sound()
   }
-  case 'hit':hitTime=t+.24;$('points').textContent=data;sound(945,.08,.07,'square');break
-  case 'hurt':hurtTime=t+.49;hurtDir=data;sound(170,.21,.14,'sawtooth',46);break
-  case 'land':sound(440,.32,.24,'noise');break
-  case 'pickup':sound(515,.18,.09,'sine',1130);break
-  case 'switch':sound(1800,.11,.19,'noise');break
-  case 'heal':sound(324,.26,.063,'sine',800);break
-  case 'reload':sound(2700,.16,.155,'noise');sound(1750,.17,.19,'noise',0,.15);break
- }
+  $('assist').onchange = (e) => {
+    profile.assist = e.target.checked
+    if (m) m.assist = profile.assist
+    save()
+  }
+  $('sense').oninput = (e) => {
+    profile.sensitivity = Number(e.target.value)
+    save()
+  }
+  $('quality').onchange = (e) => {
+    profile.quality = e.target.value
+    save()
+    resize()
+  }
+  click('done', closeDialog)
 }
-function set(el,str){str=String(str);if(el.textContent!==str)el.textContent=str}
-function drawHud(){
- const t=m.time,p=m.me,z=m.zone
- if(t-lastMap>.094||!lastMap){
-  map($('radar'),m);lastMap=t
-  let place=places.reduce((a,b)=>dist(a,p)<dist(b,p)?a:b)
-  set($('place'),dist(p,place)<54?place.name:'Kumari Island')
-  if(z){
-   $('zone').classList.toggle('warn',m.out)
-   set(q('#zone span'),m.out?'Move inside · '+Math.ceil(dist(p,z)-z.r)+' m':(z.shrinking?'Closing  ':'Zone in  ')+clock(Math.ceil(z.remaining)))
-  }else{set(q('#zone span'),'Free Roam');$('zone').classList.remove('warn')}
-  set(q('#alive b'),m.alive);set(q('#kills b'),p.kills)
-  $('alive').hidden=$('kills').hidden=roam
-  feed=feed.filter(o=>t-o.time<3.85)
-  $('feed').innerHTML=feed.map(o=>'<div>'+o.html+'</div>').join('')
- }
- compass(m.angle)
- set($('hp'),Math.ceil(p.hp));set($('armor'),Math.ceil(p.armor));set($('kits'),m.kits)
- q('.hp span').style.width=p.hp+'%';q('.hp span').style.background=p.hp<31?'#ff574c':'#f1fffc'
- q('.armor span').style.width=p.armor/.75+'%'
- let weapon=m.weapon.name+(m.gun===0&&m.boost?' +':'')
- if($('gun').textContent!==weapon){set($('gun'),weapon);q('#weapon i').innerHTML=icon(m.gun?'pistol':'rifle')}
- set($('rounds'),m.mags[m.gun]);set($('backup'),'/ '+(m.gun?'∞':m.reserve))
- $('aim').classList.toggle('active',m.zoom)
- $('cross').hidden=m.descent;$('cross').style.transform='translate(-50%,-50%) scale('+(p.flash?1.21:m.zoom?.8:1)+')'
- $('hitmark').style.opacity=clamp((hitTime-t)*9,0,1);$('points').style.opacity=clamp((hitTime-t)*6,0,1)
- $('danger').style.opacity=Math.max(m.out?.54:0,clamp((hurtTime-t)*2.1,0,1))
- set($('callout'),t<msgTime?info:'')
- set($('ongoing'),m.descent?(touch?'Steer · Tap jump for fast drop':'Steer with WASD · Space to drop'):m.heal?'Healing '+m.heal.toFixed(1):m.reload?'Reloading '+m.reload.toFixed(1):'')
- set($('tip'),t<13&&!m.descent?'WASD move · Mouse aim · Click fire · R reload · H heal · P pause':'')
- const ctx=$('marks').getContext('2d'),w=innerWidth,h=innerHeight
- ctx.clearRect(0,0,w,h)
- for(let a of m.actors)if(a.id&&a.visible&&a.alive&&dist(a,p)<50){
-   let xy=view.project(a);if(!xy)continue
-   let [x,y]=xy
-   ctx.fillStyle='#ff4734';ctx.strokeStyle='#651d13';ctx.lineWidth=1
-   ctx.beginPath();ctx.moveTo(x-5.5,y-6);ctx.lineTo(x+5.5,y-6);ctx.lineTo(x,y+2);ctx.closePath();ctx.fill();ctx.stroke()
-   if(a.hp<85){ctx.fillStyle='#061a2c';ctx.fillRect(x-17,y-14,34,5);ctx.fillStyle='#ff493a';ctx.fillRect(x-16,y-13,32*a.hp/85,3)}
- }
- if(t<hurtTime||m.out){
-   ctx.save();ctx.translate(w/2,h/2);ctx.rotate(t<hurtTime?hurtDir:diff(face(p,z),m.angle))
-   let r=Math.min(w,h)*.17
-   ctx.beginPath();ctx.moveTo(0,-r-10);ctx.lineTo(13,-r+4);ctx.lineTo(0,-r);ctx.lineTo(-13,-r+4);ctx.closePath()
-   ctx.fillStyle=t<hurtTime?'#ff372e':'#ffe440';ctx.fill();ctx.restore()
- }
+click('settings', settings)
+const stat = (n, s) => '<span><b>' + n + '</b>' + s + '</span>'
+click('profile', () => {
+  dialog(
+    'profile',
+    'Player record',
+    '<p>Call sign</p><input id="name" type="text" aria-label="Call sign" autocomplete="off" maxlength="14"><div class="summary">' +
+      stat(profile.played, 'Matches') +
+      stat(profile.wins, 'Wins') +
+      stat(profile.kills, 'Eliminations') +
+      '</div><p>Level ' +
+      (1 + Math.floor(profile.xp / 500)) +
+      ' · ' +
+      (profile.xp % 500) +
+      ' / 500 XP</p><p>Finish a match for 25 XP, plus 30 per elimination and 100 per win. Progress stays in this browser.</p>' +
+      btn('done', 'Save', true),
+  )
+  $('name').value = profile.name
+  click('done', () => {
+    profile.name = $('name').value.trim() || profile.name
+    save()
+    closeDialog()
+  })
+  $('name').onkeydown = (e) => {
+    if (e.key === 'Enter') $('done').click()
+  }
+})
+function pause() {
+  if (!m || m.result) return
+  dialog(
+    'pause',
+    'Paused',
+    '<p>Kumari Island · ' +
+      (roam ? 'Free Roam' : 'Solo Royale') +
+      ' · ' +
+      clock(m.time) +
+      '</p>' +
+      btn('resume', 'Resume', true) +
+      btn('config', 'Settings') +
+      btn('guide', 'How to play') +
+      btn('leave', 'Return to lobby'),
+  )
+  click('resume', resume)
+  click('config', settings)
+  click('guide', help)
+  click('leave', lobby)
 }
-function loop(stamp){
- requestAnimationFrame(loop)
- if(!m){if(!loading)embers(stamp*.001);return}
- if(!playing)return
- let elapsed=Math.min(.12,Math.max(0,(stamp-last)/1000));last=stamp
- if(!elapsed)return
- const n=Math.ceil(elapsed*60),delta=elapsed/n
- for(let i=0;i<n&&!m.result;i++)m.tick(delta,input(delta))
- view.draw(m,elapsed);drawHud()
- if(m.result)finished()
+click('pause', pause)
+function mapDialog() {
+  if (!m || m.result) return
+  dialog(
+    'map',
+    'Kumari Island',
+    '<canvas width="768" height="768" id="bigmap"></canvas><p>' +
+      (roam
+        ? 'Explore the island at your own pace.'
+        : 'White circle · Safe zone &nbsp; / &nbsp; Dotted line · Next zone') +
+      '</p>' +
+      btn('done', 'Resume', true),
+  )
+  map($('bigmap'), m, true)
+  click('done', resume)
+}
+click('mini', mapDialog)
+function finished() {
+  const res = m.result,
+    reward = 25 + 30 * m.me.kills + (res.win ? 100 : 0)
+  profile.played++
+  profile.xp += reward
+  profile.kills += m.me.kills
+  if (res.win) profile.wins++
+  save()
+  sound(res.win ? 360 : 155, 0.62, 0.11, 'triangle', res.win ? 1080 : 42)
+  dialog(
+    'result',
+    res.win ? 'Victory' : 'Eliminated',
+    '<p>' +
+      (res.win ? 'You’re the last survivor on Kumari Island.' : 'Taken out by ' + res.by) +
+      '</p><div class="summary">' +
+      stat('#' + res.rank, 'Place') +
+      stat(m.me.kills, 'Eliminations') +
+      stat(clock(m.time), 'Time') +
+      '</div><p>+' +
+      reward +
+      ' XP · ' +
+      (m.shots ? Math.round((100 * m.hits) / m.shots) : 0) +
+      '% accuracy</p>' +
+      btn('again', 'Play again', true) +
+      btn('leave', 'Return to lobby'),
+  )
+  click('again', start)
+  click('leave', lobby)
+}
+function lobby() {
+  playing = false
+  page = ''
+  m = null
+  clearInput()
+  $('modal').hidden = true
+  $('hud').hidden = true
+  $('world').hidden = true
+  $('home').hidden = false
+  if (document.pointerLockElement) document.exitPointerLock?.()
+}
+function resume() {
+  page = ''
+  $('modal').hidden = true
+  playing = true
+  last = performance.now()
+  lockMouse()
+}
+async function start() {
+  if (loading) return
+  loading = true
+  $('play').disabled = true
+  q('#play span').textContent = 'Loading island…'
+  $('notice').hidden = true
+  enableSound()
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  try {
+    if (!view) view = new View($('world'))
+    view.reset()
+    m = new Match(roam, events)
+    m.assist = profile.assist
+    page = ''
+    clearInput()
+    hitTime = hurtTime = msgTime = lastMap = 0
+    feed = []
+    info = ''
+    $('home').hidden = true
+    $('hud').hidden = false
+    $('world').hidden = false
+    $('modal').hidden = true
+    $('hud').classList.toggle('mobile', touch)
+    resize()
+    playing = true
+    last = performance.now()
+    lockMouse()
+  } catch (e) {
+    console.error(e)
+    lobby()
+    notice('Could not start the renderer. Reload the page and try again.')
+  } finally {
+    loading = false
+    $('play').disabled = false
+    choose(roam)
+  }
+}
+click('play', start)
+function resize() {
+  if (view) view.resize(profile.quality)
+  $('marks').width = innerWidth
+  $('marks').height = innerHeight
+  if (m && view) {
+    view.draw(m, 0)
+    drawHud()
+  }
+}
+addEventListener('resize', resize)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && playing) pause()
+})
+window.addEventListener('blur', () => {
+  if (playing) pause()
+})
+const held = new Set(),
+  looks = new Map()
+let stickId = null,
+  shootId = null,
+  joyX = 0,
+  joyZ = 0,
+  mouseFire = false,
+  wasLocked = false
+function clearInput() {
+  held.clear()
+  looks.clear()
+  stickId = shootId = null
+  mouseFire = false
+  joyX = joyZ = 0
+  q('#stick b').style.transform = ''
+  $('fire').classList.remove('active')
+}
+function lockMouse() {
+  if (touch || document.pointerLockElement || !$('world').requestPointerLock) return
+  try {
+    $('world')
+      .requestPointerLock()
+      ?.catch(() => {})
+  } catch {}
+}
+document.addEventListener('pointerlockchange', () => {
+  if (!document.pointerLockElement && wasLocked && playing && !page) pause()
+  wasLocked = !!document.pointerLockElement
+})
+document.oncontextmenu = (e) => {
+  if (m) e.preventDefault()
+}
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') {
+    if (e.key === 'Escape') closeDialog()
+    return
+  }
+  let key = e.key.toLowerCase()
+  if (key === 'escape' || key === 'p') {
+    if (e.repeat) return
+    if (page) closeDialog()
+    else if (playing) pause()
+    return
+  }
+  if (key === 'm' && page === 'map') {
+    resume()
+    return
+  }
+  if (!playing || e.ctrlKey || e.altKey || e.metaKey) return
+  e.preventDefault()
+  held.add(key)
+  if (e.repeat) return
+  if (key === 'm') {
+    mapDialog()
+    return
+  }
+  const action = { ' ': 'jump', q: 'switch', r: 'reload', h: 'heal', 1: '1', 2: '2', e: 'aim' }[key]
+  if (action) m.action(action)
+})
+window.addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()))
+function stick(e) {
+  let r = $('stick').getBoundingClientRect(),
+    x = e.clientX - r.left - r.width / 2,
+    y = e.clientY - r.top - r.height / 2
+  let limit = r.width * 0.42,
+    l = Math.max(limit, Math.hypot(x, y))
+  joyX = x / l
+  joyZ = -y / l
+  q('#stick b').style.transform = 'translate(' + joyX * limit + 'px,' + -joyZ * limit + 'px)'
+}
+window.addEventListener('pointerdown', (e) => {
+  if (!playing) return
+  const button = e.target.closest('button')
+  if (button && button.id !== 'fire') return
+  const mobile = e.pointerType === 'touch' || e.pointerType === 'pen'
+  if (mobile && !touch) {
+    touch = true
+    $('hud').classList.add('mobile')
+  }
+  if (!mobile && button?.id !== 'fire') {
+    if (e.button === 2) {
+      m.action('aim')
+      return
+    }
+    if (e.button === 0) {
+      mouseFire = true
+      lockMouse()
+      m.fire()
+    }
+    if (document.pointerLockElement) return
+  }
+  if (e.target.closest('#move') && stickId === null) {
+    stickId = e.pointerId
+    stick(e)
+  } else {
+    if (button?.id === 'fire') {
+      shootId = e.pointerId
+      $('fire').classList.add('active')
+      m.fire()
+    }
+    looks.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  }
+  try {
+    e.target.setPointerCapture(e.pointerId)
+  } catch {}
+})
+document.addEventListener('mousemove', (e) => {
+  if (playing && document.pointerLockElement)
+    m.aim(
+      clamp(e.movementX, -160, 160) * 0.0026 * profile.sensitivity,
+      -clamp(e.movementY, -160, 160) * 0.0026 * profile.sensitivity,
+    )
+})
+window.addEventListener('pointermove', (e) => {
+  if (!playing || document.pointerLockElement) return
+  if (stickId === e.pointerId) return stick(e)
+  const old = looks.get(e.pointerId)
+  if (old) {
+    const scale = (3.05 / Math.max(350, Math.min(innerHeight, 640))) * profile.sensitivity
+    m.aim((e.clientX - old.x) * scale, (old.y - e.clientY) * scale)
+    old.x = e.clientX
+    old.y = e.clientY
+  }
+})
+function pointerEnd(e) {
+  if (e.pointerType === 'mouse' && e.button !== 2) mouseFire = false
+  if (e.pointerId === stickId) {
+    joyX = joyZ = 0
+    stickId = null
+    q('#stick b').style.transform = ''
+  }
+  if (e.pointerId === shootId) {
+    shootId = null
+    $('fire').classList.remove('active')
+  }
+  looks.delete(e.pointerId)
+}
+for (const k of ['pointerup', 'pointercancel']) window.addEventListener(k, pointerEnd)
+for (let id of ['jump', 'aim', 'heal', 'reload', 'weapon'])
+  click(id, () => {
+    if (playing) m.action(id === 'weapon' ? 'switch' : id)
+  })
+function input(dt) {
+  const k = (key) => (held.has(key) ? 1 : 0)
+  m.aim((k('arrowright') - k('arrowleft')) * dt * 1.93, (k('arrowup') - k('arrowdown')) * dt * 1.24)
+  return {
+    x: joyX + k('d') - k('a'),
+    z: joyZ + k('w') - k('s'),
+    sprint: k('shift') || joyZ > 0.94,
+    fire: mouseFire || shootId !== null || k('f'),
+  }
+}
+let feed = [],
+  msgTime = 0,
+  hitTime = 0,
+  hurtTime = 0,
+  hurtDir = 0,
+  lastMap = 0,
+  info = ''
+function events(key, data) {
+  const t = m.time
+  switch (key) {
+    case 'toast':
+      info = data
+      msgTime = t + 1.65
+      break
+    case 'elimination': {
+      const from = data.attacker?.name || 'Storm',
+        to = data.p.name
+      if (data.attacker === m.me) {
+        info = 'Eliminated ' + to
+        msgTime = t + 2
+        sound(960, 0.18, 0.08, 'triangle', 1570)
+      }
+      feed.unshift({ html: from + ' &nbsp; <b>×</b> &nbsp; ' + to, time: t })
+      feed.length = Math.min(feed.length, 3)
+      break
+    }
+    case 'fire': {
+      let range = dist(data.from, m.me)
+      if (range > 78) return
+      view.shoot(data.from, data.to)
+      let volume = data.from.id ? 0.115 / (1 + range * 0.06) : 0.37
+      sound(2700, 0.173, volume, 'noise')
+      sound(141, 0.14, volume * 0.56, 'triangle', 44)
+      break
+    }
+    case 'hit':
+      hitTime = t + 0.24
+      $('points').textContent = data
+      sound(945, 0.08, 0.07, 'square')
+      break
+    case 'hurt':
+      hurtTime = t + 0.49
+      hurtDir = data
+      sound(170, 0.21, 0.14, 'sawtooth', 46)
+      break
+    case 'land':
+      sound(440, 0.32, 0.24, 'noise')
+      break
+    case 'pickup':
+      sound(515, 0.18, 0.09, 'sine', 1130)
+      break
+    case 'switch':
+      sound(1800, 0.11, 0.19, 'noise')
+      break
+    case 'heal':
+      sound(324, 0.26, 0.063, 'sine', 800)
+      break
+    case 'reload':
+      sound(2700, 0.16, 0.155, 'noise')
+      sound(1750, 0.17, 0.19, 'noise', 0, 0.15)
+      break
+  }
+}
+function set(el, str) {
+  str = String(str)
+  if (el.textContent !== str) el.textContent = str
+}
+function drawHud() {
+  const t = m.time,
+    p = m.me,
+    z = m.zone
+  if (t - lastMap > 0.094 || !lastMap) {
+    map($('radar'), m)
+    lastMap = t
+    let place = places.reduce((a, b) => (dist(a, p) < dist(b, p) ? a : b))
+    set($('place'), dist(p, place) < 54 ? place.name : 'Kumari Island')
+    if (z) {
+      $('zone').classList.toggle('warn', m.out)
+      set(
+        q('#zone span'),
+        m.out
+          ? 'Move inside · ' + Math.ceil(dist(p, z) - z.r) + ' m'
+          : (z.shrinking ? 'Closing  ' : 'Zone in  ') + clock(Math.ceil(z.remaining)),
+      )
+    } else {
+      set(q('#zone span'), 'Free Roam')
+      $('zone').classList.remove('warn')
+    }
+    set(q('#alive b'), m.alive)
+    set(q('#kills b'), p.kills)
+    $('alive').hidden = $('kills').hidden = roam
+    feed = feed.filter((o) => t - o.time < 3.85)
+    $('feed').innerHTML = feed.map((o) => '<div>' + o.html + '</div>').join('')
+  }
+  compass(m.angle)
+  set($('hp'), Math.ceil(p.hp))
+  set($('armor'), Math.ceil(p.armor))
+  set($('kits'), m.kits)
+  q('.hp span').style.width = p.hp + '%'
+  q('.hp span').style.background = p.hp < 31 ? '#ff574c' : '#f1fffc'
+  q('.armor span').style.width = p.armor / 0.75 + '%'
+  let weapon = m.weapon.name + (m.gun === 0 && m.boost ? ' +' : '')
+  if ($('gun').textContent !== weapon) {
+    set($('gun'), weapon)
+    q('#weapon i').innerHTML = icon(m.gun ? 'pistol' : 'rifle')
+  }
+  set($('rounds'), m.mags[m.gun])
+  set($('backup'), '/ ' + (m.gun ? '∞' : m.reserve))
+  $('aim').classList.toggle('active', m.zoom)
+  $('cross').hidden = m.descent
+  $('cross').style.transform = 'translate(-50%,-50%) scale(' + (p.flash ? 1.21 : m.zoom ? 0.8 : 1) + ')'
+  $('hitmark').style.opacity = clamp((hitTime - t) * 9, 0, 1)
+  $('points').style.opacity = clamp((hitTime - t) * 6, 0, 1)
+  $('danger').style.opacity = Math.max(m.out ? 0.54 : 0, clamp((hurtTime - t) * 2.1, 0, 1))
+  set($('callout'), t < msgTime ? info : '')
+  $('ongoing').classList.toggle('descent', m.descent)
+  set(
+    $('ongoing'),
+    m.descent
+      ? touch
+        ? 'Steer · Tap jump for fast drop'
+        : 'Steer with WASD · Space to drop'
+      : m.heal
+        ? 'Healing ' + m.heal.toFixed(1)
+        : m.reload
+          ? 'Reloading ' + m.reload.toFixed(1)
+          : '',
+  )
+  set(
+    $('tip'),
+    t < 13 && !m.descent ? 'WASD move · Mouse aim · Click fire · R reload · H heal · P pause' : '',
+  )
+  const ctx = $('marks').getContext('2d'),
+    w = innerWidth,
+    h = innerHeight
+  ctx.clearRect(0, 0, w, h)
+  for (let a of m.actors)
+    if (a.id && a.visible && a.alive && dist(a, p) < 50) {
+      let xy = view.project(a)
+      if (!xy) continue
+      let [x, y] = xy
+      ctx.fillStyle = '#ff4734'
+      ctx.strokeStyle = '#651d13'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(x - 5.5, y - 6)
+      ctx.lineTo(x + 5.5, y - 6)
+      ctx.lineTo(x, y + 2)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      if (a.hp < 85) {
+        ctx.fillStyle = '#061a2c'
+        ctx.fillRect(x - 17, y - 14, 34, 5)
+        ctx.fillStyle = '#ff493a'
+        ctx.fillRect(x - 16, y - 13, (32 * a.hp) / 85, 3)
+      }
+    }
+  if (t < hurtTime || m.out) {
+    ctx.save()
+    ctx.translate(w / 2, h / 2)
+    ctx.rotate(t < hurtTime ? hurtDir : diff(face(p, z), m.angle))
+    let r = Math.min(w, h) * 0.17
+    ctx.beginPath()
+    ctx.moveTo(0, -r - 10)
+    ctx.lineTo(13, -r + 4)
+    ctx.lineTo(0, -r)
+    ctx.lineTo(-13, -r + 4)
+    ctx.closePath()
+    ctx.fillStyle = t < hurtTime ? '#ff372e' : '#ffe440'
+    ctx.fill()
+    ctx.restore()
+  }
+}
+function loop(stamp) {
+  requestAnimationFrame(loop)
+  if (!m) {
+    if (!loading) embers(stamp * 0.001)
+    return
+  }
+  if (!playing) return
+  let elapsed = Math.min(0.12, Math.max(0, (stamp - last) / 1000))
+  last = stamp
+  if (!elapsed) return
+  const n = Math.ceil(elapsed * 60),
+    delta = elapsed / n
+  for (let i = 0; i < n && !m.result; i++) m.tick(delta, input(delta))
+  view.draw(m, elapsed)
+  drawHud()
+  if (m.result) finished()
 }
 requestAnimationFrame(loop)

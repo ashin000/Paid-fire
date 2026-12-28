@@ -1,64 +1,121 @@
-<!DOCTYPE html>
-<html lang="en"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#041520">
-<title>Last Shore · Island Royale</title>
-<link rel="icon" href="mark.svg" type="image/svg+xml"><link rel="preload" href="anton.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="kumari.png" as="image"><link rel="stylesheet" href="game.css">
-</head><body>
-<canvas id="world" hidden></canvas>
-<main id="home">
- <div class="art"></div><div class="shade"></div><canvas id="embers"></canvas>
- <header>
-  <button id="profile" aria-label="Player name and match record">
-   <img src="mark.svg" alt="" width="50" height="50">
-   <span><span class="row"><strong id="username">SCOUT</strong><i data-icon="edit"></i></span>
-   <span class="row xp"><b id="level">LV. 1</b><span class="meter"><span id="xp"></span></span></span></span>
-  </button>
-  <nav><button class="tile" id="sound" aria-label="Mute sounds" title="Sound"><i data-icon="sound"></i></button>
-  <button class="tile" id="settings" aria-label="Settings" title="Settings"><i data-icon="gear"></i></button>
-  <button class="tile" id="fullscreen" aria-label="Enter fullscreen" title="Fullscreen"><i data-icon="expand"></i></button></nav>
- </header>
- <section id="lobby">
-  <h1 aria-label="Last Shore"><canvas width="1100" height="832" id="logo"></canvas><span>LAST<br><em>SHORE</em></span></h1>
-  <div class="choose">
-   <div class="meta"><span><i data-icon="pin"></i>Kumari Island</span><s></s><span><i data-icon="group"></i><span id="countText">1 + 15 bots</span></span></div>
-   <div class="modes">
-    <button id="royale" aria-pressed="true"><i data-icon="target"></i>Solo Royale</button>
-    <button id="roam" aria-pressed="false"><i data-icon="peaks"></i>Free Roam</button>
-   </div>
-   <button class="cta" id="play"><i data-icon="play"></i><span>Start match</span></button>
-  </div>
- </section>
- <button id="how" class="help"><i data-icon="pad"></i>How to play</button>
- <div id="notice" hidden></div>
-</main>
-<div id="hud" hidden>
- <canvas id="marks"></canvas><div id="danger"></div>
- <button id="mini" aria-label="View island map" title="View map (M)"><canvas id="radar" width="290" height="290"></canvas><span id="place"></span></button>
- <div id="heading"><canvas id="compass" width="740" height="87"></canvas><span id="zone"><i data-icon="clock"></i><span></span></span></div>
- <div class="score"><span id="alive" title="Alive"><i data-icon="group"></i><b>16</b></span><span id="kills" title="Eliminations"><i data-icon="target"></i><b>0</b></span><button id="pause" class="tile" aria-label="Pause"><i data-icon="pause"></i></button></div>
- <div id="feed"></div><div id="cross"><span></span><span></span><span></span><span></span><b></b></div>
- <div id="hitmark">×</div><strong id="points"></strong><div id="callout"></div><div id="ongoing"></div>
- <div id="vitals">
-  <button id="heal" class="action" aria-label="Use medkit" title="Heal (H)"><i data-icon="med"></i><span id="kits">2</span></button>
-  <div><div class="stats"><i data-icon="heart"></i><b id="hp">100</b><i data-icon="shield"></i><b id="armor">0</b></div>
-   <div class="bar armor"><span></span></div><div class="bar hp"><span></span></div>
-  </div>
- </div>
- <button id="weapon" title="Switch weapon (Q)" aria-label="Switch weapon"><i data-icon="rifle"></i><span id="gun">AR-7</span><strong id="rounds">30</strong><span id="backup">/ 90</span></button>
- <div id="tip"></div>
- <div id="touch">
-  <div id="move"><div id="stick"><b></b></div></div>
-  <button class="action" id="fire" aria-label="Fire"><i data-icon="bullets"></i></button>
-  <button class="action" id="aim" aria-label="Toggle aim"><i data-icon="target"></i></button>
-  <button class="action" id="jump" aria-label="Jump or fast drop"><i data-icon="jump"></i></button>
-  <button class="action" id="reload" aria-label="Reload"><i data-icon="reload"></i></button>
- </div>
-</div>
-<div id="modal" hidden><section role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
- <div class="modalHead"><h2 id="dialogTitle"></h2><button class="tile" id="close" aria-label="Close"><i data-icon="close"></i></button></div>
- <div id="panel"></div>
-</section></div>
-<script type="module" src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#041520" />
+    <title>Last Shore · Island Royale</title>
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="anton.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="kumari.png" as="image" />
+    <link rel="stylesheet" href="game.css" />
+  </head>
+  <body>
+    <canvas id="world" hidden></canvas>
+    <main id="home">
+      <div class="art"></div>
+      <div class="shade"></div>
+      <canvas id="embers"></canvas>
+      <header>
+        <button id="profile" aria-label="Player name and match record">
+          <img src="mark.svg" alt="" width="50" height="50" />
+          <span
+            ><span class="row"><strong id="username">SCOUT</strong><i data-icon="edit"></i></span>
+            <span class="row xp"
+              ><b id="level">LV. 1</b><span class="meter"><span id="xp"></span></span></span
+          ></span>
+        </button>
+        <nav>
+          <button class="tile" id="sound" aria-label="Mute sounds" title="Sound">
+            <i data-icon="sound"></i>
+          </button>
+          <button class="tile" id="settings" aria-label="Settings" title="Settings">
+            <i data-icon="gear"></i>
+          </button>
+          <button class="tile" id="fullscreen" aria-label="Enter fullscreen" title="Fullscreen">
+            <i data-icon="expand"></i>
+          </button>
+        </nav>
+      </header>
+      <section id="lobby">
+        <h1 aria-label="Last Shore">
+          <canvas width="1100" height="832" id="logo"></canvas><span>LAST<br /><em>SHORE</em></span>
+        </h1>
+        <div class="choose">
+          <div class="meta">
+            <span><i data-icon="pin"></i>Kumari Island</span><s></s
+            ><span><i data-icon="group"></i><span id="countText">1 + 15 bots</span></span>
+          </div>
+          <div class="modes">
+            <button id="royale" aria-pressed="true"><i data-icon="target"></i>Solo Royale</button>
+            <button id="roam" aria-pressed="false"><i data-icon="peaks"></i>Free Roam</button>
+          </div>
+          <button class="cta" id="play"><i data-icon="play"></i><span>Start match</span></button>
+        </div>
+      </section>
+      <button id="how" class="help"><i data-icon="pad"></i>How to play</button>
+      <div id="notice" hidden></div>
+    </main>
+    <div id="hud" hidden>
+      <canvas id="marks"></canvas>
+      <div id="danger"></div>
+      <button id="mini" aria-label="View island map" title="View map (M)">
+        <canvas id="radar" width="290" height="290"></canvas><span id="place"></span>
+      </button>
+      <div id="heading">
+        <canvas id="compass" width="740" height="87"></canvas
+        ><span id="zone"><i data-icon="clock"></i><span></span></span>
+      </div>
+      <div class="score">
+        <span id="alive" title="Alive"><i data-icon="group"></i><b>16</b></span
+        ><span id="kills" title="Eliminations"><i data-icon="target"></i><b>0</b></span
+        ><button id="pause" class="tile" aria-label="Pause"><i data-icon="pause"></i></button>
+      </div>
+      <div id="feed"></div>
+      <div id="cross"><span></span><span></span><span></span><span></span><b></b></div>
+      <div id="hitmark">×</div>
+      <strong id="points"></strong>
+      <div id="callout"></div>
+      <div id="ongoing"></div>
+      <div id="vitals">
+        <button id="heal" class="action" aria-label="Use medkit" title="Heal (H)">
+          <i data-icon="med"></i><span id="kits">2</span>
+        </button>
+        <div>
+          <div class="stats">
+            <i data-icon="heart"></i><b id="hp">100</b><i data-icon="shield"></i><b id="armor">0</b>
+          </div>
+          <div class="bar armor"><span></span></div>
+          <div class="bar hp"><span></span></div>
+        </div>
+      </div>
+      <button id="weapon" title="Switch weapon (Q)" aria-label="Switch weapon">
+        <i data-icon="rifle"></i><span id="gun">AR-7</span><strong id="rounds">30</strong
+        ><span id="backup">/ 90</span>
+      </button>
+      <div id="tip"></div>
+      <div id="touch">
+        <div id="move">
+          <div id="stick"><b></b></div>
+        </div>
+        <button class="action" id="fire" aria-label="Fire"><i data-icon="bullets"></i></button>
+        <button class="action" id="aim" aria-label="Toggle aim"><i data-icon="target"></i></button>
+        <button class="action" id="jump" aria-label="Jump or fast drop"><i data-icon="jump"></i></button>
+        <button class="action" id="reload" aria-label="Reload"><i data-icon="reload"></i></button>
+      </div>
+    </div>
+    <div id="modal" hidden>
+      <section role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+        <div class="modalHead">
+          <h2 id="dialogTitle"></h2>
+          <button class="tile" id="close" aria-label="Close"><i data-icon="close"></i></button>
+        </div>
+        <div id="panel"></div>
+      </section>
+    </div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

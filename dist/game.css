@@ -1,13 +1,16 @@
 @font-face {
   font-family: Anton;
+  font-display: swap;
   src: url(anton.woff2);
 }
 @font-face {
   font-family: Cond;
+  font-display: swap;
   src: url(condensed.woff2);
 }
 @font-face {
   font-family: Barlow;
+  font-display: swap;
   src: url(barlow.woff2);
 }
 * {
@@ -507,6 +510,7 @@ input[type='text'] {
   --dim: clamp(100px, 19vh, 184px);
   --btn: clamp(47px, 8.3vh, 65px);
   font-family: Cond;
+  font-display: swap;
 }
 #hud button,
 #move {
@@ -888,8 +892,7 @@ input[type='text'] {
   }
   .shade {
     background:
-      linear-gradient(0deg, #041520 12%, transparent 63%),
-      linear-gradient(90deg, #0216266b, transparent 65%),
+      linear-gradient(0deg, #041520 12%, transparent 63%), linear-gradient(90deg, #0216266b, transparent 65%),
       linear-gradient(180deg, #04132588, transparent 20%);
   }
   #lobby {
@@ -1152,4 +1155,239 @@ body {
 }
 #home {
   touch-action: none;
+}
+#home footer {
+  position: absolute;
+  right: max(var(--edge), env(safe-area-inset-right));
+  bottom: max(var(--gap), env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#home footer .help {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  white-space: nowrap;
+  transform: none;
+}
+#home footer .help:active {
+  transform: scale(0.97);
+}
+#friends {
+  background: linear-gradient(115deg, #046375ef, #072e43ee);
+  border: 1px solid #68fbf1a8;
+  color: #effffc;
+  box-shadow: 0 8px 20px #02142466;
+}
+#friends i {
+  color: #7afdec;
+}
+#modal.social section {
+  width: min(94vw, 500px);
+  border-top-color: #72f5db;
+}
+#modal.social h2 {
+  font-size: clamp(26px, 4.3vh, 36px);
+}
+#modal.social .modalHead {
+  margin-bottom: 13px;
+}
+#panel .rule {
+  color: #aec8d6;
+  font-size: 14px;
+  line-height: 1.35;
+  margin: 9px 0;
+}
+#panel .inviteRow,
+#panel .socialModes {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#panel .inviteRow {
+  margin-top: 12px;
+}
+#panel .inviteRow button,
+#panel .socialModes button {
+  height: 45px;
+  margin: 0;
+  font-size: 18px;
+  clip-path: none;
+  border-radius: 4px;
+}
+#panel .inviteRow input {
+  min-width: 0;
+  flex: 1;
+}
+#panel .inviteRow #join {
+  width: 32%;
+}
+#panel .socialModes {
+  margin: 13px 0 7px;
+}
+#panel .socialModes [aria-pressed='true'] {
+  border-color: #80ffe9;
+  background: #104648;
+  color: #8affed;
+}
+#panel #partyCode,
+#panel #joinCode {
+  font: 23px Cond;
+  letter-spacing: 0.115em;
+  text-transform: uppercase;
+}
+#panel #joinCode {
+  height: 45px;
+  letter-spacing: 0.06em;
+  font-size: 19px;
+}
+#panel #partyCode {
+  font-size: clamp(29px, 5vh, 36px);
+  color: #8af9ea;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#panel .partyHeader,
+#panel .member {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+#panel .partyHeader {
+  color: #b5d2dc;
+  font: 18px Cond;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+#panel .partyHeader small {
+  color: #ffc939;
+  font: 16px Cond;
+  letter-spacing: 0.02em;
+}
+#panel .member {
+  border-bottom: 1px solid #aacdda29;
+  padding: 8px 0;
+  overflow: hidden;
+}
+#panel .member b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#panel .member span {
+  color: #85e9df;
+  font: 15px Cond;
+  text-transform: uppercase;
+  flex: none;
+}
+#panel #roster {
+  margin-top: 8px;
+}
+#panel #socialMsg {
+  margin: 9px 0 0;
+  font-size: 14px;
+  color: #96eee4;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#panel #socialError {
+  color: #ffb394;
+  margin-bottom: 9px;
+}
+#panel #socialMsg:empty,
+#panel #socialError:empty {
+  display: none;
+}
+#panel #socialInput {
+  padding-top: 0;
+  border: none;
+}
+#panel #callsign {
+  width: 67%;
+}
+#panel #launch:disabled {
+  opacity: 0.64;
+  filter: saturate(0.4);
+}
+#signal {
+  position: absolute;
+  right: var(--in);
+  top: calc(var(--top) + var(--tile) + 5px);
+  color: #9dffeb;
+  font: 14px Cond;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 4px #000;
+  background: #061b2caa;
+  border-radius: 3px;
+  padding: 2px 6px;
+}
+@media (orientation: portrait) {
+  #home footer {
+    width: 100%;
+    right: 0;
+    justify-content: center;
+    gap: 1vw;
+    bottom: max(2.2vh, env(safe-area-inset-bottom));
+  }
+  #home footer .help {
+    font-size: clamp(13px, 3.85vw, 19px);
+    padding: 0 0.76em;
+    gap: 0.4em;
+  }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  #home footer .help {
+    font-size: 14px;
+    padding: 0 0.72em;
+    gap: 0.42em;
+  }
+  #modal.social section {
+    width: min(92vw, 650px);
+    padding: 12px 20px 16px;
+  }
+  #modal.social .modalHead {
+    margin-bottom: 7px;
+  }
+  #panel .partyGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  #panel .partyGrid > div {
+    min-width: 0;
+  }
+  #panel .partyGrid .cta,
+  #panel .partyGrid .secondary {
+    height: 39px;
+    font-size: 17px;
+    margin-top: 7px;
+  }
+  #panel .partyGrid #join {
+    margin: 0;
+  }
+  #panel .partyGrid #joinCode {
+    height: 39px;
+  }
+  #panel .member {
+    padding: 5px 0;
+  }
+  #panel .socialModes {
+    margin-top: 0;
+  }
+  #panel #roster {
+    margin-top: 0;
+  }
+  #panel .rule {
+    font-size: 13px;
+  }
+}
+@media (orientation: landscape) and (max-width: 640px) {
+  #home footer {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
 }

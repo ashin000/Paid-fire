@@ -9,8 +9,7 @@ const icons = {
   gear: 'm10 3 .5-1h3L15 5l2 .8 3-.3 1.8 3-2 2.6v2l2 2.4-1.8 3-3-.3-2 .8-1.5 3h-3L9 19l-2-.8-3 .3-1.8-3 2-2.4v-2l-2-2.6 1.8-3 3 .3L9 5ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
   expand: 'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5',
   shrink: 'M9 4v5H4m11-5v5h5M4 15h5v5m6 0v-5h5',
-  target:
-    'M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 1v5m0 12v5M1 12h5m12 0h5',
+  target: 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 1v5m0 12v5M1 12h5m12 0h5',
   peaks: 'M2 19 10 5l4 7 3-5 6 12Zm5-9 3 2 3-2',
   play: 'M5 2.5 21 12 5 21.5Z',
   pad: 'M8 6h8q4-1 5 4l1.3 6c.8 4.1-2.5 5.4-5 2.5L15 16H9l-2.3 2.5c-2.5 2.9-5.8 1.6-5-2.5L3 10q1-5 5-4ZM6 11h4m-2-2v4m7-1h.3m2-2h.3',
@@ -30,9 +29,7 @@ export const icon = (k) =>
   '<svg viewBox="0 0 ' +
   (k === 'rifle' || k === 'pistol' ? '53' : '24') +
   ' 24" fill="' +
-  (['play', 'pause', 'heart', 'shield', 'rifle', 'pistol', 'bullets'].includes(k)
-    ? 'currentColor'
-    : 'none') +
+  (['play', 'pause', 'heart', 'shield', 'rifle', 'pistol', 'bullets'].includes(k) ? 'currentColor' : 'none') +
   '" stroke="currentColor" stroke-width="' +
   (['bullets', 'rifle', 'pistol'].includes(k) ? 0.6 : 2) +
   '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
@@ -40,6 +37,7 @@ export const icon = (k) =>
   '"/></svg>'
 export const $ = (id) => document.getElementById(id)
 document.querySelectorAll('[data-icon]').forEach((i) => (i.innerHTML = icon(i.dataset.icon)))
+for (const face of ['16px Cond', '16px Barlow']) document.fonts.load(face).catch(() => {})
 const random = randomStream(4561)
 function title() {
   let c = $('logo').getContext('2d')
@@ -141,8 +139,7 @@ function atlas() {
     for (let x = -184; x < 184; x += 2) {
       let s = shore(x, z)
       if (s < -9) continue
-      let f =
-        Math.sin(x * 0.084) * Math.cos(z * 0.105) + Math.sin(z * 0.07) + Math.sin(x * 0.036 + z * 0.08)
+      let f = Math.sin(x * 0.084) * Math.cos(z * 0.105) + Math.sin(z * 0.07) + Math.sin(x * 0.036 + z * 0.08)
       c.fillStyle =
         s < 0
           ? '#39a9aa'
@@ -230,8 +227,8 @@ export function map(canvas, m, big = false) {
     c.shadowBlur = c.shadowOffsetY = 0
   }
   for (let a of m.actors)
-    if (a.id && a.alive && dist(a, p) < (a.noise ? 64 : 32) && (a.visible || a.noise)) {
-      c.fillStyle = '#ff453e'
+    if (a.id && a.alive && (a.ally || (dist(a, p) < (a.noise ? 64 : 32) && (a.visible || a.noise)))) {
+      c.fillStyle = a.ally ? '#53fbe4' : '#ff453e'
       c.beginPath()
       c.arc(a.x, a.z, big ? 3.3 : 2.65, 0, TAU)
       c.fill()

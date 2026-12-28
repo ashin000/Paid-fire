@@ -2,7 +2,7 @@ name: Android APK
 on:
   push:
     branches: [main]
-    paths: ['dist/**', 'android/**', 'tests/**', 'package.json', '.github/workflows/android.yml']
+    paths: ['dist/**', 'android/**', 'tests/**', 'server/**', 'package.json', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
@@ -26,16 +26,24 @@ jobs:
           if [[ ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" || ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
           fi
-      - name: Build, sign and test offline APK
+      - name: Build, sign and test APK
         run: |
           npm ci --prefix android --no-fund --no-audit
           bash android/build.sh
+      - name: Check room server and package the web game
+        run: |
+          android/node_modules/.bin/esbuild server/worker.js --bundle --format=esm --external:cloudflare:workers --outfile=build/worker.mjs
+          node --check build/worker.mjs
+          (cd dist && zip -qr ../build/LastShore-Web.zip .)
+          (cd build && sha256sum LastShore-Web.zip > LastShore-Web.zip.sha256)
       - uses: actions/upload-artifact@v6
         with:
-          name: LastShore-Android
+          name: LastShore-Online
           path: |
             build/LastShore.apk
             build/LastShore.apk.sha256
+            build/LastShore-Web.zip
+            build/LastShore-Web.zip.sha256
           if-no-files-found: error
   publish:
     needs: build
@@ -47,13 +55,13 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: LastShore-Android
-      - name: Publish Android preview
+          name: LastShore-Online
+      - name: Publish Android and web builds
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum -c LastShore.apk.sha256
-          gh release create "android-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" LastShore.apk LastShore.apk.sha256 \
+          sha256sum -c LastShore.apk.sha256 LastShore-Web.zip.sha256
+          gh release create "android-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" LastShore.apk LastShore.apk.sha256 LastShore-Web.zip LastShore-Web.zip.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Last Shore Preview #$GITHUB_RUN_NUMBER" \
-            --notes "Android 8+. Signed with a per-build test key. If replacing an older Preview, uninstalling it clears its local progress. The original Last Shore app is separate."
+            --title "Last Shore Online #$GITHUB_RUN_NUMBER" \
+            --notes "Android 8+. Play with friends online or use Solo and Free Roam offline. Installs separately from Last Shore Preview. Each Online test build uses a new signing key. Removing an older Online build clears its local progress."

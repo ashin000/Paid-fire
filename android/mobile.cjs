@@ -14,20 +14,20 @@ css+=`
  --top:max(14px,env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px));
 }
 #home header {left:max(4.4vw,env(safe-area-inset-left,0px));right:max(4.4vw,env(safe-area-inset-right,0px))}
-#how {right:max(4.4vw,env(safe-area-inset-right,0px))}
+#home footer {right:max(4.4vw,env(safe-area-inset-right,0px))}
 #modal section {max-height:90vh; -webkit-overflow-scrolling:touch}
 #move {touch-action:none;}
 #hud.mobile #ongoing.descent {top:78%}
 @media (max-height:350px){#hud.mobile #ongoing.descent{top:69%}}
-@media (orientation:portrait) {#how{right:50%}}
+@media (orientation:portrait) {#home footer{right:0}}
 @media (orientation:landscape) and (min-aspect-ratio:2/1) {
  .art{background-position:50% 12%}
 }
 `
 fs.writeFileSync(dst+'game.css',css)
-let html=read('index.html').replace(/\s*<link rel="preload" href="anton.woff2".*?>/,'').replace('<script type="module" src="app.js">','<script src="game.js">')
+let html=read('index.html').replace(/\s*<link rel="preload" href="[a-z]+[.]woff2".*?>/g,'').replace('<script type="module" src="app.js">','<script src="game.js">')
 html=html.replace('<meta charset="utf-8" />',`<meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'">`)
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src wss://last-shore.ashinravindran4.workers.dev; frame-src 'none'; object-src 'none'; base-uri 'none'">`)
 fs.writeFileSync(dst+'index.html',html)
 let js=read('app.js').replace(/let touch = .*?\n/, 'let touch = true\n')
 js+=`

@@ -135,6 +135,7 @@ function terrain(scene) {
   t.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   t.setIndex(indices)
   const floor = new T.Mesh(t, new T.MeshBasicMaterial({ vertexColors: true }))
+  floor.name = 'ground'
   floor.userData.fixed = true
   scene.add(floor)
 }
@@ -148,36 +149,45 @@ function atmosphere(scene) {
       depthWrite: false,
       vertexShader:
         'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      uniforms: { t: { value: 0 } },
       fragmentShader: `varying vec3 v;
-   void main(){
-     vec3 d=normalize(v);
-     float h=max(0.,d.y),sun=max(0.,dot(d,normalize(vec3(.42,.32,-.83))));
-     vec3 c=mix(vec3(.98,.93,.76),vec3(.32,.78,.91),smoothstep(.0,.32,h));
-     c=mix(c,vec3(.035,.40,.69),smoothstep(.22,.95,h));
-     c+=vec3(.4,.24,.06)*pow(sun,14.)+vec3(.5,.39,.22)*pow(sun,160.)+vec3(1.)*smoothstep(.9988,.9991,sun);
-     gl_FragColor=vec4(c,1.);
-   }`,
+uniform float t;
+float hash(vec2 p) {
+  vec3 p3=fract(vec3(p.xyx)*.1031);
+  p3+=dot(p3,p3.yzx+33.33);
+  return fract((p3.x+p3.y)*p3.z);
+}
+float noise(vec2 p){
+ vec2 f=fract(p);f=f*f*(3.-2.*f);
+ vec2 i=floor(p);
+ return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+}
+float clouds(vec2 uv){
+ return noise(uv)*.55+noise(uv*2.17)*.26+noise(uv*4.38)*.13+noise(uv*8.73)*.06;
+}
+void main(){
+ vec3 d=normalize(v);
+ float h=max(0.,d.y);
+ vec3 sunDir=normalize(vec3(.42,.32,-.83));
+ float sun=max(0.,dot(d,sunDir));
+ vec3 sky=mix(vec3(1.,.89,.71),vec3(.38,.76,.89),smoothstep(.0,.32,h));
+ sky=mix(sky,vec3(.076,.36,.68),smoothstep(.19,.93,h));
+ sky+=vec3(.34,.18,.045)*pow(sun,10.)+vec3(.40,.33,.22)*pow(sun,120.);
+ vec2 uv=(d.xz/(.09+h))*2.4+vec2(.009*t,.004*t);
+ float cloud=clouds(uv);
+ float edge=smoothstep(.45,.66,cloud)*smoothstep(.015,.16,h);
+ vec3 mist=mix(vec3(1.,.967,.87),vec3(.70,.78,.85),smoothstep(.53,.8,cloud));
+ mist+=vec3(.19,.11,.055)*pow(sun,8.);
+ sky=mix(sky,mist,edge*.91);
+ sky+=vec3(.65,.58,.41)*pow(sun,700.)+vec3(1.)*smoothstep(.9994,.9996,sun);
+ gl_FragColor=vec4(sky,1.);
+}
+`,
     }),
   )
   sky.userData.fixed = true
   sky.renderOrder = -2
   scene.add(sky)
-  const clouds = new Batch()
-  for (let i = 0; i < 30; i++) {
-    let a = (TAU * i) / 30,
-      r = range(275, 340),
-      h = range(34, 104)
-    for (let j = -3; j <= 3; j++) {
-      let w = range(14, 34),
-        X = cos(a) * r + j * 16 * sin(a),
-        Z = sin(a) * r - j * 16 * cos(a)
-      let s = w * (1 - Math.abs(j) * 0.21)
-      clouds.rock(X, h + s * 0.55, Z, w, s, w, 0xfff7df, a)
-    }
-  }
-  let cloud = clouds.mesh(new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false }))
-  cloud.userData.fixed = true
-  scene.add(cloud)
   const sea = new T.Mesh(
     new T.PlaneGeometry(1250, 1250),
     new T.ShaderMaterial({
@@ -190,7 +200,12 @@ function atmosphere(scene) {
      float coast=s-158.-10.*sin(3.*a+1.)-6.*cos(6.*a+.2)-4.*sin(10.*a);
      float k=sin(w.z*2.1+sin(w.x*.51+time)+time*1.5)+sin(w.x*.7+sin(w.z*1.6-time));
      vec3 c=mix(vec3(.15,.833,.79),vec3(.025,.48,.66),smoothstep(0.,48.,coast+k));
-     c+=vec3(.14,.16,.13)*smoothstep(1.6,1.72,k);
+     float ripples=sin(w.x*4.3+time*1.8+sin(w.z*2.9))*sin(w.z*5.7-time*1.5+k);
+     vec3 n=normalize(vec3(k*.06,1.,ripples*.21));
+     vec3 eye=normalize(cameraPosition-w);
+     float shine=pow(max(0.,dot(reflect(-eye,n),normalize(vec3(.42,.32,-.83)))),44.);
+     c+=vec3(.92,.77,.48)*shine+vec3(.12,.14,.12)*smoothstep(1.55,1.76,k+ripples*.3);
+     c=mix(c,vec3(.42,.74,.85),pow(1.-max(eye.y,0.),4.)*.6);
      c+=vec3(.50,.37,.33)*(1.-smoothstep(.6,1.2,coast+.48*k));
      c+=vec3(.43,.35,.3)*(1.-smoothstep(.05,.4,abs(coast-2.4+sin(time)+k*.34)));
      gl_FragColor=vec4(mix(c,vec3(.8,.92,.89),smoothstep(180.,465.,length(cameraPosition-w))),1.);
@@ -221,8 +236,7 @@ function atmosphere(scene) {
   scene.add(storm)
   return (time, cam, z) => {
     sky.position.copy(cam.position)
-    cloud.position.copy(cam.position)
-    cloud.rotation.y = time * 0.0012
+    sky.material.uniforms.t.value = time
     sea.material.uniforms.time.value = time
     storm.visible = !!z
     if (z) {
@@ -288,6 +302,18 @@ export function scenery(scene) {
         shingle,
         k > 0 ? 0.91 : 0.59,
       )
+      // Thin overlapping ridges break up the sunlit roof slopes.
+      for (let row = 1; row < 9; row++) {
+        const f = row / 9
+        b.box(x, t + f * 1.85 + 0.012, z + k * l * (1 - f), 2 * (e - f * 2.1), 0.044, 0.065, shingle)
+      }
+      for (let side of [-1, 1]) {
+        const wx = x + k * (w * 0.5 + 0.255),
+          wz = z + side * 1.91
+        b.box(wx, y + 1.73, wz, 0.087, 0.16 + 1.43, 0.68, trim)
+        for (let slat = 0; slat < 6; slat++)
+          b.box(wx + k * 0.065, y + 1.1 + slat * 0.23, wz, 0.065, 0.055, 0.6, ivory)
+      }
       b.box(x, t, z + k * l, w + 1.38, 0.2, 0.19, shingle)
     }
     b.box(x, t + 1.83, z, w - 2.55, 0.25, 0.3, shingle)
@@ -435,6 +461,8 @@ export function scenery(scene) {
         polygonOffsetFactor: -1,
       }),
     )
+  terrainProps.name = 'scenery'
+  sunShadows.name = 'shade'
   terrainProps.userData.fixed = true
   sunShadows.userData.fixed = true
   scene.add(terrainProps, sunShadows)

@@ -1,3 +1,4 @@
+import { ORIGIN, Friends, OnlineMatch, roomCode } from './online.js'
 import { $, icon, embers, map, compass } from './graphics.js'
 import { dist, places, clamp, face, diff } from './island.js'
 import { Match } from './match.js'
@@ -14,7 +15,7 @@ const profile = {
   kills: 0,
   sound: true,
   sensitivity: 1,
-  quality: 'auto',
+  quality: 'high',
   assist: true,
 }
 try {
@@ -125,6 +126,7 @@ click('royale', () => choose(false))
 function dialog(id, title, html) {
   playing = false
   page = id
+  $('modal').classList.toggle('social', id === 'room' || id === 'friends')
   clearInput()
   if (document.pointerLockElement) document.exitPointerLock?.()
   $('dialogTitle').textContent = title
@@ -134,6 +136,7 @@ function dialog(id, title, html) {
   q('#modal section').scrollTop = 0
 }
 function closeDialog() {
+  if (page === 'room' || page === 'friends') friends.close()
   if (m?.result) return
   if (page === 'pause' || page === 'map') return resume()
   if (m) return pause()
@@ -147,6 +150,134 @@ $('modal').onclick = (e) => {
 const row = (a, b) => '<div class="pair"><span>' + a + '</span><b>' + b + '</b></div>'
 const btn = (id, label, primary = false) =>
   '<button class="' + (primary ? 'cta' : 'secondary') + '" id="' + id + '">' + label + '</button>'
+const safe = (name) => String(name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+let preferred = 'versus'
+const friends = new Friends({
+  events,
+  room: showParty,
+  start: (game) => start(game),
+  error: (message) => {
+    if (m?.result) {
+      $('again').textContent = 'New room'
+      return
+    }
+    lobby()
+    openFriends('', message)
+  },
+})
+function openFriends(code = '', error = '') {
+  dialog(
+    'friends',
+    code ? 'Join friends' : 'Play with friends',
+    '<p id="socialError" role="alert"></p><div class="partyGrid"><div>' +
+      '<label id="socialInput">Call sign<input type="text" id="callsign" autocomplete="off" maxlength="14"></label>' +
+      '<div class="socialModes">' +
+      btn('versus', 'Versus') +
+      btn('coop', 'Co-op') +
+      '</div>' +
+      '<p class="rule" id="description"></p></div><div>' +
+      btn('create', 'Create room', !code) +
+      '<p class="rule">Have an invite?</p>' +
+      '<div class="inviteRow"><input id="joinCode" aria-label="Room code or link" autocomplete="off" type="text" placeholder="Code or link">' +
+      btn('join', 'Join', !!code) +
+      '</div>' +
+      '<p id="socialMsg" role="status"></p></div></div>',
+  )
+  $('callsign').value = profile.name
+  $('joinCode').value = code
+  $('socialError').textContent = error
+  function select(mode) {
+    preferred = mode
+    for (const k of ['versus', 'coop']) $(k).setAttribute('aria-pressed', String(mode === k))
+    $('description').textContent =
+      mode === 'versus'
+        ? '2–6 friends. Battle until one player remains.'
+        : '2–6 friends vs 10 bots. Fight together to clear the island.'
+  }
+  select(preferred)
+  for (const k of ['versus', 'coop']) click(k, () => select(k))
+  function connect(join) {
+    const target = join ? roomCode($('joinCode').value) : ''
+    if (join && !target) {
+      $('socialError').textContent = 'Enter the six-character code or paste an invite link.'
+      return
+    }
+    profile.name = $('callsign').value.trim() || 'Scout'
+    save()
+    $('create').disabled = $('join').disabled = true
+    $('socialMsg').textContent = join ? 'Joining room…' : 'Creating room…'
+    $('socialError').textContent = ''
+    try {
+      friends.connect(target, preferred, profile.name)
+    } catch {
+      openFriends(target, 'Could not connect. Please retry.')
+    }
+  }
+  click('create', () => connect(false))
+  click('join', () => connect(true))
+  $('joinCode').onkeydown = (e) => {
+    if (e.key === 'Enter' && !$('join').disabled) connect(true)
+  }
+}
+function showParty({ code, mode, me, names }) {
+  const host = me === 0,
+    ready = names.length >= 2
+  dialog(
+    'room',
+    mode === 'coop' ? 'Co-op squad' : 'Versus room',
+    '<div class="partyGrid"><div><div class="partyHeader"><div>Room code<br><b id="partyCode"></b></div><small id="count"></small></div>' +
+      '<div class="inviteRow">' +
+      btn('share', 'Invite') +
+      btn('copy', 'Copy link') +
+      '</div>' +
+      '<p class="rule">Share the code or link. Friends can join in their browser or the app.</p>' +
+      '<p id="socialMsg" role="status"></p></div><div><div id="roster"></div>' +
+      btn('launch', host ? (ready ? 'Start match' : 'Waiting for friends') : 'Waiting for host', true) +
+      '</div></div>',
+  )
+  $('count').textContent = names.length + ' / 6'
+  $('partyCode').textContent = code
+  names.forEach((name, i) => {
+    const member = document.createElement('div')
+    member.className = 'member'
+    const user = document.createElement('b'),
+      role = document.createElement('span')
+    user.textContent = name
+    role.textContent = [i === me ? 'You' : '', i === 0 ? 'Host' : ''].filter(Boolean).join(' · ') || 'Ready'
+    member.append(user, role)
+    $('roster').append(member)
+  })
+  $('launch').disabled = !host || !ready
+  click('launch', () => {
+    friends.send({ type: 'start' })
+    $('launch').disabled = true
+  })
+  const url = ORIGIN + '/?room=' + code
+  const feedback = (text) => {
+    if ($('socialMsg')) $('socialMsg').textContent = text
+  }
+  async function copy() {
+    try {
+      if (window.ShoreInvite) window.ShoreInvite.copy(code)
+      else await navigator.clipboard.writeText(url)
+      feedback('Invite link copied')
+    } catch {
+      feedback(url)
+    }
+  }
+  click('copy', copy)
+  click('share', async () => {
+    if (window.ShoreInvite) return window.ShoreInvite.share(code)
+    if (!navigator.share) return copy()
+    try {
+      await navigator.share({ title: 'Last Shore', text: 'Join my Last Shore room · ' + code, url })
+    } catch (e) {
+      if (e.name !== 'AbortError') copy()
+    }
+  })
+}
+click('friends', () => openFriends())
+
 function help() {
   let tips = touch
     ? row('Move', 'Left joystick') +
@@ -166,7 +297,7 @@ function help() {
   dialog(
     'help',
     'How to play',
-    '<p><b>Solo Royale</b> pits you against 15 bots. Stay inside the white circle and survive. The dotted ring marks the next safe zone. Red dots show nearby threats.</p><p><b>Free Roam</b> lets you explore without enemies or a time limit.</p><h3>' +
+    '<p><b>Solo Royale</b> pits you against 15 bots. Stay inside the white circle and survive. The dotted ring marks the next safe zone. Red dots show nearby threats.</p><p><b>Free Roam</b> lets you explore without enemies or a time limit.</p><p><b>Play with friends</b> opens private Versus or Co-op rooms. Invite up to five friends by link or code. Online matches continue while you open the menu.</p><h3>' +
       (touch ? 'Touch controls' : 'Desktop controls') +
       '</h3>' +
       tips +
@@ -180,7 +311,7 @@ function settings() {
   dialog(
     'settings',
     'Settings',
-    '<label>Sound effects<input id="sfx" type="checkbox"></label><label>Aim assist<input id="assist" type="checkbox"></label><label>Look sensitivity<input id="sense" type="range" min="0.35" max="2.2" step="0.05"></label><label>Resolution<select id="quality"><option value="auto">Balanced</option><option value="low">Performance</option><option value="high">High</option></select></label>' +
+    '<label>Sound effects<input id="sfx" type="checkbox"></label><label>Aim assist<input id="assist" type="checkbox"></label><label>Look sensitivity<input id="sense" type="range" min="0.35" max="2.2" step="0.05"></label><label>Graphics<select id="quality"><option value="auto">Balanced</option><option value="low">Performance</option><option value="high">High · HD</option></select></label>' +
       btn('done', 'Done', true),
   )
   $('sfx').checked = profile.sound
@@ -239,9 +370,9 @@ function pause() {
   if (!m || m.result) return
   dialog(
     'pause',
-    'Paused',
+    m.online ? 'Match continues' : 'Paused',
     '<p>Kumari Island · ' +
-      (roam ? 'Free Roam' : 'Solo Royale') +
+      (m.online ? (m.coop ? 'Online Co-op' : 'Online Versus') : roam ? 'Free Roam' : 'Solo Royale') +
       ' · ' +
       clock(m.time) +
       '</p>' +
@@ -283,9 +414,13 @@ function finished() {
   sound(res.win ? 360 : 155, 0.62, 0.11, 'triangle', res.win ? 1080 : 42)
   dialog(
     'result',
-    res.win ? 'Victory' : 'Eliminated',
+    res.win ? (m.coop ? 'Squad victory' : 'Victory') : m.coop ? 'Squad down' : 'Eliminated',
     '<p>' +
-      (res.win ? 'You’re the last survivor on Kumari Island.' : 'Taken out by ' + res.by) +
+      (res.win
+        ? m.coop
+          ? 'Your squad cleared the island.'
+          : 'You’re the last survivor on Kumari Island.'
+        : 'Taken out by ' + safe(res.by)) +
       '</p><div class="summary">' +
       stat('#' + res.rank, 'Place') +
       stat(m.me.kills, 'Eliminations') +
@@ -295,13 +430,20 @@ function finished() {
       ' XP · ' +
       (m.shots ? Math.round((100 * m.hits) / m.shots) : 0) +
       '% accuracy</p>' +
-      btn('again', 'Play again', true) +
+      btn('again', m.online ? 'Back to room' : 'Play again', true) +
       btn('leave', 'Return to lobby'),
   )
-  click('again', start)
+  click('again', () => {
+    if (!m.online) return start()
+    friends.game = null
+    lobby(true)
+    if (friends.room) showParty(friends.room)
+    else openFriends()
+  })
   click('leave', lobby)
 }
-function lobby() {
+function lobby(keepRoom = false) {
+  if (keepRoom !== true) friends.close()
   playing = false
   page = ''
   m = null
@@ -319,7 +461,7 @@ function resume() {
   last = performance.now()
   lockMouse()
 }
-async function start() {
+async function start(game) {
   if (loading) return
   loading = true
   $('play').disabled = true
@@ -328,9 +470,11 @@ async function start() {
   enableSound()
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
   try {
+    if (game instanceof OnlineMatch && game !== friends.game) return
     if (!view) view = new View($('world'))
     view.reset()
-    m = new Match(roam, events)
+    m = game instanceof OnlineMatch ? game : new Match(roam, events)
+    if (m.online) roam = false
     m.assist = profile.assist
     page = ''
     clearInput()
@@ -382,6 +526,7 @@ let stickId = null,
   mouseFire = false,
   wasLocked = false
 function clearInput() {
+  if (m?.online) m.stop()
   held.clear()
   looks.clear()
   stickId = shootId = null
@@ -525,7 +670,8 @@ function input(dt) {
     fire: mouseFire || shootId !== null || k('f'),
   }
 }
-let feed = [],
+let lastStep = 0,
+  feed = [],
   msgTime = 0,
   hitTime = 0,
   hurtTime = 0,
@@ -533,6 +679,7 @@ let feed = [],
   lastMap = 0,
   info = ''
 function events(key, data) {
+  if (!m || !view) return
   const t = m.time
   switch (key) {
     case 'toast':
@@ -540,23 +687,26 @@ function events(key, data) {
       msgTime = t + 1.65
       break
     case 'elimination': {
-      const from = data.attacker?.name || 'Storm',
+      const from = data.left ? 'Left' : data.attacker?.name || 'Storm',
         to = data.p.name
       if (data.attacker === m.me) {
         info = 'Eliminated ' + to
         msgTime = t + 2
         sound(960, 0.18, 0.08, 'triangle', 1570)
       }
-      feed.unshift({ html: from + ' &nbsp; <b>×</b> &nbsp; ' + to, time: t })
+      feed.unshift({ html: safe(from) + ' &nbsp; <b>×</b> &nbsp; ' + safe(to), time: t })
       feed.length = Math.min(feed.length, 3)
       break
     }
     case 'fire': {
       let range = dist(data.from, m.me)
       if (range > 78) return
-      view.shoot(data.from, data.to)
+      view.shoot(data.from, data.to, data.struck)
       let volume = data.from.id ? 0.115 / (1 + range * 0.06) : 0.37
-      sound(2700, 0.173, volume, 'noise')
+      const pistol = data.from === m.me ? m.gun : data.from.gun
+      sound(pistol ? 3850 : 2700, pistol ? 0.112 : 0.173, volume, 'noise')
+      sound(900, 0.18, volume * 0.19, 'noise', 0, 0.092)
+      if (!data.from.id) sound(4800, 0.085, 0.032, 'noise', 0, 0.224)
       sound(141, 0.14, volume * 0.56, 'triangle', 44)
       break
     }
@@ -619,6 +769,12 @@ function drawHud() {
     feed = feed.filter((o) => t - o.time < 3.85)
     $('feed').innerHTML = feed.map((o) => '<div>' + o.html + '</div>').join('')
   }
+  const foot = Math.floor((p.walk + 1.57) / Math.PI)
+  if (lastStep !== foot && p.run > 0.6 && !m.descent && p.alive && Math.abs(p.vy) < 1.3) {
+    sound(540 + (foot % 2) * 85, 0.095, 0.079, 'noise')
+    sound(108, 0.075, 0.034, 'sine', 53)
+  }
+  lastStep = foot
   compass(m.angle)
   set($('hp'), Math.ceil(p.hp))
   set($('armor'), Math.ceil(p.armor))
@@ -639,7 +795,18 @@ function drawHud() {
   $('hitmark').style.opacity = clamp((hitTime - t) * 9, 0, 1)
   $('points').style.opacity = clamp((hitTime - t) * 6, 0, 1)
   $('danger').style.opacity = Math.max(m.out ? 0.54 : 0, clamp((hurtTime - t) * 2.1, 0, 1))
-  set($('callout'), t < msgTime ? info : '')
+  set(
+    $('callout'),
+    m.countdown
+      ? 'Match starts in ' + m.countdown
+      : m.watching
+        ? 'Watching ' + m.watching
+        : t < msgTime
+          ? info
+          : '',
+  )
+  $('signal').hidden = !m.online
+  if (m.online) set($('signal'), (m.coop ? 'CO-OP' : 'VERSUS') + (m.ping ? ' · ' + m.ping + ' ms' : ''))
   $('ongoing').classList.toggle('descent', m.descent)
   set(
     $('ongoing'),
@@ -666,7 +833,16 @@ function drawHud() {
       let xy = view.project(a)
       if (!xy) continue
       let [x, y] = xy
-      ctx.fillStyle = '#ff4734'
+      if (m.online && a.human) {
+        ctx.font = '16px Cond'
+        ctx.textAlign = 'center'
+        ctx.lineWidth = 3
+        ctx.strokeStyle = '#071926'
+        ctx.strokeText(a.name, x, y - 20)
+        ctx.fillStyle = a.ally ? '#80ffe6' : '#fff'
+        ctx.fillText(a.name, x, y - 20)
+      }
+      ctx.fillStyle = a.ally ? '#56ffe3' : '#ff4734'
       ctx.strokeStyle = '#651d13'
       ctx.lineWidth = 1
       ctx.beginPath()
@@ -676,11 +852,11 @@ function drawHud() {
       ctx.closePath()
       ctx.fill()
       ctx.stroke()
-      if (a.hp < 85) {
+      if (a.hp < (a.human ? 100 : 85)) {
         ctx.fillStyle = '#061a2c'
         ctx.fillRect(x - 17, y - 14, 34, 5)
-        ctx.fillStyle = '#ff493a'
-        ctx.fillRect(x - 16, y - 13, (32 * a.hp) / 85, 3)
+        ctx.fillStyle = a.ally ? '#5eedd6' : '#ff493a'
+        ctx.fillRect(x - 16, y - 13, (32 * a.hp) / (a.human ? 100 : 85), 3)
       }
     }
   if (t < hurtTime || m.out) {
@@ -705,6 +881,10 @@ function loop(stamp) {
     if (!loading) embers(stamp * 0.001)
     return
   }
+  if (m.online && m.result && page !== 'result') {
+    finished()
+    return
+  }
   if (!playing) return
   let elapsed = Math.min(0.12, Math.max(0, (stamp - last) / 1000))
   last = stamp
@@ -717,3 +897,5 @@ function loop(stamp) {
   if (m.result) finished()
 }
 requestAnimationFrame(loop)
+
+if (friends.link) openFriends(friends.link)

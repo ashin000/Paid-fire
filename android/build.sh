@@ -38,10 +38,10 @@ keytool -genkeypair -keystore "$signing_dir/preview.p12" -alias preview -storety
 "$bin/zipalign" -c 4 "$apk"
 "$bin/apksigner" verify --verbose --print-certs "$apk"
 "$bin/aapt2" dump badging "$apk" > build/badging.txt
-grep -F "package: name='io.ashin000.lastshore.kumari.preview'" build/badging.txt
+grep -F "package: name='io.ashin000.lastshore.kumari.online'" build/badging.txt
 grep -F "launchable-activity: name='io.ashin000.lastshore.kumari.MainActivity'" build/badging.txt
-if grep -q '^uses-permission:' build/badging.txt; then
-    echo 'Unexpected Android permission in the offline game.' >&2
+if [[ "$(grep '^uses-permission:' build/badging.txt)" != "uses-permission: name='android.permission.INTERNET'" ]]; then
+    echo 'Only internet access is allowed for friend rooms.' >&2
     exit 1
 fi
 unzip -tq "$apk"

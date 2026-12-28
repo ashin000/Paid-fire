@@ -1,6 +1,8 @@
 # Last Shore
 
-A third-person island game for mobile and desktop browsers. All gameplay runs on the device.
+[Play Last Shore online](https://last-shore.ashinravindran4.workers.dev/) · [Download Android builds](https://github.com/ashin000/Paid-fire/releases)
+
+An original third-person island game for Android and browsers. Pick a solo game or invite friends to a shared match.
 
 ![Original cover illustration for Last Shore](dist/kumari.png)
 
@@ -20,9 +22,9 @@ Open [localhost on port 5173](http://localhost:5173) in a browser. The game uses
 
 [Android APK runs](https://github.com/ashin000/Paid-fire/actions/workflows/android.yml) · [Download a published preview](https://github.com/ashin000/Paid-fire/releases)
 
-The **Android APK** workflow runs on relevant pushes to `main` and supports **Run workflow**. It checks the game, packages the assets in an offline WebView, verifies the signature, and tests the packaged JavaScript in a simulated touch environment. Successful builds include a `LastShore-Android` artifact. The publish job also attaches `LastShore.apk` and its SHA-256 checksum to a GitHub prerelease for direct download.
+The **Android APK** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Online** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
 
-**Last Shore Preview** requires Android 8 or newer with a current Android System WebView. It uses a separate application ID from Last Shore and requests no Android permissions. Each run uses a new temporary signing key. To replace a previous Preview build, you must remove that Preview first, which clears its local progress. The original Last Shore installation and its data are separate.
+**Last Shore Online** targets Android 8+ with an updated Android System WebView. The app installs alongside the previous Last Shore Preview. Each CI run signs with a new temporary test key. Replacing an older **Online** build requires removing it, which clears that build’s local progress. The only Android permission is internet access. Both solo modes work offline.
 
 To build locally on Linux, install Node.js 22, JDK 17 or 21, OpenSSL, zip, unzip, and Android SDK Platform 35 with Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK folder and run these commands from the project root.
 
@@ -34,7 +36,18 @@ bash android/build.sh
 
 The verified APK is written to `build/LastShore.apk`.
 
-## Modes
+## Play with friends
+
+1. Open **Play with friends** and enter your call sign.
+2. Pick **Versus** for a last-player-standing battle or **Co-op** to fight ten bots as a squad. Both support 2–6 people.
+3. Tap **Create room** and share the invite or six-character code. Invite links open the browser game. In the APK, paste the link or code into the join field.
+4. Once everyone joins, the host taps **Start match**. Online games continue while the menu is open. Use **Back to room** after a round to play again.
+
+Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
+
+The room server runs at `last-shore.ashinravindran4.workers.dev`. Each room uses a Cloudflare Durable Object. The server controls movement limits, loot, damage and the storm, and clients interpolate poses. Messages carry call signs and gameplay inputs. The app has no account system or chat.
+
+## Solo modes
 
 - **Solo Royale** drops you onto Kumari Island with 15 bots. Watch the white ring on the map and move toward the dotted next zone before the storm closes. The last survivor wins.
 - **Free Roam** removes the storm, time limit and enemies. Practice the controls, explore the 33 houses and visit Beacon Point, Coral Town, West Port, Wind Ridge and Palm Bay.
@@ -70,7 +83,17 @@ Run `npm test` to check gameplay, the match outcome, asset loading, scene geomet
 | `software.js` | Automatic CPU rendering when the browser cannot create a WebGL context |
 | `app.js`, `graphics.js` | Controls, sound effects, profile, lobby, compass and map |
 
-The fallback draws the same world at a lower resolution with simpler water and sky. For slower devices, choose **Settings → Resolution → Performance**. This release supports local single-player matches. Online multiplayer is outside this release.
+High graphics uses WebGL sunlight and moving shadows, textured surfaces, drifting clouds, wind-blown grass and reflective water. Change **Settings → Graphics** to **Balanced** or **Performance** on slower phones. The software fallback keeps the scene playable at reduced resolution with simpler lighting.
+
+## Room server
+
+The source entry point is `server/worker.js`. Bundle with the esbuild version in `android/package-lock.json` after the Android dependency installation.
+
+```sh
+android/node_modules/.bin/esbuild server/worker.js --bundle --format=esm --external:cloudflare:workers --outfile=build/worker.mjs
+```
+
+The Worker uses a `ROOMS` Durable Object namespace bound to `IslandRoom` (SQLite migration v1) and a `REVISION` text binding containing the tested Git commit. Static files come from that commit’s public `dist/` directory. Check the served revision at `/health`. The GitHub release job publishes downloadable files. Updating the live Worker and its revision is a separate deployment. The browser client, Android activity and APK content security policy use this same origin.
 
 ## Credits
 

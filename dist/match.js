@@ -291,7 +291,7 @@ export class Match {
       score = Infinity,
       high = false
     for (let t of this.actors) {
-      if (!t.id || !t.alive) continue
+      if (t === m || !t.alive || (t.team && t.team === m.team)) continue
       const a = t.x - c.x,
         b = t.y + 1.03 - c.y,
         d = t.z - c.z
@@ -315,7 +315,7 @@ export class Match {
       let s = trace(c.x, c.y, c.z, dx, dy, dz, 130)
       to = { x: c.x + s * dx, y: c.y + s * dy, z: c.z + s * dz }
     }
-    this.events('fire', { from: m, to })
+    this.events('fire', { from: m, to, struck: !!best })
     if (!this.mags[this.gun] && (this.gun || this.reserve)) this.action('reload')
   }
   take(s) {
@@ -427,7 +427,7 @@ export class Match {
       let best = 56,
         target = null
       for (let a of this.actors) {
-        if (!a.alive || a === p) continue
+        if (!a.alive || a === p || (a.team && a.team === p.team)) continue
         let d = dist(p, a),
           cost = d * (p.target === a ? 0.8 : 1)
         if (cost < best && d < (a.noise ? 54 : 42) && (a === m ? p.visible : sees(p, a))) {
@@ -463,7 +463,7 @@ export class Match {
           to.y += 1.6 * random()
           to.z += random() * 2 - 1
         }
-        this.events('fire', { from: p, to })
+        this.events('fire', { from: p, to, struck: hit })
         if (hit) this.harm(t, t === m ? 8 + random() * 5 : 14 + random() * 12, p)
       }
     } else if (!urgent) {

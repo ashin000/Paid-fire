@@ -1,3 +1,5 @@
+import { Effects } from './effects.js'
+import { daylight } from './daylight.js'
 import { SoftwareRenderer } from './software.js'
 import * as T from './three.js'
 import { Batch, scenery } from './scenery.js'
@@ -94,8 +96,10 @@ function person(parent, id) {
   b.box(0.246, 0.044, -0.092, 0.116, 0.097, 0.222, black)
   b.box(0.247, 0.116, -0.312, 0.119, 0.032, 0.32, metal)
   b.box(0.247, 0.164, -0.313, 0.083, 0.07, 0.134, black)
-  b.box(0.244, -0.088, -0.455, 0.091, 0.188, 0.103, black)
   part(arms, b)
+  b.box(0, 0, 0, 0.095, 0.216, 0.11, black)
+  b.box(0, -0.105, 0, 0.104, 0.023, 0.13, metal)
+  const magazine = part(arms, b, 0.244, -0.088, -0.455)
   b.box(0.243, 0.057, -0.654, 0.096, 0.095, 0.29, blue)
   b.box(0.243, 0.051, -0.839, 0.052, 0.058, 0.197, black)
   b.box(0.243, 0.053, -0.968, 0.069, 0.073, 0.106, metal)
@@ -127,11 +131,22 @@ function person(parent, id) {
   )
   shadow.rotation.x = -Math.PI / 2
   parent.add(shadow)
+  let previous,
+    lean = 0,
+    forward = 1,
+    compression = 0,
+    kick = 0,
+    lastStep = 0
   return {
+    reset() {
+      previous = null
+      lean = compression = kick = lastStep = 0
+      forward = 1
+    },
     body,
     shadow,
     tip,
-    update(a, m) {
+    update(a, m, dt, fx) {
       let fall = !id && m.descent,
         floor = height(a.x, a.z)
       body.visible = a.alive && !!(id || m.cam.range > 0.96) && (!id || dist(a, m.me) < 135)
@@ -142,22 +157,62 @@ function person(parent, id) {
       body.rotation.y = -a.yaw
       const r = a.run,
         w = a.walk,
-        air = a.y > floor + 0.19
-      pivot.position.y = (Math.abs(Math.cos(w)) * 0.063 - 0.021) * r
-      top.rotation.y = Math.sin(w) * 0.087 * r
-      top.rotation.x = -0.13 * r + (id ? 0 : m.pitch * 0.19) + (fall ? -0.19 : 0)
-      arms.rotation.x =
-        (id ? 0 : m.pitch * 0.77) +
-        (a.flash > 0 ? 0.119 : 0) -
-        (fall ? 0.67 : 0) -
-        (!id && (m.reload || m.heal) ? 0.72 : 0)
-      extension.visible = id !== 0 || !m.gun
+        air = a.y > floor + 0.14
+      const drift = 1 - Math.exp(-dt * 14)
+      const aim = id ? a.pitch || 0 : m.pitch
+      const gun = id ? a.gun : m.gun
+      const reload = id ? a.reload : m.reload,
+        heal = id ? a.heal : m.heal
+      const dex = reload ? Math.sin(Math.PI * clamp(reload / (gun ? 1 : 1.45), 0, 1)) : 0
+      const sway = Math.sin(w),
+        stride = Math.cos(w)
+      if (previous && dt > 0) {
+        const dx = a.x - previous.x,
+          dz = a.z - previous.z,
+          len = Math.hypot(dx, dz)
+        const s = Math.sin(a.yaw),
+          c = Math.cos(a.yaw)
+        lean += ((len > 0.0001 ? (dx * c + dz * s) / len : 0) - lean) * drift
+        forward += ((len > 0.0001 ? (dx * s - dz * c) / len : 1) - forward) * drift
+        if (previous.air && !air) {
+          compression = 0.185
+          if (!id) fx.dust(a, true)
+        }
+      }
+      previous = { x: a.x, z: a.z, air }
+      const step = Math.floor((w + 1.57) / Math.PI)
+      if (step !== lastStep && !air && r > 0.5 && (!id || (!fx.low && dist(a, m.me) < 14))) fx.dust(a)
+      lastStep = step
+      compression *= Math.exp(-dt * 8.5)
+      kick = Math.max(a.flash / 0.081, kick * Math.exp(-dt * 20))
+      const breath = Math.sin(m.time * 2.7 + id) * 0.012 * (1 - r)
+      shadow.scale.setScalar(clamp(1 + (a.y - floor) * 0.22, 1, 1.35))
+      shadow.material.opacity = clamp(0.24 - (a.y - floor) * 0.15, 0.055, 0.24)
+      shadow.rotation.y = -(height(a.x + 0.24, a.z) - height(a.x - 0.24, a.z)) / 0.48
+      pivot.position.set(sway * r * 0.027, (Math.abs(stride) * 0.07 - 0.04) * r - compression, 0)
+      pivot.rotation.z = -lean * 0.115 * r
+      top.position.y = 0.94 + breath
+      top.rotation.y = sway * 0.118 * r + 0.22 * dex
+      top.rotation.x = -0.16 * r + aim * 0.19 - (fall ? 0.19 : 0) - compression * 0.87 + kick * 0.042
+      top.rotation.z = stride * 0.031 * r
+      arms.rotation.x = aim * 0.77 + kick * 0.137 - (fall ? 0.67 : 0) - dex * 0.71 - (heal ? 0.8 : 0) + breath
+      arms.rotation.z = -dex * 0.54
+      arms.position.z = -0.033 + kick * 0.09
+      magazine.position.y = -0.088 - dex ** 3 * 0.24
+      magazine.rotation.x = -dex * 0.3
+      magazine.visible = extension.visible = !gun
       tip.position.z = extension.visible ? -1.07 : -0.58
       flash.visible = a.flash > 0
-      for (let { leg, knee, s } of legs) {
-        leg.rotation.x = air ? s * 0.38 + 0.21 : Math.sin(w) * s * r * 0.72 + 0.1
-        leg.rotation.z = s * (0.087 + 0.027 * r)
-        knee.rotation.x = air ? -0.8 : -0.17 - r * Math.max(0, Math.cos(w) * s) * 0.84
+      flash.rotation.z = m.time * 107
+      flash.scale.setScalar(0.46 + kick * 0.74)
+      for (const { leg, knee, s } of legs) {
+        const lift = Math.max(0, stride * s)
+        const bend = lift * lift * r
+        leg.rotation.x = air
+          ? s * 0.41 + 0.22
+          : 0.105 + sway * s * r * forward * 0.68 + 0.44 * bend + compression * 2.7
+        leg.rotation.z = s * 0.096 + sway * s * lean * r * 0.54 + 0.075 * r * s
+        knee.rotation.x = air ? -0.84 : -0.19 - bend * 1.09 - compression * 5
       }
     },
   }
@@ -225,9 +280,13 @@ export class View {
       this.traces.push({ mesh, ttl: 0 })
     }
     this.temp = new T.Vector3()
+    this.light = daylight(this.scene, this.renderer)
+    this.fx = new Effects(this.scene)
   }
   reset() {
+    this.fx.reset()
     this.players.forEach((p) => {
+      p.reset()
       p.body.visible = false
       p.shadow.visible = false
     })
@@ -238,6 +297,8 @@ export class View {
     })
   }
   resize(quality = 'auto') {
+    this.quality = quality
+    this.fx.low = quality === 'low'
     let cap = quality === 'low' ? 470000 : quality === 'high' ? 2600000 : 1220000
     let w = innerWidth,
       h = innerHeight
@@ -246,12 +307,17 @@ export class View {
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
   }
-  shoot(a, target) {
+  shoot(a, target, struck = false) {
     const from = this.players[a.id].tip.getWorldPosition(new T.Vector3()),
       to = new T.Vector3(target.x, target.y, target.z)
     let t = this.traces.find((o) => o.ttl <= 0) || this.traces[0],
       ob = t.mesh
-    t.ttl = 0.092
+    this.fx.shot(a, from)
+    t.ttl = t.life = clamp(from.distanceTo(to) / 480, 0.062, 0.21)
+    t.from = from
+    t.to = to
+    t.struck = struck
+    t.hit = struck || from.distanceTo(to) < 124
     ob.visible = true
     ob.material.color.set(a.id ? 0xff9e40 : 0xffe7a1)
     ob.position.copy(from).lerp(to, 0.5)
@@ -266,13 +332,20 @@ export class View {
   draw(m, dt) {
     const cam = this.camera,
       c = m.cam
-    cam.position.set(c.x, c.y, c.z)
-    cam.rotation.set(c.pitch, -c.yaw, 0, 'YXZ')
+    this.fx.update(dt)
+    const bob =
+      this.renderer.isWebGLRenderer && !m.descent && !m.zoom ? m.me.run * 0.022 * Math.cos(m.me.walk * 2) : 0
+    cam.position.set(c.x, c.y + bob - this.fx.drop, c.z)
+    cam.rotation.set(c.pitch + this.fx.recoil * (m.zoom ? 0.45 : 1), -c.yaw, this.fx.bank, 'YXZ')
     cam.fov = c.fov
     cam.updateProjectionMatrix()
     this.land(m.time, cam, m.zone)
+    this.light(m, this.quality)
     this.chute.visible = m.descent
-    for (let a of m.actors) this.players[a.id].update(a, m)
+    this.chute.rotation.z = Math.sin(m.time * 1.91) * 0.057
+    this.chute.rotation.x = 0.025 * Math.sin(m.time * 2.3)
+    this.chute.scale.y = 1 + 0.009 * Math.cos(m.time * 3.5)
+    for (let a of m.actors) this.players[a.id].update(a, m, dt, this.fx)
     while (this.drops.children.length < m.loot.length) {
       let s = m.loot[this.drops.children.length],
         model = this.crates[s.kind].clone()
@@ -287,9 +360,14 @@ export class View {
     }
     for (let t of this.traces)
       if (t.ttl > 0) {
-        t.mesh.material.opacity = clamp(t.ttl / 0.1, 0, 0.87)
+        const head = clamp(1 - t.ttl / t.life + 0.29, 0, 1),
+          tail = Math.max(0, head - 0.28)
+        t.mesh.position.copy(t.from).lerp(t.to, (head + tail) * 0.5)
+        t.mesh.scale.z = (head - tail) * t.from.distanceTo(t.to)
+        t.mesh.material.opacity = 0.93 * clamp(t.ttl / 0.043, 0, 1)
         t.ttl -= dt
         t.mesh.visible = t.ttl > 0
+        if (t.ttl <= 0 && t.hit) this.fx.impact(t.to, t.struck)
       }
     this.renderer.render(this.scene, cam)
   }

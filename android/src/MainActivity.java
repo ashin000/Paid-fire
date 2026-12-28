@@ -1,6 +1,11 @@
 package io.ashin000.lastshore.kumari;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.webkit.JavascriptInterface;
+import java.io.IOException;
 import android.app.AlertDialog;
 import android.graphics.Color;
 import android.media.AudioManager;
@@ -21,7 +26,27 @@ import java.io.ByteArrayInputStream;
 
 @SuppressWarnings("deprecation")
 public final class MainActivity extends Activity {
-    private static final String ASSETS = "file:///android_asset/";
+    private static final String ORIGIN = "https://last-shore.ashinravindran4.workers.dev";
+    private static final String ASSETS = ORIGIN + "/bundle/";
+
+    public final class Invite {
+        @JavascriptInterface public void share(String code) {
+            if (code == null || !code.matches("[A-HJ-NP-Z2-9]{6}")) return;
+            runOnUiThread(() -> {
+                Intent invite = new Intent(Intent.ACTION_SEND);
+                invite.setType("text/plain");
+                invite.putExtra(Intent.EXTRA_TEXT, "Join my Last Shore room · " + code + "\n" + ORIGIN + "/?room=" + code);
+                startActivity(Intent.createChooser(invite, "Invite friends"));
+            });
+        }
+        @JavascriptInterface public void copy(String code) {
+            if (code == null || !code.matches("[A-HJ-NP-Z2-9]{6}")) return;
+            runOnUiThread(() -> {
+                ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+                if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("Last Shore", ORIGIN + "/?room=" + code));
+            });
+        }
+    }
     private WebView game;
     private boolean handlingBack;
 
@@ -59,7 +84,8 @@ public final class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowFileAccessFromFileURLs(false);
         s.setAllowUniversalAccessFromFileURLs(false);
-        s.setBlockNetworkLoads(true);
+        s.setBlockNetworkLoads(false);
+        game.addJavascriptInterface(new Invite(), "ShoreInvite");
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setSupportMultipleWindows(false);
         s.setSupportZoom(false);
@@ -77,7 +103,18 @@ public final class MainActivity extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 String target = request.getUrl().toString();
-                if (target.startsWith(ASSETS) || target.startsWith("data:")) return null;
+                // Executable content always comes from the signed APK.
+                if (target.startsWith(ASSETS)) {
+                    String name = target.substring(ASSETS.length());
+                    if (name.matches("[a-zA-Z0-9_-]+[.](html|css|js|png|svg|txt)")) {
+                        String type = name.endsWith(".png") ? "image/png" : name.endsWith(".svg") ? "image/svg+xml" :
+                            name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" :
+                            name.endsWith(".html") ? "text/html" : "text/plain";
+                        try {
+                            return new WebResourceResponse(type, name.endsWith(".png") ? null : "UTF-8", getAssets().open(name));
+                        } catch (IOException missing) { /* Block network fallback. */ }
+                    }
+                }
                 return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {

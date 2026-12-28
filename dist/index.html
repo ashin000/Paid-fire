@@ -10,6 +10,8 @@
     <title>Last Shore · Island Royale</title>
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
     <link rel="preload" href="anton.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="condensed.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="barlow.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="kumari.png" as="image" />
     <link rel="stylesheet" href="game.css" />
   </head>
@@ -56,7 +58,10 @@
           <button class="cta" id="play"><i data-icon="play"></i><span>Start match</span></button>
         </div>
       </section>
-      <button id="how" class="help"><i data-icon="pad"></i>How to play</button>
+      <footer>
+        <button class="help" id="friends"><i data-icon="group"></i>Play with friends</button>
+        <button id="how" class="help"><i data-icon="pad"></i>How to play</button>
+      </footer>
       <div id="notice" hidden></div>
     </main>
     <div id="hud" hidden>
@@ -75,6 +80,7 @@
         ><button id="pause" class="tile" aria-label="Pause"><i data-icon="pause"></i></button>
       </div>
       <div id="feed"></div>
+      <span id="signal" hidden></span>
       <div id="cross"><span></span><span></span><span></span><span></span><b></b></div>
       <div id="hitmark">×</div>
       <strong id="points"></strong>

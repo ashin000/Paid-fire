@@ -1,0 +1,8 @@
+node_modules/
+.openai/
+.sites-checkout/
+.DS_Store
+*.log
+.env*
+playwright-report/
+test-results/

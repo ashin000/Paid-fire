@@ -16,6 +16,24 @@ npm start
 
 Open [localhost on port 5173](http://localhost:5173) in a browser. The game uses JavaScript modules, so launch it through the server. For static hosting, publish the contents of `dist/` with `index.html` at the web root. There is no build step.
 
+## Android
+
+[Android APK runs](https://github.com/ashin000/Paid-fire/actions/workflows/android.yml) · [Download a published preview](https://github.com/ashin000/Paid-fire/releases)
+
+The **Android APK** workflow runs on relevant pushes to `main` and supports **Run workflow**. It checks the game, packages the assets in an offline WebView, verifies the signature, and tests the packaged JavaScript in a simulated touch environment. Successful builds include a `LastShore-Android` artifact. The publish job also attaches `LastShore.apk` and its SHA-256 checksum to a GitHub prerelease for direct download.
+
+**Last Shore Preview** requires Android 8 or newer with a current Android System WebView. It uses a separate application ID from Last Shore and requests no Android permissions. Each run uses a new temporary signing key. To replace a previous Preview build, you must remove that Preview first, which clears its local progress. The original Last Shore installation and its data are separate.
+
+To build locally on Linux, install Node.js 22, JDK 17 or 21, OpenSSL, zip, unzip, and Android SDK Platform 35 with Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK folder and run these commands from the project root.
+
+```sh
+npm test
+npm ci --prefix android
+bash android/build.sh
+```
+
+The verified APK is written to `build/LastShore.apk`.
+
 ## Modes
 
 - **Solo Royale** drops you onto Kumari Island with 15 bots. Watch the white ring on the map and move toward the dotted next zone before the storm closes. The last survivor wins.
@@ -52,7 +70,7 @@ Run `npm test` to check gameplay, the match outcome, asset loading, scene geomet
 | `software.js` | Automatic CPU rendering when the browser cannot create a WebGL context |
 | `app.js`, `graphics.js` | Controls, sound effects, profile, lobby, compass and map |
 
-The fallback draws the same world at a lower resolution with simpler water and sky. For slower devices, choose **Settings → Resolution → Performance**. This release supports local single-player matches. Online multiplayer and native Android packaging are outside this release.
+The fallback draws the same world at a lower resolution with simpler water and sky. For slower devices, choose **Settings → Resolution → Performance**. This release supports local single-player matches. Online multiplayer is outside this release.
 
 ## Credits
 

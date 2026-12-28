@@ -70,7 +70,13 @@ function title() {
     c.lineTo(x + 31, 153)
     c.fill()
   }
-  c.globalCompositeOperation = 'destination-out'
+  const letters = c
+  const mask = document.createElement('canvas')
+  mask.width = $('logo').width
+  mask.height = $('logo').height
+  c = mask.getContext('2d')
+  c.translate(126, 38)
+  c.transform(1, -0.037, -0.155, 1, 0, 0)
   for (let i = 0; i < 15200; i++) {
     let x = random() * 1080,
       y = random() * 795,
@@ -89,6 +95,9 @@ function title() {
     c.lineTo(x + random() * w * 0.31, y + random() * 5)
     c.fill()
   }
+  letters.setTransform(1, 0, 0, 1, 0, 0)
+  letters.globalCompositeOperation = 'destination-out'
+  letters.drawImage(mask, 0, 0)
   $('logo').classList.add('ready')
 }
 document.fonts.load('420px Anton').then(title)

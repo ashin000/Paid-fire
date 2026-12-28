@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.ashin000.lastshore.kumari.preview" android:versionCode="10001" android:versionName="1.0.1">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+    <application android:label="@string/app_name"
+        android:allowBackup="false" android:hardwareAccelerated="true"
+        android:icon="@mipmap/launcher" android:roundIcon="@mipmap/launcher"
+        android:theme="@style/GameTheme" android:usesCleartextTraffic="false"
+        android:enableOnBackInvokedCallback="true" android:appCategory="game" android:fullBackupContent="false">
+        <activity android:name="io.ashin000.lastshore.kumari.MainActivity" android:screenOrientation="sensorLandscape"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density|navigation"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true" android:launchMode="singleTop">
+            <intent-filter>
+               <action android:name="android.intent.action.MAIN"/>
+               <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

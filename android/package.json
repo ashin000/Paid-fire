@@ -1,0 +1,9 @@
+{
+  "name": "last-shore-android",
+  "private": true,
+  "dependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "esbuild": "0.25.12",
+    "jsdom": "26.1.0"
+  }
+}

@@ -6,3 +6,12 @@ node_modules/
 .env*
 playwright-report/
 test-results/
+
+# Android outputs and private signing material
+/build/
+*.p12
+*.keystore
+*.jks
+*.apk
+*.idsig
+/private/

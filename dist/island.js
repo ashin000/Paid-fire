@@ -1,0 +1,173 @@
+// World coordinates are metres, north is -Z. A single height field feeds movement and rendering.
+export const TAU=Math.PI*2,clamp=(n,l,h)=>Math.min(h,Math.max(l,n)),mix=(a,b,t)=>a+(b-a)*t
+export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),face=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z)
+export const diff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
+export function randomStream(seed){return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}}
+const rand=randomStream(7701),range=(a,b)=>mix(a,b,rand()),pick=a=>a[Math.floor(rand()*a.length)]
+const {sin,cos,exp}=Math
+export function shore(x,z){
+  let a=Math.atan2(z,x)
+  return 158+10*sin(3*a+1)+6*cos(6*a+.2)+4*sin(10*a)-Math.sqrt(x*x+z*z)
+}
+export const places=[['Beacon Point',26,-106],['West Port',-100,-8],['Coral Town',0,-22],['Wind Ridge',95,-26],['Palm Bay',-9,103]].map(([name,x,z])=>({name,x,z}))
+const hills=[[26,-107,16,31],[-26,59,11,30],[93,-20,10,38],[-70,-74,8,20],[39,83,6,22],[-114,31,5,14]]
+function raw(x,z){
+  let h=4+1.25*sin(x*.061)*cos(z*.073)+.39*sin((x+z)*.145)+.26*cos(x*.176-z*.121)
+  for(const [u,v,s,r] of hills)h+=s*exp(-((x-u)**2+(z-v)**2)/(r*r))
+  let edge=shore(x,z)
+  return edge<10?edge*.155:mix(1.55,h,Math.min(1,(edge-10)*.047))
+}
+export const roads=[
+ [[-34,136],[-21,113],[-19,88],[-10,70],[-8,43],[0,23],[0,-47],[14,-70],[25,-88],[26,-109]],
+ [[-145,5],[-112,1],[-82,1],[-57,-13],[-41,-20],[48,-20],[66,-27],[105,-27],[136,-5]],
+ [[-103,1],[-84,37],[-73,59],[-40,87],[-19,95],[30,95],[63,79],[83,53],[84,21],[91,-27]],
+ [[-102,1],[-91,-36],[-61,-53],[-32,-60],[14,-70],[52,-74],[70,-49],[90,-27]]
+]
+export function roadDist(x,z){
+ let min=99999
+ for(const path of roads)for(let i=1;i<path.length;i++){
+   let [a,b]=path[i-1],dx=path[i][0]-a,dz=path[i][1]-b,t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz),0,1)
+   min=Math.min(min,(x-a-t*dx)**2+(z-b-t*dz)**2)
+ }
+ return Math.sqrt(min)
+}
+const layout=[
+ [-13,10,10,9],[13,6,11,8],[-29,4,9,8],[32,0,8,11],[-12,-9,11,8],[16,-9,12,8],
+ [-15,-32,11,9],[13,-32,9,9],[32,-34,11,10],[-34,-37,9,10],[-49,-5,10,9],[7,-54,8,7],
+ [38,-92,8,7],[10,-105,9,8],[-44,-86,9,8],[-106,-12,13,10],[-78,-19,9,8],[-110,19,10,9],
+ [-78,19,8,7],[72,-12,9,8],[107,-4,10,9],[62,13,8,8],[65,53,10,9],[49,63,9,8],
+ [-8,82,9,8],[11,84,9,8],[-6,109,11,9],[17,106,10,8],[-40,105,8,9],[-58,55,9,8],
+ [-105,-54,8,8],[42,28,9,7],[-54,23,10,8]]
+export const houses=layout.map(([x,z,w,d],i)=>({x,z,w,d,y:raw(x,z),palette:i%5,walls:[]}))
+const zones=new Map(),cells=new Map(),grid=v=>Math.floor(v/8)
+function bucket(map,i,j,object){
+ let key=i*256+j
+ if(!map.has(key))map.set(key,[])
+ map.get(key).push(object)
+}
+for(let h of houses)for(let i=grid(h.x-12);i<=grid(h.x+12);i++)for(let j=grid(h.z-12);j<=grid(h.z+12);j++)bucket(zones,i,j,h)
+export function inside(x,z,pad=.45){
+ return zones.get(grid(x)*256+grid(z))?.find(o=>Math.abs(x-o.x)<o.w/2+pad&&Math.abs(z-o.z)<o.d/2+pad)
+}
+export function height(x,z){
+ const o=inside(x,z,5)
+ if(!o)return raw(x,z)
+ let f=Math.max(Math.abs(x-o.x)-o.w/2,Math.abs(z-o.z)-o.d/2)
+ return f<=1?o.y:mix(o.y,raw(x,z),(f-1)/4)
+}
+export const solids=[],props=[],trees=[],supplies=[]
+function solid(x,z,w,d,lo,hi){
+ let o={x,z,l:x-w/2,r:x+w/2,t:z-d/2,b:z+d/2,lo,hi}
+ solids.push(o)
+ for(let i=grid(o.l);i<=grid(o.r);i++)for(let j=grid(o.t);j<=grid(o.b);j++)bucket(cells,i,j,o)
+}
+let index=0
+function region(l,t,r,b,fn){
+ let k=++index
+ for(let i=grid(l);i<=grid(r);i++)for(let j=grid(t);j<=grid(b);j++){
+   const list=cells.get(i*256+j)
+   if(list)for(let o of list)if(o.check!==k){o.check=k;if(fn(o))return true}
+ }
+ return false
+}
+export function blocked(x,z,r=.43,y=height(x,z)){
+ return shore(x,z)<.75||region(x-r,z-r,x+r,z+r,o=>o.hi>y+.15&&o.lo<y+1.9&&x+r>o.l&&x-r<o.r&&z+r>o.t&&z-r<o.b)
+}
+export function openPoint(x,z,r=.7){
+ for(let i=0;i<800;i++){
+   const a=i*2.4,s=Math.sqrt(i)*.75,X=x+cos(a)*s,Z=z+sin(a)*s
+   if(!blocked(X,Z,r))return {x:X,z:Z}
+ }
+ return {x:0,z:0}
+}
+export function stepActor(p,dx,dz){
+ if(!blocked(p.x+dx,p.z,.38,p.y))p.x+=dx
+ if(!blocked(p.x,p.z+dz,.38,p.y))p.z+=dz
+}
+// Slab tests use world-space distances for cover, line of sight, weapons and camera.
+export function trace(x,y,z,dx,dy,dz,max){
+ let near=max,fx=x+dx*max,fz=z+dz*max,ix=1/(dx||1e-10),iy=1/(dy||1e-10),iz=1/(dz||1e-10)
+ region(Math.min(x,fx),Math.min(z,fz),Math.max(x,fx),Math.max(z,fz),o=>{
+   let a=(o.l-x)*ix,b=(o.r-x)*ix,c=(o.t-z)*iz,d=(o.b-z)*iz
+   let start=Math.max(0,Math.min(a,b),Math.min(c,d)),end=Math.min(near,Math.max(a,b),Math.max(c,d))
+   if(start>end)return
+   let e=(o.lo-y)*iy,f=(o.hi-y)*iy
+   start=Math.max(start,Math.min(e,f))
+   if(start<=Math.min(end,Math.max(e,f)))near=start
+ })
+ let inc=max<6?.14:1.05
+ for(let t=inc;t<near;t+=inc)if(y+t*dy<height(x+t*dx,z+t*dz)+.08)return t
+ return near
+}
+export function sees(a,b,eye=1.48){
+ let dx=b.x-a.x,dy=b.y+1.16-a.y-eye,dz=b.z-a.z,d=Math.hypot(dx,dy,dz)||.01
+ return trace(a.x,a.y+eye,a.z,dx/d,dy/d,dz/d,d)>=d-.04
+}
+for(let house of houses){
+ let {x,y,z,w,d}=house
+ function wall(xx,zz,ww,dd,lo=-1,hi=3.9){
+   house.walls.push([xx,zz,ww,dd,lo,hi]);solid(xx,zz,ww,dd,y+lo,y+hi)
+ }
+ for(const k of [-1,1]){
+   const a=(w-2.8)/2,b=(d-2.9)/2
+   for(const s of [-1,1]){
+     wall(x+(1.4+a/2)*s,z+k*d/2,a,.28)
+     wall(x+k*w/2,z+(1.45+b/2)*s,.28,b)
+   }
+   wall(x,z+k*d/2,2.8,.28,3.15)
+   wall(x+k*w/2,z,.28,2.9,-1,.95)
+   wall(x+k*w/2,z,.28,2.9,2.5)
+ }
+ solid(x,z,w+1,d+1,y+3.82,y+5.6)
+}
+solid(26,-106,5.8,5.8,0,height(26,-106)+26)
+function prop(kind,x,z,w,d,h,c=0){
+ let y=height(x,z);props.push({kind,x,y,z,w,d,h,c});solid(x,z,w,d,y-1.1,y+h)
+}
+for(let [x,z] of [[80,-53],[111,-39],[103,16],[92,57],[-56,-101],[-74,-88]])prop('turbine',x,z,1.8,1.8,23)
+for(let [x,z] of [[-128,-12],[-127,-19],[-118,-21],[-96,10],[-95,15],[-88,-10],[-88,-15],[-68,-4],[44,-37],[51,-43],[59,-33],[28,21],[-65,31]])prop('container',x,z,8.4,3.45,3.15,pick([0,1,2,3]))
+for(let [x,z,w,d] of [[-6,24,4,.6],[10,20,6,.6],[23,11,.6,6],[-24,-4,.6,8],[-6,-25,5,.55],[8,-15,6,.55],[-35,16,7,.55],[9,-43,.55,5],[-18,75,5,.6],[48,-12,6,.5]])prop('wall',x,z,w,d,1.2)
+for(let i=0;i<70;i++){
+ let h=pick(houses),x=h.x+pick([-1,1])*(h.w/2+range(2,6)),z=h.z+range(-7,7)
+ if(!blocked(x,z,1.5)&&roadDist(x,z)>2.4)prop('crate',x,z,1.75,1.75,1.52)
+}
+for(let i=0;i<200;i++){
+ let x=range(-162,162),z=range(-164,164),w=range(2.4,5.6)
+ if(roadDist(x,z)<w*.6+3||blocked(x,z,w*.62)||inside(x,z,2))continue
+ prop('rock',x,z,w,w*.81,w*range(.36,.68),pick([0,1,2]))
+}
+for(let i=0;i<720;i++){
+ let x=range(-165,165),z=range(-170,170)
+ if(shore(x,z)<2||inside(x,z,2.5)||roadDist(x,z)<3.8||blocked(x,z,1.9)||Math.hypot(x+8,z-44)<9)continue
+ let palm=shore(x,z)<34||rand()>.38
+ trees.push({x,z,y:height(x,z),palm,h:palm?range(5.5,10):range(4,7),a:range(0,TAU)})
+ solid(x,z,.68,.68,-2,height(x,z)+4.2)
+}
+for(let h of houses)supplies.push({x:h.x,z:h.z,kind:pick(['vest','kit','ammo','upgrade'])})
+for(let i=0;i<95;i++){
+ let x=range(-135,135),z=range(-135,135)
+ if(shore(x,z)>4&&!blocked(x,z,.8)&&!inside(x,z))supplies.push({x,z,kind:pick(['ammo','vest','kit','upgrade'])})
+}
+supplies.push({x:-8,z:39,kind:'vest'},{x:-4,z:33,kind:'upgrade'},{x:0,z:15,kind:'ammo'})
+// A short local breadth-first route lets bots take doors and paths around obstacles.
+export function route(p,goal){
+ const n=33,c=16,k=c*n+c,step=1.12,seen=new Int16Array(n*n),queue=[k]
+ const point=i=>({x:p.x+(i%n-c)*step,z:p.z+(Math.floor(i/n)-c)*step})
+ seen[k]=-1
+ let best=k,score=dist(p,goal)
+ for(let j=0;j<queue.length&&score>1;j++){
+   let i=queue[j],a=i%n,b=Math.floor(i/n)
+   if(!a||!b||a===n-1||b===n-1)continue
+   for(const t of [i-1,i+1,i-n,i+n]){
+     if(seen[t])continue
+     let q=point(t),prev=point(i)
+     if(blocked(q.x,q.z)||blocked((q.x+prev.x)/2,(q.z+prev.z)/2))continue
+     seen[t]=i;queue.push(t)
+     const d=dist(q,goal)
+     if(d<score){score=d;best=t}
+   }
+ }
+ const path=[]
+ for(let i=best;i!==k;i=seen[i])path.push(point(i))
+ return path.reverse().slice(0,12)
+}

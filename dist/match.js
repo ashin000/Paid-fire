@@ -1,3 +1,4 @@
+import { stepStance, pace, crawling, crouching, eyeHeight, centerHeight, bodyHeight } from './pose.js'
 import { GRAVITY, JUMP_SPEED, move, launch, advanceShots } from './physics.js'
 import {
   TAU,
@@ -64,6 +65,8 @@ function actor(x, z, id) {
     y: height(p.x, p.z),
     name: id ? names[id - 1] : 'You',
     hp: id ? 85 : 100,
+    low: 0,
+    stance: 0,
     armor: 0,
     alive: true,
     kills: 0,
@@ -153,6 +156,15 @@ export class Match {
     }
     if (!this.active) return
     let p = this.me
+    if ((key === 'crouch' || key === 'prone') && Math.abs(p.vy) < 0.01) {
+      const target = key === 'crouch' ? 1 : 2
+      p.stance = p.stance === target ? 0 : target
+      return
+    }
+    if (key === 'jump' && (p.stance || p.low > 0.05)) {
+      p.stance = 0
+      return
+    }
     if (key === 'jump' && !this.heal && p.vy === 0 && p.y - height(p.x, p.z) < 0.04) p.vy = JUMP_SPEED
     if (key === 'aim') this.zoom = !this.zoom
     if (['switch', '1', '2'].includes(key)) {
@@ -223,19 +235,20 @@ export class Match {
       fall = this.descent,
       scope = this.zoom && !fall
     let factor = immediate ? 1 : 1 - Math.exp(-dt * 14)
-    c.fov = mix(c.fov, fall ? 69 : scope ? 39 : 62, factor)
+    c.scope = mix(c.scope || 0, scope ? 1 : 0, factor)
+    c.fov = mix(c.fov, fall ? 69 : scope ? 39 : 55.5 + p.run * 2.9, factor)
     const yaw = this.angle,
       pitch = this.pitch,
       s = sin(yaw),
       u = cos(yaw)
-    const back = fall ? 8.4 : scope ? 1.62 : 3.55,
-      side = fall ? 0 : scope ? 0.51 : 0.77,
-      up = fall ? 1.35 : scope ? 0.16 : 0.38
+    const back = fall ? 8.4 : mix(3.35 - 0.34 * crouching(p) - 0.16 * crawling(p), 1.62, c.scope),
+      side = fall ? 0 : mix(0.576, 0.51, c.scope),
+      up = fall ? 1.35 : mix(0.098 + 0.145 * crouching(p) + 0.31 * crawling(p), 0.14, c.scope)
     const dx = -s * back * cos(pitch) + u * side,
       dy = up - back * sin(pitch),
       dz = u * back * cos(pitch) + s * side
     const len = Math.hypot(dx, dy, dz),
-      eye = p.y + (fall ? 1.63 : 1.51)
+      eye = p.y + (fall ? 1.63 : eyeHeight(p))
     const safe = fall
       ? len
       : Math.max(0, trace(p.x, eye, p.z, dx / len, dy / len, dz / len, len + 0.22) - 0.22)
@@ -296,23 +309,23 @@ export class Match {
     for (let t of this.actors) {
       if (t === m || !t.alive || (t.team && t.team === m.team)) continue
       const a = t.x - c.x,
-        b = t.y + 1.03 - c.y,
+        b = t.y + centerHeight(t) - 0.13 * (1 - crawling(t)) - c.y,
         d = t.z - c.z
       const f = a * dx + b * dy + d * dz
       if (f < 0 || f > 136) continue
       const sx = Math.hypot(a - dx * f, d - dz * f),
         sy = b - dy * f
       const radius = this.assist ? clamp(f * (this.zoom ? 0.028 : 0.056), 0.34, 2.75) : 0
-      let off = Math.hypot(Math.max(sx - 0.34, 0), Math.max(Math.abs(sy) - 0.75, 0)),
+      let off = Math.hypot(Math.max(sx - 0.34, 0), Math.max(Math.abs(sy) - bodyHeight(t) * 0.4, 0)),
         metric = (off + 0.09 * sx) / (f + 1) + f * 0.00006
       if (off > radius || metric >= score || !sees(m, t) || !sees(c, t, 0)) continue
       best = t
       score = metric
-      high = sy < -0.47 && sy > -0.99 && sx < 0.34
+      high = sy < -0.47 && sy > -0.99 && sx < 0.34 && !crawling(t)
     }
     let to
     if (best) {
-      to = { x: best.x, y: best.y + (high ? 1.69 : 1.2), z: best.z }
+      to = { x: best.x, y: best.y + (high ? bodyHeight(best) - 0.18 : centerHeight(best) + 0.04), z: best.z }
     } else {
       let s = trace(c.x, c.y, c.z, dx, dy, dz, 130)
       to = { x: c.x + s * dx, y: c.y + s * dy, z: c.z + s * dz }
@@ -379,7 +392,8 @@ export class Match {
       n = Math.max(1, Math.hypot(a, b))
     a /= n
     b /= n
-    let speed = fall ? 6.5 : this.heal ? 2 : this.zoom ? 3.7 : input.sprint ? 9.3 : 7.15
+    if (!fall) stepStance(p, dt)
+    let speed = fall ? 6.5 : pace(p, this.heal, this.zoom, input.sprint)
     if (fall && !a && !b) b = 0.28
     const dx = (a * u + b * s) * speed * dt,
       dz = (a * s - b * u) * speed * dt
@@ -404,7 +418,7 @@ export class Match {
           )
         p.y = height(p.x, p.z)
         this.descent = false
-        this.pitch = -0.125
+        this.pitch = -0.082
         this.events('land')
         this.camera(0, true)
       }
@@ -412,7 +426,7 @@ export class Match {
     }
     const mag = move(p, (a * u + b * s) * speed, (a * s - b * u) * speed, dt)
     p.run = mix(p.run, clamp(mag / Math.max(0.0001, dt * 6.2), 0, 1), 1 - Math.exp(-dt * 16))
-    p.walk += mag * (input.sprint ? 1.81 : 2.08)
+    p.walk += mag * (speed > 8 ? 1.81 : 2.08 + 1.24 * crouching(p) + 1.64 * crawling(p))
     for (let s of this.loot) if (!s.taken && dist(s, p) < 2.25 && sees(p, s)) this.take(s)
   }
   bot(p, dt) {
@@ -457,7 +471,7 @@ export class Match {
         p.flash = 0.081
         p.noise = 1.6
         let hit = random() < clamp(0.81 - d * 0.012 - (t === m ? 0.19 + m.run * 0.14 : 0), 0.13, 0.78)
-        let to = { x: t.x, y: t.y + 1.2, z: t.z }
+        let to = { x: t.x, y: t.y + centerHeight(t) + 0.04, z: t.z }
         if (!hit) {
           to.x += (random() < 0.5 ? -1 : 1) * (1 + random() * 1.5)
           to.y += 1.6 * random()

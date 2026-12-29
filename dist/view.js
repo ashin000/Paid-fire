@@ -1,3 +1,4 @@
+import { crawling, crouching, bodyHeight } from './pose.js'
 import { GRAVITY } from './physics.js'
 import { Climate } from './weather.js'
 import { Ranger } from './ranger.js'
@@ -6,7 +7,7 @@ import { daylight } from './daylight.js'
 import { SoftwareRenderer } from './software.js'
 import * as T from './three.js'
 import { Batch, scenery } from './scenery.js'
-import { dist, height, TAU, clamp } from './island.js'
+import { dist, height, TAU, clamp, trace, mix } from './island.js'
 import { items } from './match.js'
 const coal = 0x152436,
   blue = 0x30475a,
@@ -28,7 +29,21 @@ function part(parent, b, x = 0, y = 0, z = 0) {
   parent.add(ob)
   return ob
 }
-function person(parent, id) {
+// One soft contact shadow for all characters, in addition to directional shadows.
+function shadowRamp() {
+  const size = 64,
+    rgba = new Uint8Array(size * size * 4)
+  for (let i = 0; i < size * size; i++) {
+    const x = (((i % size) + 0.5) * 2) / size - 1,
+      y = ((Math.floor(i / size) + 0.5) * 2) / size - 1
+    rgba.set([255, 255, 255, Math.round(255 * Math.max(0, 1 - x * x - y * y) ** 2)], i * 4)
+  }
+  const tex = new T.DataTexture(rgba, size, size)
+  tex.magFilter = tex.minFilter = T.LinearFilter
+  tex.needsUpdate = true
+  return tex
+}
+function person(parent, id, contact) {
   const jacket = id ? [0xcc2645, 0x1d79ac, 0x8b52a1, 0xd73232, 0xe29a17][id % 5] : orange
   const body = group(parent),
     pivot = group(body),
@@ -129,8 +144,14 @@ function person(parent, id) {
     legs.push({ leg, knee, s })
   }
   const shadow = new T.Mesh(
-    new T.CircleGeometry(0.44, 12),
-    new T.MeshBasicMaterial({ color: 0x132338, transparent: true, opacity: 0.37, depthWrite: false }),
+    new T.CircleGeometry(0.515, 24),
+    new T.MeshBasicMaterial({
+      map: contact,
+      color: 0x132338,
+      transparent: true,
+      opacity: 0.37,
+      depthWrite: false,
+    }),
   )
   shadow.rotation.x = -Math.PI / 2
   parent.add(shadow)
@@ -155,7 +176,7 @@ function person(parent, id) {
       body.visible = a.alive && !!(id || m.cam.range > 0.96) && (!id || dist(a, m.me) < 135)
       shadow.visible = a.alive && !fall && body.visible
       if (!body.visible) return
-      shadow.position.set(a.x, floor + 0.11, a.z)
+      shadow.position.set(a.x, floor + 0.066, a.z)
       body.position.set(a.x, a.y, a.z)
       body.rotation.y = -a.yaw
       const r = a.run,
@@ -190,15 +211,20 @@ function person(parent, id) {
       kick = Math.max(a.flash / 0.081, kick * Math.exp(-dt * 20))
       const breath = Math.sin(m.time * 2.7 + id) * 0.012 * (1 - r)
       shadow.scale.setScalar(clamp(1 + (a.y - floor) * 0.22, 1, 1.35))
-      shadow.material.opacity = clamp(0.24 - (a.y - floor) * 0.15, 0.055, 0.24)
+      shadow.material.opacity = clamp((contact ? 0.49 : 0.2) - (a.y - floor) * 0.27, 0.012, 0.49)
       shadow.rotation.y = -(height(a.x + 0.24, a.z) - height(a.x - 0.24, a.z)) / 0.48
       pivot.position.set(sway * r * 0.027, (Math.abs(stride) * 0.07 - 0.04) * r - compression, 0)
       pivot.rotation.z = -lean * 0.115 * r
+      const prone = crawling(a),
+        kneel = crouching(a) - prone
+      pivot.position.y -= 0.347 * kneel + 0.705 * prone
       top.position.y = 0.94 + breath
       top.rotation.y = sway * 0.118 * r + 0.22 * dex
       top.rotation.x = -0.16 * r + aim * 0.19 - (fall ? 0.19 : 0) - compression * 0.87 + kick * 0.042
       top.rotation.z = stride * 0.031 * r
+      top.rotation.x -= 0.3 * kneel + 1.34 * prone
       arms.rotation.x = aim * 0.77 + kick * 0.137 - (fall ? 0.67 : 0) - dex * 0.71 - (heal ? 0.8 : 0) + breath
+      arms.rotation.x += 0.3 * kneel + 1.34 * prone
       arms.rotation.z = -dex * 0.54
       arms.position.z = -0.033 + kick * 0.09
       magazine.position.y = -0.088 - dex ** 3 * 0.24
@@ -216,6 +242,10 @@ function person(parent, id) {
           : 0.105 + sway * s * r * forward * 0.68 + 0.44 * bend + compression * 2.7
         leg.rotation.z = s * 0.096 + sway * s * lean * r * 0.54 + 0.075 * r * s
         knee.rotation.x = air ? -0.84 : -0.19 - bend * 1.09 - compression * 5
+        leg.rotation.x += kneel * 0.91
+        knee.rotation.x -= kneel * 1.73
+        leg.rotation.x = mix(leg.rotation.x, -1.46 + 0.18 * s * sway * r, prone)
+        knee.rotation.x = mix(knee.rotation.x, -0.19, prone)
       }
     },
   }
@@ -268,7 +298,8 @@ export class View {
     this.scene = new T.Scene()
     this.camera = new T.PerspectiveCamera(62, 1, 0.048, 575)
     this.land = scenery(this.scene)
-    this.players = Array.from({ length: 16 }, (_, i) => person(this.scene, i))
+    const contact = gl ? shadowRamp() : null
+    this.players = Array.from({ length: 16 }, (_, i) => person(this.scene, i, contact))
     for (const p of this.players) p.classic = [...p.body.children]
     // Reuse high detail meshes within a limited radius. Faraway actors keep
     // the lighter rig, including during a crowded co-op match.
@@ -359,7 +390,7 @@ export class View {
   }
   animateRigs(m, dt) {
     if (!this.rigs.length) return
-    const high = this.quality === 'high'
+    const high = this.quality !== 'low'
     const near = high
       ? m.actors
           .slice(1)
@@ -383,7 +414,7 @@ export class View {
     }
     for (const p of m.actors) {
       const { rig, classic } = this.players[p.id]
-      const active = high && !!rig
+      const active = !!rig && (high || !p.id)
       for (const child of classic) child.visible = !active
       if (!rig) continue
       rig.root.visible = active
@@ -397,7 +428,7 @@ export class View {
               descent: false,
               pitch: p.pitch || 0,
               gun: p.gun,
-              zoom: 0,
+              zoom: p.aimed || 0,
               reload: p.reload,
               heal: p.heal,
             },
@@ -426,7 +457,7 @@ export class View {
     ob.lookAt(to)
   }
   project(p) {
-    let v = this.temp.set(p.x, p.y + 2.3, p.z).project(this.camera)
+    let v = this.temp.set(p.x, p.y + bodyHeight(p) + 0.4, p.z).project(this.camera)
     if (v.z >= 1 || v.z <= -1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return null
     return [(0.5 + v.x * 0.5) * innerWidth, (0.5 - 0.5 * v.y) * innerHeight]
   }
@@ -438,6 +469,27 @@ export class View {
       this.renderer.isWebGLRenderer && !m.descent && !m.zoom ? m.me.run * 0.022 * Math.cos(m.me.walk * 2) : 0
     cam.position.set(c.x, c.y + bob - this.fx.drop, c.z)
     cam.rotation.set(c.pitch + this.fx.recoil * (m.zoom ? 0.45 : 1), -c.yaw, this.fx.bank, 'YXZ')
+    // Orbit the view only. Walking direction and the aim sent to the room
+    // are unchanged while the eye button is held.
+    const orbit = m.orbit || 0
+    if (orbit && !m.descent && !m.watching) {
+      const p = m.me,
+        d = clamp(Math.abs(orbit) * 1.9, 0, 1)
+      const y = p.y + bodyHeight(p) * 0.51
+      const yaw = c.yaw + orbit
+      const dx = mix(c.x - p.x, -Math.sin(yaw) * 2.84, d),
+        dz = mix(c.z - p.z, Math.cos(yaw) * 2.84, d)
+      const dy = mix(c.y - y, 0.244, d)
+      const len = Math.hypot(dx, dy, dz) || 0.001
+      const f = clamp((trace(p.x, y, p.z, dx / len, dy / len, dz / len, len + 0.16) - 0.16) / len, 0, 1)
+      cam.position.set(p.x + dx * f, y + dy * f, p.z + dz * f)
+      cam.rotation.set(
+        mix(c.pitch, -Math.atan2(dy, Math.hypot(dx, dz)), d),
+        -c.yaw - orbit * d,
+        this.fx.bank,
+        'YXZ',
+      )
+    }
     cam.fov = c.fov
     cam.updateProjectionMatrix()
     this.adaptResolution(dt)

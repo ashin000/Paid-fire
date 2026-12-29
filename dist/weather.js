@@ -1,3 +1,4 @@
+import { muzzleHeight } from './pose.js'
 import * as T from './three.js'
 import { height, inside, randomStream, clamp, mix } from './island.js'
 
@@ -93,7 +94,11 @@ export class Climate {
       .lerp(this.tint.setHex(0xffc18c), s.dusk)
       .lerp(this.tint.setHex(0x92a7b2), s.rain)
     this.muzzle.intensity = quality === 'high' ? p.flash * 55 : 0
-    this.muzzle.position.set(p.x + Math.sin(m.angle) * 0.92, p.y + 1.5, p.z - Math.cos(m.angle) * 0.92)
+    this.muzzle.position.set(
+      p.x + Math.sin(m.angle) * 0.92,
+      p.y + muzzleHeight(p),
+      p.z - Math.cos(m.angle) * 0.92,
+    )
     const rain = s.sheltered ? 0 : s.rain
     this.drops.visible = rain > 0.01
     this.rings.visible = this.drops.visible && quality === 'high'

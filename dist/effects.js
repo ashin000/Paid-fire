@@ -1,3 +1,4 @@
+import { muzzleHeight } from './pose.js'
 import * as T from './three.js'
 import { clamp, height, TAU } from './island.js'
 const random = Math.random
@@ -61,7 +62,7 @@ export class Effects {
       c = Math.cos(a.yaw)
     this.emit(
       a.x + 0.32 * c + 0.38 * s,
-      a.y + 1.5,
+      a.y + muzzleHeight(a),
       a.z + 0.32 * s - 0.38 * c,
       c * 2.6,
       1.9 + random(),

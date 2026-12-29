@@ -3,7 +3,7 @@ import { Match } from '../dist/match.js'
 import { clamp, dist, face, height, openPoint, TAU } from '../dist/island.js'
 
 export const MAX_PLAYERS = 6
-const actions = new Set(['jump', 'heal', 'reload', 'switch', '1', '2', 'aim', 'fire'])
+const actions = new Set(['jump', 'heal', 'reload', 'switch', '1', '2', 'aim', 'fire', 'crouch', 'prone'])
 const finite = (x, max) => (Number.isFinite(x) ? clamp(x, -max, max) : 0)
 const round = (x) => Math.round(x * 1000) / 1000
 export const cleanName = (name) =>
@@ -181,6 +181,9 @@ export class Arena {
         round(m?.reload || 0),
         round(m?.heal || 0),
         round(p.vy),
+        round(p.low),
+        p.stance,
+        !!m?.zoom,
       ]
     })
     const inventory = this.players.map((m) => [

@@ -282,14 +282,18 @@ click('friends', () => openFriends())
 function help() {
   let tips = touch
     ? row('Move', 'Left joystick') +
-      row('Look around', 'Drag on the right') +
+      row('Turn', 'Drag on the right') +
       row('Shoot & steer', 'Hold and drag fire') +
       row('Aim / Jump', 'Crosshair / Runner') +
+      row('Crouch / Prone', 'Tap pose again to stand') +
+      row('Free look', 'Drag the eye button') +
       row('Switch guns', 'Tap ammo panel') +
       row('Heal / Reload', 'Medkit / Circle button') +
       row('View island', 'Tap the map')
     : row('Move / Sprint', 'WASD / Shift') +
       row('Look', 'Mouse or drag · Arrows') +
+      row('Crouch / Prone', 'C / Z') +
+      row('Look around', 'Hold V and move mouse') +
       row('Fire / Aim', 'Left click or F / Right click') +
       row('Jump / Fast drop', 'Space') +
       row('Reload / Medkit', 'R / H') +
@@ -526,6 +530,8 @@ window.addEventListener('blur', () => {
 })
 const held = new Set(),
   looks = new Map()
+let orbitPointer = null,
+  orbitX = 0
 let stickId = null,
   shootId = null,
   joyX = 0,
@@ -536,6 +542,8 @@ function clearInput() {
   if (m?.online) m.stop()
   held.clear()
   looks.clear()
+  orbitPointer = null
+  if (m) m.orbit = 0
   stickId = shootId = null
   mouseFire = false
   joyX = joyZ = 0
@@ -581,7 +589,17 @@ window.addEventListener('keydown', (e) => {
     mapDialog()
     return
   }
-  const action = { ' ': 'jump', q: 'switch', r: 'reload', h: 'heal', 1: '1', 2: '2', e: 'aim' }[key]
+  const action = {
+    c: 'crouch',
+    z: 'prone',
+    ' ': 'jump',
+    q: 'switch',
+    r: 'reload',
+    h: 'heal',
+    1: '1',
+    2: '2',
+    e: 'aim',
+  }[key]
   if (action) m.action(action)
 })
 window.addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()))
@@ -598,7 +616,14 @@ function stick(e) {
 window.addEventListener('pointerdown', (e) => {
   if (!playing) return
   const button = e.target.closest('button')
+  if (button?.id === 'look') {
+    orbitPointer = e.pointerId
+    orbitX = e.clientX
+    button.setPointerCapture?.(e.pointerId)
+    return
+  }
   if (button && button.id !== 'fire') return
+  if (button?.id === 'fire' || (e.button === 0 && e.pointerType === 'mouse')) m.orbit = 0
   const mobile = e.pointerType === 'touch' || e.pointerType === 'pen'
   if (mobile && !touch) {
     touch = true
@@ -631,7 +656,14 @@ window.addEventListener('pointerdown', (e) => {
     e.target.setPointerCapture(e.pointerId)
   } catch {}
 })
+function orbitBy(dx) {
+  m.orbit = clamp((m.orbit || 0) - (dx * 5.8) / Math.max(330, Math.min(innerHeight, 700)), -Math.PI, Math.PI)
+}
 document.addEventListener('mousemove', (e) => {
+  if (playing && document.pointerLockElement && held.has('v')) {
+    orbitBy(e.movementX)
+    return
+  }
   if (playing && document.pointerLockElement)
     m.aim(
       clamp(e.movementX, -160, 160) * 0.0026 * profile.sensitivity,
@@ -640,6 +672,11 @@ document.addEventListener('mousemove', (e) => {
 })
 window.addEventListener('pointermove', (e) => {
   if (!playing || document.pointerLockElement) return
+  if (e.pointerId === orbitPointer) {
+    orbitBy(e.clientX - orbitX)
+    orbitX = e.clientX
+    return
+  }
   if (stickId === e.pointerId) return stick(e)
   const old = looks.get(e.pointerId)
   if (old) {
@@ -650,6 +687,7 @@ window.addEventListener('pointermove', (e) => {
   }
 })
 function pointerEnd(e) {
+  if (e.pointerId === orbitPointer) orbitPointer = null
   if (e.pointerType === 'mouse' && e.button !== 2) mouseFire = false
   if (e.pointerId === stickId) {
     joyX = joyZ = 0
@@ -663,13 +701,19 @@ function pointerEnd(e) {
   looks.delete(e.pointerId)
 }
 for (const k of ['pointerup', 'pointercancel']) window.addEventListener(k, pointerEnd)
-for (let id of ['jump', 'aim', 'heal', 'reload', 'weapon'])
+for (let id of ['jump', 'aim', 'heal', 'reload', 'weapon', 'crouch', 'prone'])
   click(id, () => {
     if (playing) m.action(id === 'weapon' ? 'switch' : id)
   })
 function input(dt) {
   const k = (key) => (held.has(key) ? 1 : 0)
-  m.aim((k('arrowright') - k('arrowleft')) * dt * 1.93, (k('arrowup') - k('arrowdown')) * dt * 1.24)
+  if (orbitPointer === null && !k('v') && m.orbit) {
+    m.orbit *= Math.exp(-dt * 13)
+    if (Math.abs(m.orbit) < 0.002) m.orbit = 0
+  }
+  if (k('v')) orbitBy((k('arrowright') - k('arrowleft')) * dt * 255)
+  else m.aim((k('arrowright') - k('arrowleft')) * dt * 1.93, (k('arrowup') - k('arrowdown')) * dt * 1.24)
+  if (mouseFire || shootId !== null || k('f')) m.orbit = 0
   return {
     x: joyX + k('d') - k('a'),
     z: joyZ + k('w') - k('s'),
@@ -800,7 +844,16 @@ function drawHud() {
   set($('rounds'), m.mags[m.gun])
   set($('backup'), '/ ' + (m.gun ? '∞' : m.reserve))
   $('aim').classList.toggle('active', m.zoom)
-  $('cross').hidden = m.descent
+  for (const [id, v] of [
+    ['crouch', 1],
+    ['prone', 2],
+  ]) {
+    $(id).hidden = m.descent
+    $(id).setAttribute('aria-pressed', String(p.stance === v))
+  }
+  $('look').hidden = m.descent
+  $('look').classList.toggle('active', orbitPointer !== null)
+  $('cross').hidden = m.descent || !!m.orbit
   $('cross').style.transform = 'translate(-50%,-50%) scale(' + (p.flash ? 1.21 : m.zoom ? 0.8 : 1) + ')'
   $('hitmark').style.opacity = clamp((hitTime - t) * 9, 0, 1)
   $('points').style.opacity = clamp((hitTime - t) * 6, 0, 1)
@@ -832,7 +885,7 @@ function drawHud() {
   )
   set(
     $('tip'),
-    t < 13 && !m.descent ? 'WASD move · Mouse aim · Click fire · R reload · H heal · P pause' : '',
+    t < 13 && !m.descent ? 'WASD move · Shift sprint · C crouch · Z prone · V look around · P pause' : '',
   )
   const ctx = $('marks').getContext('2d'),
     w = innerWidth,

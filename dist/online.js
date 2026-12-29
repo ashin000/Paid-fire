@@ -1,3 +1,4 @@
+import { pace } from './pose.js'
 import { move } from './physics.js'
 import { Match } from './match.js'
 import { TAU, clamp, diff, dist, mix, sees } from './island.js'
@@ -71,11 +72,30 @@ export class OnlineMatch extends Match {
     this.zone = packet.zone
     this.alive = 0
     packet.actors.forEach((row, i) => {
-      const [x, y, z, yaw, hp, armor, kills, run, walk, noise, gun, pitch, reload, heal, vy] = row
+      const [
+        x,
+        y,
+        z,
+        yaw,
+        hp,
+        armor,
+        kills,
+        run,
+        walk,
+        noise,
+        gun,
+        pitch,
+        reload,
+        heal,
+        vy,
+        low = 0,
+        stance = 0,
+        aimed = false,
+      ] = row
       const p = this.slots[i]
-      p.pose = { x, y, z, yaw, pitch, run, walk }
+      p.pose = { x, y, z, yaw, pitch, run, walk, low }
       if (initial || dist(p, p.pose) > 3.4) Object.assign(p, p.pose)
-      Object.assign(p, { hp, armor, kills, noise, gun, reload, heal, alive: hp > 0 })
+      Object.assign(p, { hp, armor, kills, noise, gun, reload, heal, stance, aimed, alive: hp > 0 })
       if (p.alive) this.alive++
       if (p === this.me) {
         if (initial) {
@@ -117,14 +137,14 @@ export class OnlineMatch extends Match {
         z = ctrl.z || 0,
         s = Math.sin(this.angle),
         c = Math.cos(this.angle)
-      const d = (this.heal ? 2 : this.zoom ? 3.7 : ctrl.sprint ? 9.3 : 7.15) / Math.max(1, Math.hypot(x, z))
+      const d = pace(me, this.heal, this.zoom, ctrl.sprint) / Math.max(1, Math.hypot(x, z))
       move(me, (x * c + z * s) * d, (x * s - z * c) * d, dt)
     }
     for (const p of this.actors) {
       p.flash = Math.max(0, p.flash - dt)
       const target = p.pose,
         t = 1 - Math.exp(-dt * (p === me && (ctrl.x || ctrl.z) ? 5 : 19))
-      for (const k of ['x', 'y', 'z', 'walk', 'run', 'pitch'])
+      for (const k of ['x', 'y', 'z', 'walk', 'run', 'pitch', 'low'])
         p[k] = mix(p[k], target[k], k === 'y' ? 1 - Math.exp(-dt * 23) : t)
       p.yaw = p === me ? this.angle : p.yaw + diff(target.yaw, p.yaw) * t
       if (p !== me) p.visible = p.alive && dist(me, p) < 80 && sees(me, p)

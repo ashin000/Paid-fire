@@ -1,3 +1,4 @@
+import { eyeHeight, centerHeight } from './pose.js'
 // World coordinates are metres, north is -Z. A single height field feeds movement and rendering.
 export const TAU = Math.PI * 2,
   clamp = (n, l, h) => Math.min(h, Math.max(l, n)),
@@ -245,9 +246,9 @@ export function trace(x, y, z, dx, dy, dz, max) {
   for (let t = inc; t < near; t += inc) if (y + t * dy < height(x + t * dx, z + t * dz) + 0.08) return t
   return near
 }
-export function sees(a, b, eye = 1.48) {
+export function sees(a, b, eye = eyeHeight(a) - 0.03) {
   let dx = b.x - a.x,
-    dy = b.y + 1.16 - a.y - eye,
+    dy = b.y + centerHeight(b) - a.y - eye,
     dz = b.z - a.z,
     d = Math.hypot(dx, dy, dz) || 0.01
   return trace(a.x, a.y + eye, a.z, dx / d, dy / d, dz / d, d) >= d - 0.04

@@ -1391,3 +1391,76 @@ body {
     gap: 6px;
   }
 }
+
+/* Keep the pose controls in the right thumb arc, clear of the character. */
+#touch .action[aria-pressed='true'] {
+  background: #302414a6;
+  border-color: #ffd45e;
+  color: #ffd45e;
+}
+#crouch {
+  right: calc(var(--in) + 1.25 * var(--btn));
+  bottom: calc(var(--top) + 1.06 * var(--btn));
+}
+#prone {
+  right: calc(var(--in) + 3.86 * var(--btn));
+  bottom: calc(var(--top) + 1.21 * var(--btn));
+}
+#look {
+  right: calc(var(--in) + 2.69 * var(--btn));
+  bottom: calc(var(--top) + 3.1 * var(--btn));
+}
+@media (orientation: landscape) {
+  #hud.mobile #weapon {
+    bottom: auto;
+    top: calc(var(--top) + var(--tile) + 6px);
+    min-width: calc(3.42 * var(--btn));
+    justify-content: center;
+  }
+  #hud.mobile #feed {
+    top: calc(var(--top) + var(--tile) + 59px);
+  }
+  #hud.mobile #jump {
+    right: var(--in);
+    bottom: calc(var(--top) + 1.35 * var(--btn));
+  }
+  #hud.mobile #aim {
+    right: var(--in);
+    bottom: calc(var(--top) + 2.55 * var(--btn));
+  }
+  #hud.mobile #crouch {
+    right: calc(var(--in) + 0.4 * var(--btn));
+    bottom: var(--top);
+  }
+  #hud.mobile #prone {
+    right: calc(var(--in) + 1.66 * var(--btn));
+    bottom: var(--top);
+  }
+  #hud.mobile #fire {
+    right: calc(var(--in) + 1.25 * var(--btn));
+    bottom: calc(var(--top) + 1.28 * var(--btn));
+  }
+  #hud.mobile #reload {
+    right: calc(var(--in) + 2.96 * var(--btn));
+    bottom: calc(var(--top) + 0.5 * var(--btn));
+  }
+  #hud.mobile #look {
+    right: calc(var(--in) + 3.17 * var(--btn));
+    bottom: calc(var(--top) + 2.97 * var(--btn));
+    opacity: 0.8;
+  }
+  #hud.mobile #stick {
+    left: 8.6vw;
+    bottom: 9%;
+  }
+}
+@media (orientation: portrait) {
+  #hud.mobile #look {
+    right: calc(var(--in) + 2.7 * var(--btn));
+    bottom: calc(var(--top) + 3.56 * var(--btn));
+  }
+  #hud.mobile #prone {
+    right: calc(var(--in) + 1.33 * var(--btn));
+    bottom: calc(var(--top) + 3.98 * var(--btn));
+  }
+}

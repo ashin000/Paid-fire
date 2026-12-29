@@ -1,19 +1,23 @@
 // Player rig. Each moving part is one indexed mesh, including its straps,
 // seams, fittings and fabric folds. Coordinates are in metres, forward is -Z.
 import * as T from './three.js'
-import { height, clamp, mix, diff, TAU } from './island.js'
+import { height, clamp, mix, diff, TAU, randomStream } from './island.js'
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 const down = V(0, -1, 0)
-const black = 0x151d22,
-  belt = 0x292f2b,
-  web = 0x57533e,
-  trim = 0x958360,
-  steel = 0x809296,
-  navy = 0x304052,
-  pack = 0x384743,
-  skin = 0xa76645,
-  orange = 0xe55117,
-  amber = 0xffb432
+const black = 0x101117,
+  graphite = 0x24242b,
+  shadow = 0x101219,
+  cloth = 0x1b1c23,
+  seam = 0x36383e,
+  skin = 0xc88760,
+  highlight = 0xd59b72,
+  skinLow = 0x995d44,
+  gold = 0xffbb45,
+  brass = 0xa56723,
+  steel = 0x98a5af,
+  ice = 0xe7f4fc,
+  leather = 0x372d2c,
+  sole = 0x16151a
 const { sin, cos, PI } = Math
 
 // Sweep elliptical cross-sections. Multiple rings at each joint keep the
@@ -81,300 +85,672 @@ class Parts {
     for (let j = 1; j < 11; j++) this.index.push(a, a + j + 1, a + j, a + 36, a + 36 + j, a + 37 + j)
     return this
   }
-  mesh(parent) {
+  // Tapered bundles and trim can curve in any direction. Maintain a
+  // continuous cross-section frame to keep a strand from twisting.
+  tube(points, color, depth = 1, n = 7) {
+    const base = this.xyz.length / 3
+    let axis = V(0, 0, 1)
+    const line = points.map((q) => V(...q))
+    for (let i = 0; i < line.length; i++) {
+      const dir = line[Math.min(line.length - 1, i + 1)]
+        .clone()
+        .sub(line[Math.max(0, i - 1)])
+        .normalize()
+      if (Math.abs(axis.dot(dir)) > 0.975) axis = Math.abs(dir.x) < 0.8 ? V(1, 0, 0) : V(0, 1, 0)
+      const side = V().crossVectors(axis, dir).normalize()
+      axis = V().crossVectors(dir, side).normalize()
+      const r = points[i][3]
+      const c = new T.Color(points[i][4] ?? color)
+      for (let j = 0; j < n; j++) {
+        const t = (j * TAU) / n,
+          u = line[i]
+            .clone()
+            .addScaledVector(side, cos(t) * r)
+            .addScaledVector(axis, sin(t) * r * depth)
+        this.xyz.push(u.x, u.y, u.z)
+        this.colors.push(c.r, c.g, c.b)
+        if (i) {
+          const a = base + (i - 1) * n + j,
+            b = base + (i - 1) * n + ((j + 1) % n)
+          this.index.push(a, b, b + n, a, b + n, a + n)
+        }
+      }
+    }
+    return this
+  }
+  mesh(parent, material) {
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(this.xyz, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3))
     g.setIndex(this.index)
     g.computeVertexNormals()
-    const ob = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }))
+    const ob = new T.Mesh(g, material || new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }))
     parent.add(ob)
     return ob
   }
 }
-function torso(root, color) {
+// A fitted sleeveless jacket with dropped hood, piped armholes and a split hem.
+function jacket(root, accent) {
   const b = new Parts()
   b.form(
     [
-      [-0.125, 0.04, 0.04],
-      [-0.1, 0.165, 0.113],
-      [-0.025, 0.184, 0.14],
-      [0.04, 0.175, 0.12],
-      [0.11, 0.153, 0.12],
+      [-0.127, 0.055, 0.056],
+      [-0.09, 0.16, 0.118],
+      [-0.025, 0.181, 0.129],
+      [0.056, 0.168, 0.127],
+      [0.1, 0.144, 0.101],
     ],
-    navy,
+    graphite,
+    0,
+    0,
+    28,
+    0.02,
   )
   b.form(
     [
-      [0.002, 0.167, 0.12],
-      [0.035, 0.18, 0.14],
-      [0.076, 0.17, 0.13],
-      [0.112, 0.184, 0.141],
-      [0.143, 0.168, 0.12],
-      [0.29, 0.192, 0.14],
-      [0.37, 0.222, 0.144],
-      [0.434, 0.222, 0.114],
-      [0.48, 0.163, 0.113],
-      [0.506, 0.078, 0.082],
+      [-0.06, 0.178, 0.15],
+      [-0.048, 0.19, 0.154],
+      [-0.019, 0.193, 0.157],
+      [0.012, 0.176, 0.133],
+      [0.038, 0.184, 0.143],
+      [0.068, 0.174, 0.137],
+      [0.09, 0.186, 0.146],
+      [0.105, 0.172, 0.134],
+      [0.14, 0.166, 0.127],
+      [0.23, 0.171, 0.126],
+      [0.316, 0.191, 0.143],
+      [0.384, 0.207, 0.148],
+      [0.428, 0.203, 0.128],
+      [0.479, 0.17, 0.101],
+      [0.503, 0.098, 0.078],
+      [0.514, 0.066, 0.076],
     ],
-    color,
+    cloth,
     0,
     0,
-    24,
-    0.034,
+    32,
+    0.029,
   )
   b.form(
     [
-      [0.005, 0.179, 0.14],
-      [0.067, 0.18, 0.147],
+      [-0.053, 0.183, 0.152],
+      [-0.04, 0.193, 0.16],
+      [-0.022, 0.192, 0.159],
     ],
-    belt,
-  )
-  b.block(0, 0.035, -0.154, 0.096, 0.065, 0.025, steel)
-  b.form(
-    [
-      [0.415, 0.139, 0.13],
-      [0.465, 0.208, 0.193, 0.026],
-      [0.507, 0.185, 0.164, 0.038],
-      [0.53, 0.129, 0.13, 0.009],
-    ],
-    0xb72e0b,
+    shadow,
     0,
     0,
-    24,
-    0.045,
+    32,
+    0.024,
   )
   b.form(
     [
-      [0.476, 0.074, 0.074],
-      [0.608, 0.075, 0.07, -0.028],
+      [0.458, 0.082, 0.087],
+      [0.526, 0.066, 0.075, -0.016],
+      [0.618, 0.071, 0.072, -0.032],
     ],
     skin,
+    0,
+    0,
+    20,
+  )
+  // Folded hood bulges over the shoulders and tapers at the back.
+  b.form(
+    [
+      [0.284, 0.024, 0.024, 0.147],
+      [0.311, 0.109, 0.058, 0.148],
+      [0.353, 0.155, 0.071, 0.137],
+      [0.397, 0.18, 0.081, 0.119],
+      [0.454, 0.188, 0.108, 0.078],
+      [0.474, 0.204, 0.123, 0.047],
+      [0.507, 0.172, 0.114, 0.042],
+      [0.529, 0.126, 0.106, 0.028],
+      [0.531, 0.09, 0.083, 0.008],
+    ],
+    graphite,
+    0,
+    0,
+    28,
+    0.053,
   )
   for (const s of [-1, 1]) {
-    b.block(s * 0.143, 0.31, 0.023, 0.054, 0.322, 0.308, black, s * 0.094)
-    b.block(s * 0.146, 0.316, -0.136, 0.044, 0.23, 0.023, web, s * 0.094)
-    b.block(s * 0.186, 0.053, 0.012, 0.073, 0.147, 0.163, web)
-    b.block(s * 0.209, 0.08, 0.012, 0.051, 0.066, 0.176, belt)
-    b.block(s * 0.162, 0.16, 0.1, 0.098, 0.058, 0.115, black)
+    b.tube(
+      [
+        [s * 0.06, 0.496, -0.072, 0.016],
+        [s * 0.138, 0.48, -0.052, 0.029],
+        [s * 0.171, 0.46, 0.058, 0.04],
+        [s * 0.135, 0.435, 0.167, 0.038],
+        [s * 0.053, 0.38, 0.203, 0.03],
+        [0, 0.374, 0.2, 0.012],
+      ],
+      0x26272d,
+      0.65,
+    )
+    b.tube(
+      [
+        [s * 0.172, 0.468, 0.047, 0.012],
+        [s * 0.169, 0.407, 0.115, 0.011],
+        [s * 0.166, 0.337, 0.088, 0.01],
+        [s * 0.184, 0.312, 0, 0.009],
+        [s * 0.161, 0.36, -0.096, 0.008],
+        [s * 0.151, 0.468, -0.066, 0.01],
+      ],
+      0x3c3a3b,
+    )
+    b.tube(
+      [
+        [s * 0.06, 0.033, 0.139, 0.008],
+        [s * 0.117, 0.158, 0.1, 0.011],
+        [s * 0.141, 0.224, 0.084, 0.009],
+        [s * 0.15, 0.296, 0.093, 0.004],
+      ],
+      accent,
+    )
+    b.tube(
+      [
+        [s * 0.045, 0.49, -0.095, 0.007],
+        [s * 0.05, 0.415, -0.147, 0.005],
+        [s * 0.068, 0.304, -0.15, 0.004],
+        [s * 0.056, 0.263, -0.149, 0.005],
+      ],
+      seam,
+    )
+    b.block(s * 0.056, 0.255, -0.149, 0.01, 0.035, 0.01, accent)
+    b.block(s * 0.147, 0.196, -0.075, 0.011, 0.138, 0.026, seam, s * -0.15)
   }
+  b.tube(
+    [
+      [0, 0.018, -0.146, 0.006],
+      [0, 0.21, -0.134, 0.004],
+      [0, 0.365, -0.151, 0.005],
+      [0, 0.48, -0.111, 0.004],
+    ],
+    0x5d5551,
+  )
+  b.block(0.104, 0.381, -0.126, 0.06, 0.012, 0.011, accent, 0.57)
+  b.block(0.114, 0.368, -0.124, 0.034, 0.008, 0.016, ice, 0.57)
   return b.mesh(root)
 }
-function head(parent) {
+
+function portrait(parent) {
   const b = new Parts()
   b.form(
     [
-      [-0.026, 0.051, 0.055, -0.043],
-      [0.002, 0.087, 0.091, -0.027],
-      [0.08, 0.101, 0.111, -0.013],
-      [0.155, 0.108, 0.105],
-      [0.2, 0.054, 0.073],
+      [-0.028, 0.023, 0.023, -0.091],
+      [-0.021, 0.047, 0.058, -0.062],
+      [0.003, 0.071, 0.079, -0.044],
+      [0.021, 0.082, 0.096, -0.033],
+      [0.049, 0.09, 0.103, -0.029],
+      [0.076, 0.098, 0.11, -0.022],
+      [0.107, 0.097, 0.106, -0.014],
+      [0.13, 0.101, 0.117, -0.008],
+      [0.161, 0.1, 0.111],
+      [0.194, 0.08, 0.093],
+      [0.215, 0.039, 0.048],
+      [0.218, 0, 0],
     ],
     skin,
-  )
-  b.form(
-    [
-      [-0.038, 0.055, 0.055, -0.051],
-      [0.004, 0.091, 0.11, -0.025],
-      [0.064, 0.106, 0.121, -0.018],
-      [0.082, 0.108, 0.114],
-    ],
-    0x243135,
-  )
-  b.block(0, 0.098, -0.115, 0.194, 0.061, 0.044, black)
-  for (const s of [-1, 1]) b.block(s * 0.05, 0.098, -0.14, 0.086, 0.038, 0.009, 0x477779, s * 0.09)
-  b.form(
-    [
-      [0.101, 0.119, 0.128],
-      [0.122, 0.13, 0.154],
-      [0.166, 0.133, 0.149],
-      [0.215, 0.11, 0.127],
-      [0.241, 0.075, 0.093],
-      [0.253, 0, 0],
-    ],
-    pack,
     0,
-    0.005,
+    0,
     28,
   )
   b.form(
     [
-      [0.111, 0.129, 0.154],
-      [0.131, 0.136, 0.157],
-    ],
-    black,
-  )
-  b.form(
-    [
-      [0.151, 0.136, 0.158],
-      [0.177, 0.133, 0.154],
-    ],
-    web,
-  )
-  b.block(0, 0.15, 0.155, 0.086, 0.044, 0.015, black)
-  b.block(0, 0.151, 0.166, 0.064, 0.013, 0.008, amber)
-  b.block(0, 0.115, -0.138, 0.172, 0.019, 0.084, black)
-  for (const s of [-1, 1]) {
-    b.block(s * 0.115, 0.078, 0.004, 0.042, 0.112, 0.091, belt)
-    b.block(s * 0.138, 0.078, 0.004, 0.022, 0.087, 0.066, web)
-    b.block(s * 0.119, 0.148, 0.008, 0.035, 0.092, 0.029, black)
-    b.block(s * 0.095, 0.167, 0.108, 0.026, 0.067, 0.02, trim, s * 0.22)
-  }
-  return b.mesh(parent)
-}
-function rucksack(parent) {
-  const b = new Parts()
-  b.form(
-    [
-      [-0.215, 0.1, 0.053],
-      [-0.19, 0.162, 0.087],
-      [-0.14, 0.173, 0.097],
-      [0.09, 0.174, 0.096],
-      [0.163, 0.153, 0.087],
-      [0.202, 0.104, 0.062],
-      [0.214, 0, 0],
-    ],
-    pack,
-    0,
-    0,
-    24,
-    0.018,
-  )
-  b.block(0, 0.105, 0.077, 0.266, 0.144, 0.088, 0x485753)
-  b.block(0, 0.143, 0.119, 0.245, 0.034, 0.019, black)
-  b.block(0, 0.145, 0.132, 0.084, 0.014, 0.007, amber)
-  b.block(0, -0.065, 0.088, 0.288, 0.177, 0.088, pack)
-  for (let k = 0; k < 3; k++) b.block(0, -0.012 - k * 0.047, 0.137, 0.272, 0.024, 0.013, belt)
-  for (const s of [-1, 1]) {
-    b.block(s * 0.126, 0, 0.101, 0.035, 0.344, 0.036, belt, s * 0.042)
-    b.block(s * 0.126, 0.066, 0.124, 0.047, 0.063, 0.018, trim)
-    b.block(s * 0.126, 0.065, 0.136, 0.032, 0.036, 0.009, black)
-    b.block(s * 0.169, -0.045, 0.018, 0.068, 0.183, 0.105, web)
-    b.block(s * 0.173, 0.016, 0.014, 0.066, 0.043, 0.121, belt)
-    for (let k = 0; k < 3; k++) b.block(s * (0.038 + k * 0.025), -0.06, 0.148, 0.008, 0.122, 0.01, web)
-    for (let k = 0; k < 2; k++)
-      b.block(s * 0.021, 0.052 + k * 0.025, 0.135, 0.05, 0.014, 0.009, 0xf1d49d, -s * 0.52)
-  }
-  b.block(-0.149, 0.156, 0.036, 0.045, 0.119, 0.074, black)
-  b.block(-0.153, 0.248, 0.03, 0.009, 0.102, 0.01, black)
-  b.block(0, -0.179, 0.086, 0.263, 0.046, 0.076, web)
-  return b.mesh(parent)
-}
-function limb(parent, s, color) {
-  const upper = new Parts()
-  upper.form(
-    [
-      [-0.315, 0.041, 0.045],
-      [-0.283, 0.065, 0.068],
-      [-0.25, 0.073, 0.071],
-      [-0.21, 0.062, 0.064],
-      [-0.175, 0.079, 0.079],
-      [-0.074, 0.094, 0.089],
-      [0.013, 0.091, 0.081],
-      [0.059, 0.07, 0.065],
-      [0.079, 0, 0],
-    ],
-    color,
-    0,
-    0,
-    18,
-    0.04,
-  )
-  upper.form(
-    [
-      [-0.244, 0.076, 0.08],
-      [-0.199, 0.075, 0.079],
-    ],
-    belt,
-  )
-  upper.block(s * 0.081, -0.103, 0, 0.025, 0.111, 0.107, navy)
-  upper.block(s * 0.095, -0.092, 0, 0.008, 0.019, 0.08, amber)
-  const lower = new Parts()
-  lower.form(
-    [
-      [-0.284, 0.042, 0.043],
-      [-0.191, 0.048, 0.048],
-      [-0.103, 0.066, 0.07],
-      [0, 0.058, 0.055],
-      [0.042, 0, 0],
+      [0.046, 0.011, 0.008, -0.131],
+      [0.059, 0.022, 0.024, -0.136],
+      [0.069, 0.015, 0.022, -0.135],
+      [0.11, 0.009, 0.015, -0.112],
     ],
     skin,
+    0,
+    0,
+    12,
   )
+  b.tube(
+    [
+      [-0.032, 0.023, -0.123, 0.001],
+      [0, 0.024, -0.131, 0.004],
+      [0.031, 0.026, -0.124, 0.001],
+    ],
+    0x6b3730,
+  )
+  b.tube(
+    [
+      [-0.023, 0.017, -0.124, 0.001],
+      [0, 0.016, -0.13, 0.003],
+      [0.023, 0.018, -0.124, 0.001],
+    ],
+    skinLow,
+  )
+  for (const s of [-1, 1]) {
+    b.form(
+      [
+        [0.036, 0.01, 0.01],
+        [0.057, 0.019, 0.023],
+        [0.092, 0.022, 0.026],
+        [0.11, 0.013, 0.017],
+        [0.114, 0, 0],
+      ],
+      skin,
+      s * 0.094,
+      -0.001,
+      12,
+    )
+    b.block(s * 0.113, 0.065, -0.006, 0.007, 0.028, 0.014, skinLow)
+    b.block(s * 0.109, 0.044, -0.014, 0.012, 0.016, 0.012, gold)
+    const face = (y, z, r, c, angle = 0) =>
+      b.tube(
+        [
+          [s * 0.014, y, -0.123 + z, 0.001],
+          [s * 0.038, y + angle, -0.119 + z, r],
+          [s * 0.068, y + angle * 1.3, -0.098 + z, 0.001],
+        ],
+        c,
+        0.78,
+      )
+    face(0.084, -0.003, 0.008, 0xefd5bd, 0.004)
+    face(0.09, -0.005, 0.004, 0x4f281e, 0.005)
+    face(0.106, -0.004, 0.009, 0x281a19, 0.008)
+    b.block(s * 0.039, 0.088, -0.125, 0.012, 0.013, 0.009, 0x251818)
+    b.block(s * 0.036, 0.091, -0.13, 0.003, 0.003, 0.002, ice)
+    b.tube(
+      [
+        [s * 0.087, 0.081, -0.048, 0.006],
+        [s * 0.085, 0.051, -0.057, 0.008],
+        [s * 0.061, 0.009, -0.099, 0.007],
+        [s * 0.026, -0.014, -0.119, 0.008],
+        [0, -0.016, -0.123, 0.006],
+      ],
+      0x50312a,
+      0.59,
+    )
+  }
+  const skull = b.mesh(parent)
+  // Chunked, swept locks are tapered and have warm tips. They move on a
+  // second pivot so a turn or a landing produces a lagging silhouette.
+  const h = new Parts(),
+    random = randomStream(307)
+  h.form(
+    [
+      [-0.051, 0.089, 0.095],
+      [0.013, 0.115, 0.128],
+      [0.064, 0.107, 0.123],
+      [0.104, 0.082, 0.098],
+      [0.131, 0.032, 0.052],
+      [0.14, 0, 0],
+    ],
+    0x2f1b1a,
+    0,
+    0,
+    28,
+    0.03,
+  )
+  for (let i = 0; i < 57; i++) {
+    const t = (TAU * i) / 57,
+      x = sin(t),
+      z = cos(t),
+      bang = z < -0.487,
+      side = z < 0.12
+    const spread = 0.108 + 0.033 * random(),
+      l = (bang ? -0.01 : side ? 0.109 : 0.171) + random() * (bang ? 0.034 : 0.079)
+    const top = random() * 0.027,
+      tilt = (random() - 0.45) * 0.046
+    const color = [0x402621, 0x352120, 0x542d23, 0x2e1b19, 0x422824, 0x5b3222][i % 6]
+    const tip = [0x8a5031, 0x442827, 0x633625, 0x704028][i % 4]
+    const radius = 0.013 + random() * 0.009
+    const end = x * spread * 0.93 + tilt
+    h.tube(
+      [
+        [-0.024, 0.111, 0, 0.009],
+        [x * 0.057 - 0.013, 0.127 + top, z * 0.075, 0.023],
+        [x * 0.102, 0.08 + top, z * 0.119, 0.025],
+        [x * spread, 0.027, z * 0.15, radius],
+        [x * spread + tilt * 0.6, bang ? 0.037 : -l * 0.45, z * 0.14, radius * 0.93],
+        [end, bang ? 0.029 : -l * 0.79, z * 0.133 + 0.013, radius * 0.74, tip],
+        [end + tilt * 0.52, bang ? 0.015 - l : -l, z * 0.119 + 0.022, 0.0004, tip],
+      ],
+      color,
+      0.74,
+    )
+    if (!bang && i % 9 === 3)
+      h.tube(
+        [
+          [end, -l * 0.71, z * 0.132 + 0.012, radius * 0.98],
+          [end, -l * 0.79, z * 0.132 + 0.013, radius * 0.98],
+        ],
+        brass,
+        0.85,
+      )
+  }
+  for (let i = 0; i < 36; i++) {
+    const t = random() * 4.36 - 2.18,
+      x = sin(t),
+      z = cos(t),
+      v = random() * 0.105
+    h.tube(
+      [
+        [x * 0.051, 0.119, z * 0.061, 0.008],
+        [x * 0.127, 0.047, z * 0.128, 0.009],
+        [x * 0.144, -0.064, z * 0.159, 0.007],
+        [x * 0.14 + 0.008, -0.122 - v * 0.53, z * 0.146 + 0.018, 0.005],
+        [x * 0.139 + 0.019, -0.152 - v, z * 0.135 + 0.031, 0.0001],
+      ],
+      i % 4 ? 0x43261e : 0x975337,
+      0.7,
+      5,
+    )
+  }
+  const hair = h.mesh(skull)
+  return { skull, hair }
+}
+
+// Ivory and amber sail fins, rigidly mounted to a diagonal scabbard.
+function sail(parent, accent) {
+  const b = new Parts(),
+    edge = new Parts()
+  b.block(0, 0, 0, 0.078, 0.493, 0.036, shadow)
+  b.block(0, 0, 0.012, 0.022, 0.55, 0.02, brass)
+  for (const s of [-1, 1]) {
+    const n = s < 0 ? 4 : 3
+    for (let i = 0; i < n; i++) {
+      const y = 0.114 - i * 0.074,
+        length = 0.272 - i * 0.031
+      const col = [0xe7e2d6, 0x899aa9, 0xddd9c9, 0x68737f][i]
+      b.tube(
+        [
+          [0, y - 0.113, 0.018, 0.01],
+          [s * 0.055, y - 0.029, 0.028, 0.031],
+          [s * 0.081, y + 0.038, 0.031, 0.029],
+          [s * 0.115, y + length * 0.62, 0.019, 0.014],
+          [s * (0.103 + 0.03 * i), y + length, 0.01, 0],
+        ],
+        col,
+        0.27,
+        5,
+      )
+      edge.tube(
+        [
+          [s * 0.047, y - 0.046, 0.038, 0.004],
+          [s * 0.099, y + 0.073, 0.04, 0.006],
+          [s * (0.103 + 0.03 * i), y + length, 0.01, 0.0001],
+        ],
+        i === 0 ? ice : accent,
+        0.6,
+      )
+    }
+  }
+  b.block(0, -0.06, 0.047, 0.087, 0.114, 0.025, brass, 0.785)
+  edge.block(0, -0.06, 0.062, 0.049, 0.049, 0.014, ice, 0.785)
+  b.tube(
+    [
+      [0, -0.125, 0, 0.023],
+      [0, -0.283, 0, 0.032],
+      [0, -0.403, 0.02, 0.002],
+    ],
+    steel,
+    0.44,
+    6,
+  )
+  edge.tube(
+    [
+      [0, -0.108, 0.058, 0.012],
+      [0, -0.295, 0.023, 0.006],
+      [0, -0.398, 0.023, 0.001],
+    ],
+    accent,
+  )
+  const mount = b.mesh(parent)
+  const light = edge.mesh(
+    mount,
+    new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95 }),
+  )
+  return { mount, light }
+}
+function outfit(parent, s, accent) {
+  const upper = new Parts(),
+    lower = new Parts()
+  upper.form(
+    [
+      [-0.333, 0.022, 0.024],
+      [-0.308, 0.046, 0.052],
+      [-0.265, 0.049, 0.051],
+      [-0.213, 0.055, 0.061, -0.002],
+      [-0.164, 0.059, 0.074, -0.008],
+      [-0.116, 0.062, 0.069, 0.001],
+      [-0.079, 0.079, 0.078],
+      [0.005, 0.079, 0.083],
+      [0.044, 0.067, 0.076],
+      [0.068, 0.044, 0.055],
+      [0.079, 0.006, 0.018],
+    ],
+    skin,
+    0,
+    0,
+    22,
+  )
+  // Anatomical ridges along the biceps and shoulder cap.
+  upper.form(
+    [
+      [-0.246, 0, 0],
+      [-0.191, 0.043, 0.034, -0.011],
+      [-0.143, 0.045, 0.043, -0.009],
+      [-0.091, 0.037, 0.023],
+      [-0.065, 0, 0],
+    ],
+    skin,
+    s * 0.008,
+    -0.034,
+    16,
+  )
+  if (s === 1) {
+    upper.form(
+      [
+        [-0.139, 0.068, 0.081, -0.004],
+        [-0.119, 0.069, 0.079],
+      ],
+      0x2c2725,
+    )
+    upper.form(
+      [
+        [-0.158, 0.063, 0.079, -0.008],
+        [-0.153, 0.065, 0.081, -0.008],
+      ],
+      brass,
+    )
+    upper.tube(
+      [
+        [0.077, 0.023, -0.021, 0.008],
+        [0.08, -0.017, 0.003, 0.013],
+        [0.07, -0.052, 0.023, 0.009],
+        [0.068, -0.086, -0.006, 0.003],
+      ],
+      0x593c32,
+    )
+  }
   lower.form(
     [
-      [-0.264, 0.048, 0.05],
-      [-0.215, 0.054, 0.056],
+      [-0.279, 0.036, 0.034],
+      [-0.211, 0.039, 0.042],
+      [-0.14, 0.047, 0.054],
+      [-0.069, 0.058, 0.059, 0.004],
+      [-0.018, 0.052, 0.05],
+      [0.023, 0.042, 0.041],
+      [0.048, 0, 0],
     ],
-    belt,
-  )
-  lower.form(
-    [
-      [-0.327, 0, 0],
-      [-0.304, 0.049, 0.055],
-      [-0.256, 0.05, 0.064],
-      [-0.24, 0.039, 0.05],
-    ],
-    black,
-  )
-  lower.block(0, -0.03, 0.046, 0.099, 0.113, 0.046, navy)
-  const thigh = new Parts()
-  thigh.form(
-    [
-      [-0.46, 0.068, 0.065],
-      [-0.383, 0.086, 0.082],
-      [-0.346, 0.084, 0.088],
-      [-0.307, 0.093, 0.089],
-      [-0.18, 0.103, 0.109],
-      [-0.065, 0.107, 0.113],
-      [0.031, 0.103, 0.093],
-    ],
-    navy,
+    skin,
     0,
     0,
     20,
-    0.027,
   )
-  thigh.block(0.09 * s, -0.206, 0, 0.055, 0.199, 0.156, 0x344754)
-  thigh.block(0.11 * s, -0.158, 0, 0.038, 0.066, 0.16, belt)
+  lower.form(
+    [
+      [-0.278, 0.044, 0.043],
+      [-0.238, 0.047, 0.05],
+      [-0.216, 0.048, 0.046],
+      [-0.157, 0.052, 0.057],
+      [-0.148, 0.049, 0.057],
+    ],
+    cloth,
+  )
+  lower.form(
+    [
+      [-0.185, 0.055, 0.058],
+      [-0.171, 0.056, 0.06],
+    ],
+    accent,
+  )
+  lower.form(
+    [
+      [-0.248, 0.052, 0.053],
+      [-0.226, 0.054, 0.056],
+    ],
+    seam,
+  )
+  lower.block(0.044 * s, -0.202, 0.002, 0.022, 0.064, 0.065, black)
+  lower.block(0.057 * s, -0.2, 0.002, 0.012, 0.044, 0.042, s < 0 ? steel : brass)
+  lower.form(
+    [
+      [-0.329, 0.024, 0.025],
+      [-0.316, 0.046, 0.049],
+      [-0.279, 0.045, 0.056],
+      [-0.255, 0.038, 0.036],
+    ],
+    shadow,
+  )
+  for (let i = 0; i < 4; i++)
+    lower.block(
+      0.012 * s,
+      -0.321,
+      0.029 - 0.019 * i,
+      0.053,
+      0.042,
+      0.018,
+      i === 3 ? skinLow : leather,
+      s * 0.24,
+    )
+  lower.block(-s * 0.037, -0.288, -0.01, 0.024, 0.061, 0.026, skin, s * 0.58)
+  const thigh = new Parts()
   thigh.form(
     [
-      [-0.345, 0.097, 0.094],
-      [-0.305, 0.097, 0.096],
+      [-0.461, 0.067, 0.073],
+      [-0.411, 0.083, 0.089],
+      [-0.389, 0.083, 0.087],
+      [-0.366, 0.094, 0.093],
+      [-0.358, 0.082, 0.08],
+      [-0.31, 0.089, 0.085],
+      [-0.287, 0.093, 0.093],
+      [-0.267, 0.086, 0.092],
+      [-0.203, 0.092, 0.106],
+      [-0.123, 0.101, 0.121],
+      [-0.031, 0.103, 0.125],
+      [0.022, 0.095, 0.115],
     ],
-    belt,
+    graphite,
+    0,
+    0,
+    22,
+    0.03,
+  )
+  thigh.form(
+    [
+      [-0.281, 0.099, 0.104],
+      [-0.255, 0.098, 0.107],
+    ],
+    shadow,
+  )
+  thigh.form(
+    [
+      [-0.175, 0.104, 0.119],
+      [-0.156, 0.109, 0.124],
+    ],
+    shadow,
+  )
+  thigh.block(0.09 * s, -0.207, 0.019, 0.055, 0.151, 0.162, 0x2a2c32, s * 0.052)
+  thigh.block(0.111 * s, -0.169, 0.018, 0.039, 0.059, 0.167, cloth)
+  thigh.block(0.093 * s, -0.167, 0.104, 0.034, 0.024, 0.012, s > 0 ? accent : seam)
+  thigh.tube(
+    [
+      [0.084 * s, -0.104, 0.082, 0.004],
+      [0.071 * s, -0.22, 0.091, 0.004],
+      [0.064 * s, -0.36, 0.066, 0.003],
+    ],
+    seam,
   )
   const shin = new Parts()
   shin.form(
     [
-      [-0.445, 0.056, 0.058],
-      [-0.302, 0.062, 0.067, 0.01],
-      [-0.249, 0.075, 0.081, 0.014],
-      [-0.17, 0.071, 0.083, 0.017],
-      [-0.088, 0.085, 0.091],
-      [0, 0.07, 0.081],
-      [0.038, 0.036, 0.039],
+      [-0.407, 0.063, 0.068],
+      [-0.322, 0.06, 0.077, 0.012],
+      [-0.308, 0.073, 0.079, 0.013],
+      [-0.264, 0.068, 0.071, 0.014],
+      [-0.25, 0.08, 0.085, 0.012],
+      [-0.22, 0.074, 0.085, 0.013],
+      [-0.183, 0.072, 0.08, 0.011],
+      [-0.104, 0.082, 0.089, 0.007],
+      [-0.068, 0.077, 0.084],
+      [-0.043, 0.087, 0.09],
+      [-0.016, 0.081, 0.084],
+      [0.03, 0.075, 0.082],
+      [0.057, 0.04, 0.051],
     ],
-    navy,
+    graphite,
     0,
     0,
-    18,
-    0.035,
+    20,
+    0.045,
   )
-  shin.block(0, -0.008, -0.074, 0.122, 0.136, 0.055, black)
-  shin.block(0, -0.008, -0.104, 0.101, 0.097, 0.025, web)
   shin.form(
     [
-      [-0.423, 0.074, 0.08],
-      [-0.33, 0.071, 0.085],
-      [-0.277, 0.075, 0.084],
+      [-0.111, 0.083, 0.091],
+      [-0.103, 0.089, 0.098],
+      [-0.062, 0.085, 0.095],
     ],
-    0x443c34,
+    black,
   )
-  for (let i = 0; i < 3; i++) shin.block(0, -0.32 - i * 0.039, 0.081, 0.084, 0.014, 0.017, belt)
+  shin.block(0, -0.019, -0.081, 0.118, 0.138, 0.059, 0x232325)
+  shin.form(
+    [
+      [-0.432, 0.064, 0.075],
+      [-0.353, 0.072, 0.078],
+      [-0.337, 0.079, 0.084],
+      [-0.276, 0.077, 0.083],
+      [-0.264, 0.075, 0.086],
+    ],
+    leather,
+  )
+  for (let i = 0; i < 3; i++) {
+    shin.block(0, -0.289 - i * 0.041, -0.081, 0.099, 0.012, 0.014, 0x695340, 0.12 * (i - 1))
+    shin.block(0, -0.289 - i * 0.041, 0.081, 0.103, 0.017, 0.017, black)
+  }
   const boot = new Parts()
-  boot.block(0, -0.051, -0.047, 0.142, 0.101, 0.268, 0x4d4035)
-  boot.block(0, -0.098, -0.049, 0.146, 0.034, 0.278, black)
-  boot.block(0, -0.02, -0.116, 0.138, 0.034, 0.115, belt)
+  boot.form(
+    [
+      [-0.113, 0, 0, -0.054],
+      [-0.112, 0.061, 0.132, -0.054],
+      [-0.089, 0.071, 0.149, -0.057],
+      [-0.073, 0.074, 0.151, -0.057],
+    ],
+    sole,
+    0,
+    0,
+    22,
+  )
+  boot.form(
+    [
+      [-0.074, 0.071, 0.149, -0.057],
+      [-0.035, 0.071, 0.14, -0.052],
+      [-0.022, 0.07, 0.128, -0.04],
+      [0.008, 0.065, 0.096, -0.013],
+      [0.043, 0.065, 0.078],
+      [0.082, 0.066, 0.077],
+    ],
+    leather,
+    0,
+    0,
+    24,
+  )
+  boot.block(0, -0.044, 0.077, 0.105, 0.046, 0.017, sole)
+  boot.block(0, -0.021, 0.085, 0.066, 0.011, 0.009, accent)
   return {
     s,
     upper: upper.mesh(parent),
@@ -384,7 +760,6 @@ function limb(parent, s, color) {
     boot: boot.mesh(parent),
   }
 }
-
 // Analytic two-bone inverse kinematics. The pole specifies the bend direction,
 // so elbows fold outwards and feet can follow uneven terrain during a stride.
 export function solveJoint(a, b, pole, l1, l2) {
@@ -413,128 +788,325 @@ function weapon(root) {
   b.block(0, -0.047, -0.137, 0.073, 0.133, 0.078, black)
   const grip = b.mesh(root)
   const long = new Parts()
-  long.block(0, 0.023, -0.472, 0.071, 0.077, 0.248, web)
+  long.block(0, 0.023, -0.472, 0.071, 0.077, 0.248, graphite)
   long.block(0, 0.023, -0.675, 0.037, 0.042, 0.163, black)
   long.block(0, 0.023, -0.76, 0.06, 0.063, 0.088, steel)
   for (let i = 0; i < 6; i++) long.block(0, 0.023, -0.38 - i * 0.034, 0.079, 0.084, 0.015, black)
+  long.block(0, 0.024, 0.145, 0.039, 0.064, 0.189, graphite)
+  long.block(0, 0.021, 0.228, 0.062, 0.118, 0.054, black)
+  long.block(0, 0.064, -0.203, 0.087, 0.014, 0.21, brass)
+  long.block(0, 0.022, -0.657, 0.052, 0.049, 0.022, gold)
   const tip = new T.Group()
   grip.add(tip)
   const mag = new Parts().block(0, 0, 0, 0.06, 0.155, 0.074, black).mesh(grip)
-  const flare = new T.Mesh(
-    new T.OctahedronGeometry(0.092),
+  const flame = new Parts()
+  flame.tube(
+    [
+      [0, 0, 0.012, 0.012],
+      [0, 0, -0.024, 0.035],
+      [0, 0, -0.094, 0.018, gold],
+      [0, 0, -0.151, 0.001, 0xbf4803],
+    ],
+    0xfff5ce,
+    1,
+    9,
+  )
+  for (let i = 0; i < 7; i++) {
+    const t = (i * TAU) / 7,
+      x = sin(t),
+      y = cos(t),
+      length = 0.066 + 0.026 * sin(i * 11)
+    flame.tube(
+      [
+        [0, 0, -0.016, 0.008],
+        [x * 0.026, y * 0.026, -0.045, 0.016, gold],
+        [x * length, y * length, -0.058 - i * 0.01, 0.0001, 0xb83a01],
+      ],
+      0xfff7c3,
+      0.74,
+      5,
+    )
+  }
+  const flare = flame.mesh(
+    tip,
     new T.MeshBasicMaterial({
-      color: 0xffe198,
+      vertexColors: true,
       transparent: true,
       blending: T.AdditiveBlending,
       depthWrite: false,
     }),
   )
-  tip.add(flare)
   return { grip, long: long.mesh(grip), mag, tip, flare }
 }
+// Contact, loaded knee, toe-off, passing, recovery, heel strike.
+// Each row is [phase, forward travel, clearance, toe angle]. Shorter contact
+// and greater heel recovery distinguish the running gait from walking.
+const walkCycle = [
+  [0, 0.31, 0, 0.14],
+  [0.18, 0.085, 0, 0],
+  [0.43, -0.26, 0.009, -0.08],
+  [0.54, -0.31, 0.058, -0.46],
+  [0.72, -0.037, 0.116, -0.37],
+  [0.92, 0.29, 0.041, 0.14],
+  [1, 0.31, 0, 0.14],
+]
+const runCycle = [
+  [0, 0.367, 0.006, 0.06],
+  [0.085, 0.126, 0, 0],
+  [0.218, -0.296, 0.011, -0.18],
+  [0.325, -0.474, 0.17, -0.91],
+  [0.471, -0.378, 0.392, -1.14],
+  [0.636, 0.026, 0.301, -0.56],
+  [0.825, 0.401, 0.174, -0.01],
+  [0.932, 0.42, 0.079, 0.076],
+  [1, 0.367, 0.006, 0.06],
+]
+export function sampleStride(t, run) {
+  t = ((t % 1) + 1) % 1
+  const channel = (rows, k) => {
+    let j = 1
+    while (rows[j][0] < t) j++
+    const a = rows[j - 1],
+      b = rows[j],
+      prev = rows[j - 2] || rows[rows.length - 2],
+      next = rows[j + 1] || rows[1]
+    const span = b[0] - a[0],
+      u = (t - a[0]) / span
+    const m0 = ((b[k] - prev[k]) * span) / (b[0] - prev[0] + (j === 1 ? 1 : 0))
+    const m1 = ((next[k] - a[k]) * span) / (next[0] - a[0] + (j === rows.length - 1 ? 1 : 0))
+    return mix(a[k], b[k], u * u * (3 - 2 * u)) + u * (1 - u) * ((1 - u) * m0 - u * m1)
+  }
+  return [1, 2, 3].map((k) => mix(channel(walkCycle, k), channel(runCycle, k), run))
+}
+
 export class Ranger {
-  constructor(parent, color = orange) {
+  constructor(parent, accent = gold) {
     this.root = new T.Group()
     parent.add(this.root)
-    this.chest = torso(this.root, color)
-    this.head = head(this.chest)
-    this.pack = rucksack(this.chest)
-    this.arms = [-1, 1].map((s) => limb(this.root, s, color))
+    this.chest = jacket(this.root, accent)
+    const { skull, hair } = portrait(this.chest)
+    this.head = skull
+    this.hair = hair
+    this.sail = sail(this.chest, accent)
+    this.arms = [-1, 1].map((s) => outfit(this.root, s, accent))
     this.gun = weapon(this.root)
     this.reset()
   }
   reset() {
     this.root.visible = false
     this.forward = 1
-    this.side = this.bank = this.impact = this.recoil = 0
+    this.side =
+      this.bank =
+      this.impact =
+      this.recoil =
+      this.speed =
+      this.sprint =
+      this.aim =
+      this.air =
+      this.ready =
+      this.swap =
+        0
     this.last = null
   }
   update(p, m, dt) {
     const w = p.walk,
-      r = p.run,
-      air = m.descent || p.y > height(p.x, p.z) + 0.13
-    const c = cos(p.yaw),
-      s = sin(p.yaw),
-      blend = 1 - Math.exp(-dt * 13)
+      c = cos(p.yaw),
+      s = sin(p.yaw)
+    const low = clamp(p.low || 0, 0, 1),
+      prone = clamp((p.low || 0) - 1, 0, 1),
+      crouch = low - prone
+    const airborne = m.descent || p.y - height(p.x, p.z) > 0.065
+    const blend = (rate) => (this.last ? 1 - Math.exp(-dt * rate) : 1)
+    let velocity = 0,
+      vertical = p.vy || 0
     if (this.last && dt > 0) {
-      const x = p.x - this.last.x,
-        z = p.z - this.last.z,
-        len = Math.hypot(x, z)
-      this.forward = mix(this.forward, len > 0.0001 ? (x * s - z * c) / len : 1, blend)
-      this.side = mix(this.side, len > 0.0001 ? (x * c + z * s) / len : 0, blend)
-      this.bank = mix(this.bank, clamp(diff(p.yaw, this.last.yaw) / dt, -3, 3), blend)
-      if (!air && this.last.air) this.impact = 0.19
+      const dx = p.x - this.last.x,
+        dz = p.z - this.last.z,
+        len = Math.hypot(dx, dz)
+      velocity = Math.min(10, len / dt)
+      if (!p.vy) vertical = (p.y - this.last.y) / dt
+      if (len > 0.00002) {
+        this.forward = mix(this.forward, (dx * s - dz * c) / len, blend(16))
+        this.side = mix(this.side, (dx * c + dz * s) / len, blend(16))
+      }
+      this.bank = mix(this.bank, clamp(diff(p.yaw, this.last.yaw) / dt, -3, 3), blend(12))
+      if (!airborne && this.last.airborne) this.impact = 0.183
+      if (this.last.gun !== m.gun) this.swap = 1
     }
-    this.last = { x: p.x, z: p.z, yaw: p.yaw, air }
-    this.impact *= Math.exp(-dt * 7)
-    this.recoil = Math.max(this.recoil * Math.exp(-dt * 22), p.flash / 0.075)
-    const chest = this.chest,
-      lean = sin(w) * r,
-      breath = sin(m.time * 2.9) * 0.008
-    const hip = 0.917 - 0.05 * r + 0.041 * r * cos(2 * w) - this.impact
-    const reload = m.reload ? sin((PI * m.reload) / (m.gun ? 1 : 1.45)) : 0
-    chest.position.set(0.028 * lean, hip + breath, 0)
-    chest.rotation.set(
-      -0.087 - 0.21 * r - 0.78 * this.impact + (m.descent ? -0.17 : 0),
-      -0.21 + lean * 0.14 + reload * 0.36,
-      -0.11 * this.side - 0.025 * this.bank + 0.028 * lean,
+    if (p.flash > 0.001) this.ready = 0.46
+    this.ready = Math.max(0, this.ready - dt)
+    const gait = clamp(p.run * (1 + 1.4 * crouch + 3 * prone), 0, 1)
+    this.speed = mix(this.speed, gait, blend(17))
+    this.sprint = mix(this.sprint, clamp((velocity - 4.1) / 3.6, 0, 1), blend(10))
+    this.aim = mix(this.aim, +(!!m.zoom || this.ready > 0), blend(23))
+    this.air = mix(this.air, Number(airborne), blend(23))
+    this.last = { x: p.x, z: p.z, y: p.y, airborne, yaw: p.yaw, gun: m.gun }
+    this.swap = Math.max(0, this.swap - dt * 3.9)
+    this.impact *= Math.exp(-dt * 8)
+    this.recoil = Math.max(this.recoil * Math.exp(-dt * 22), (p.flash || 0) / 0.081)
+    const gun = this.gun,
+      aim = this.aim,
+      air = this.air,
+      sprint = this.sprint
+    const r = this.speed * (1 - air),
+      stride = sin(w),
+      pulse = cos(2 * w + 0.6),
+      breath = sin(m.time * 2.17)
+    const fall = clamp(-vertical / 4, -1, 1),
+      sway = r * stride,
+      turn = this.bank
+    const chest = this.chest
+    const gaitDip = (0.018 + 0.027 * sprint) * pulse * r
+    const hip =
+      0.954 +
+      (-0.055 * r + gaitDip) * (1 - prone) -
+      0.033 * air -
+      this.impact -
+      0.355 * crouch -
+      (0.804 + 0.009 * pulse * r) * prone
+    const timer = clamp(1 - (m.reload || 0) / (m.gun ? 1 : 1.45), 0, 1)
+    const reload = sin(PI * timer),
+      handOff = sin(PI * clamp((timer - 0.16) / 0.68, 0, 1)) ** 2
+    const switchGun = sin(this.swap * PI),
+      heal = m.heal ? sin((PI * m.heal) / 2) : 0
+    const yaw =
+      -(0.55 - 0.38 * r - 0.28 * aim) * (1 - prone) + 0.139 * sway + reload * 0.28 + 0.075 * this.side * r
+    const pitch =
+      -0.057 - 0.198 * r * (1 - prone) - 0.85 * this.impact - 0.344 * crouch - 1.319 * prone - 0.14 * air
+    chest.position.set(
+      0.029 * sway + 0.009 * breath * (1 - r),
+      hip + 0.006 * breath,
+      0.019 * air + 0.046 * crouch,
     )
-    this.head.position.set(0.013, 0.529, -0.042)
-    this.head.rotation.set(0.057 + m.pitch * 0.5, 0.22 - 0.105 * lean, -0.04 * lean)
-    this.pack.position.set(0.008 * lean, 0.255 + 0.013 * r * sin(2 * w - 0.4), 0.204 + breath)
-    this.pack.rotation.z = 0.046 * lean + 0.021 * this.bank
-    const gun = this.gun
+    chest.rotation.set(
+      pitch + 0.04 * this.recoil,
+      yaw,
+      -0.086 * this.side * r - 0.026 * turn + 0.041 * sway - 0.06 * reload,
+      'YXZ',
+    )
+    this.head.position.set(0.003, 0.59, -0.027)
+    this.head.rotation.set(
+      -pitch * 0.75 + 0.51 * m.pitch + 0.018 * breath,
+      -yaw * 0.81 - 0.06 * turn,
+      -0.029 * sway - 0.016 * turn,
+    )
+    this.hair.position.set(0, 0.133, 0.006)
+    this.hair.rotation.set(
+      -0.095 * r + 0.08 * pulse * r + 0.38 * this.impact + 0.072 * fall * air,
+      -turn * 0.076,
+      -0.042 * sway,
+    )
+    this.sail.mount.position.set(
+      -0.029 + 0.006 * sway,
+      0.246 + 0.006 * r * sin(2 * w),
+      0.232 + 0.008 * breath,
+    )
+    this.sail.mount.rotation.set(0.067 * r + 0.08 * this.impact, -0.083, 0.469 + 0.046 * sway + 0.021 * turn)
+    this.sail.light.material.opacity = 0.83 + 0.14 * sin(m.time * 3.13)
+    // Low ready to shoulder. Keep the weapon independent from hip rotation,
+    // then solve each arm toward its own grip or the ejected magazine.
+    const carry = (1 - aim) * (1 - prone),
+      lunge = sin(w + 0.4) * r
     gun.grip.position.set(
-      0.157 - 0.034 * m.zoom,
-      hip + 0.419 + 0.06 * m.zoom + 0.016 * lean,
-      -0.24 - 0.09 * r + this.recoil * 0.057,
+      0.147 + 0.033 * carry + 0.032 * lunge * carry - 0.06 * reload,
+      hip +
+        0.465 -
+        0.149 * carry +
+        0.019 * r * pulse +
+        0.033 * aim -
+        0.107 * crouch -
+        0.297 * prone -
+        0.074 * switchGun,
+      -0.194 - 0.073 * carry - 0.108 * crouch - 0.497 * prone + 0.043 * this.recoil + 0.04 * sway,
     )
     gun.grip.rotation.set(
-      m.pitch + 0.1 * this.recoil - reload * 0.68 - (m.heal ? 0.86 : 0) - (m.descent ? 0.85 : 0),
-      -0.05 + reload * 0.42,
-      0.08 + reload * 0.67,
+      m.pitch * (0.2 + 0.8 * aim) -
+        carry * (0.43 + 0.207 * sprint + 0.053 * lunge) +
+        0.126 * this.recoil +
+        0.238 * reload -
+        0.96 * switchGun -
+        0.82 * heal,
+      carry * (0.716 + 0.21 * sprint - 0.112 * sway) + 0.27 * reload,
+      -0.05 + 0.08 * lunge + 0.76 * reload + 0.29 * switchGun,
+      'YXZ',
     )
     gun.long.visible = gun.mag.visible = !m.gun
     gun.tip.position.set(0, 0.023, m.gun ? -0.425 : -0.83)
-    gun.mag.position.set(0, -0.082 - 0.166 * reload ** 3, -0.288)
+    gun.mag.position.set(0, -0.08 - 0.164 * handOff, -0.288 + 0.066 * handOff)
+    gun.mag.rotation.x = -0.29 * handOff
     gun.flare.visible = p.flash > 0
-    gun.flare.scale.set(0.77, 0.94, 1.1 + this.recoil)
+    gun.flare.scale.set(0.79 + 0.25 * this.recoil, 0.93, 0.88 + 0.66 * this.recoil)
+    gun.flare.rotation.z = m.time * 143
+    gun.flare.material.opacity = clamp(0.08 + this.recoil, 0, 1)
+    gun.grip.visible = !m.descent
     for (const part of this.arms) {
       const sign = part.s
-      const joint = V(sign * 0.104 + chest.position.x, hip, 0)
-      const phase = w + (sign < 0 ? PI : 0)
-      const swing = clamp(cos(phase) * 1.55, 0, 1)
-      const step = sin(phase) * r * 0.33
-      const x = 0.134 * sign + this.side * step,
-        z = (sign > 0 ? 0.1 : -0.103) * (1 - r) - this.forward * step
+      const joint = V(
+        sign * 0.102 + chest.position.x,
+        hip,
+        sign * 0.049 * (1 - r) * (1 - prone) + sign * 0.034 * sway,
+      )
+      const phase = w / TAU + 0.25 + (sign < 0 ? 0.5 : 0)
+      const [step, lift, toe] = sampleStride(phase, sprint)
+      const reach = step * r * (1 - 0.36 * crouch)
+      let x = 0.143 * sign + this.side * reach,
+        z = sign * (0.126 + 0.08 * crouch) * (1 - r) - this.forward * reach + 0.103 * crouch
+      // The leading knee tucks on takeoff. Extend both legs before landing.
+      const lead = sign < 0 ? 1 : -1,
+        tuck = (1 - fall) * 0.5
+      x = mix(x, 0.154 * sign, air)
+      z = mix(z, m.descent ? 0.2 - lead * 0.122 : 0.075 - lead * (0.104 + 0.19 * tuck), air)
+      x = mix(x, sign * (0.226 + 0.044 * sway), prone)
+      z = mix(z, 0.817 - 0.1 * sway * sign, prone)
       const fx = p.x + x * c - z * s,
         fz = p.z + x * s + z * c
-      const floor = clamp(height(fx, fz) - p.y, -0.18, 0.2)
-      const ankle = V(
-        x,
-        air ? 0.22 + sign * 0.08 : 0.113 + floor + 0.212 * swing * r,
-        air ? 0.17 - sign * 0.184 : z,
-      )
-      const knee = solveJoint(joint, ankle, V(sign * 0.14, 0.03, -1), 0.433, 0.426)
-      place(part.thigh, joint, knee, 0.433)
-      place(part.shin, knee, ankle, 0.426)
+      const floor = clamp(height(fx, fz) - p.y, -0.2, 0.2)
+      const groundY = 0.113 + floor + Math.max(0, lift * r) * (1 - 0.55 * crouch)
+      const anky = mix(groundY, m.descent ? 0.212 + 0.068 * lead : 0.146 + (0.18 + 0.082 * lead) * tuck, air)
+      const ankle = V(x, mix(anky, 0.207 + floor + 0.044 * Math.max(0, sign * sway), prone), z)
+      const pole = V(sign * (0.159 + 0.255 * crouch + 0.66 * prone), 0.05 - 0.29 * prone, -1 + 0.83 * prone)
+      const knee = solveJoint(joint, ankle, pole, 0.445, 0.436)
+      place(part.thigh, joint, knee, 0.445)
+      place(part.shin, knee, ankle, 0.436)
       part.boot.position.copy(ankle)
       const rise = height(fx + s * 0.13, fz - c * 0.13) - height(fx - s * 0.13, fz + c * 0.13)
-      part.boot.rotation.set(air ? -0.53 : Math.atan2(rise, 0.26) - 0.48 * swing * r, -sign * 0.11, 0)
-      const shoulder = V(sign * 0.215, 0.394, -0.005)
+      part.boot.rotation.set(
+        mix(mix(Math.atan2(rise, 0.26) + toe * r, -0.529, air), -1.45, prone),
+        -0.11 * sign - prone * sign * 0.73,
+        sign * 0.31 * prone,
+      )
+      const shoulder = V(sign * 0.205, 0.428, -0.004)
         .applyQuaternion(chest.quaternion)
         .add(chest.position)
-      const hand = V(0, sign > 0 ? -0.054 : -0.036, sign > 0 ? -0.127 : m.gun ? -0.216 : -0.451)
+      const hand = V(0, sign > 0 ? -0.054 : -0.036, sign > 0 ? -0.123 : m.gun ? -0.208 : -0.402)
       if (sign < 0) {
-        hand.z += reload * 0.17
-        hand.y -= reload * 0.164
+        hand.z += handOff * 0.171
+        hand.y -= handOff * 0.15
+        hand.x -= 0.052 * handOff
       }
       hand.applyQuaternion(gun.grip.quaternion).add(gun.grip.position)
-      if (m.descent) hand.set(sign * 0.326, 1.663, -0.144)
-      const elbow = solveJoint(shoulder, hand, V(0.56 * sign, -1, 0.72), 0.305, 0.286)
-      place(part.upper, shoulder, elbow, 0.305)
-      place(part.lower, elbow, hand, 0.286)
+      if (sign < 0) {
+        hand.lerp(
+          V(-0.293 + 0.014 * lunge, hip + 0.156 - 0.089 * sway, 0.255 * sway - 0.164),
+          sprint * carry * (1 - reload),
+        )
+        hand.lerp(V(0.047, hip + 0.29, -0.182), heal)
+      }
+      if (sign < 0) {
+        // Brace the support hand, then pull the torso past it as the knee moves.
+        const support = prone * r * (1 - aim)
+        hand.lerp(V(-0.264, 0.095, -0.807 - 0.193 * sway), support)
+      }
+      if (m.descent) hand.set(sign * 0.363, 1.681, -0.108)
+      const elbow = solveJoint(
+        shoulder,
+        hand,
+        V((0.62 + 0.53 * prone) * sign, -1 + 0.38 * prone, 0.62 - 0.5 * prone),
+        0.315,
+        0.308,
+      )
+      place(part.upper, shoulder, elbow, 0.315)
+      place(part.lower, elbow, hand, 0.308)
     }
-    gun.grip.visible = !m.descent
   }
 }

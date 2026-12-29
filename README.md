@@ -1,4 +1,4 @@
-# Last Shore HD
+# Last Shore Motion
 
 [Play Last Shore online](https://last-shore.ashinravindran4.workers.dev/) · [Download Android builds](https://github.com/ashin000/Paid-fire/releases)
 
@@ -22,9 +22,18 @@ Open [localhost on port 5173](http://localhost:5173) in a browser. The game uses
 
 [Android APK runs](https://github.com/ashin000/Paid-fire/actions/workflows/android.yml) · [Download a published preview](https://github.com/ashin000/Paid-fire/releases)
 
-The **Android APK** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-HD** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
+The **Android APK** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Motion** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
 
-**Last Shore HD 1.2.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous HD preview, which erases that preview’s local progress. The only Android permission is internet access. Both solo modes work offline, including all surface textures.
+**Last Shore Motion 1.3.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Motion preview, which erases that preview’s local progress. The only Android permission is internet access. Both solo modes work offline, including all surface textures.
+
+## Character and camera
+
+The new character wears a sleeveless hooded jacket, cargo trousers and a set of ivory and amber sail fins. The hair, hood and equipment move with the upper body. The shoulder camera frames the full character when standing. Hold the eye button and drag to inspect any angle without turning the character. Release it to return to the aiming view.
+
+- Push the joystick partway for a walk or forward all the way to sprint. The run uses a shorter foot contact phase and a higher heel lift. The arms move between low carry, aiming, recoil and magazine handling.
+- Tap the crouch or prone icon to lower your stance. Tap the active pose again to stand. Jump also returns a lowered player to standing. Movement slows and the camera follows the change in height.
+- Online rooms send stances and aiming poses to other players. The server controls movement speed, muzzle height and the moving hit area. When prone, the hit area runs from the legs to the upper body.
+- The full character uses WebGL. Performance mode keeps the detailed local model and simplifies remote players. The CPU fallback uses a basic model.
 
 ## Graphics and movement
 
@@ -72,6 +81,9 @@ Both modes use the same 3D terrain. Play in landscape on a phone for more space.
 | Look | Move the mouse, drag or use arrow keys | Drag on the right side |
 | Shoot | Hold left mouse button or F | Hold the ammunition icon and drag to aim |
 | Zoom | Right mouse button or E | Crosshair |
+| Look around without turning | Hold V and move the mouse or use left and right arrows | Drag the eye button |
+| Crouch or stand | C | Crouch button |
+| Go prone or stand | Z | Prone button |
 | Jump or fast drop | Space | Jump button |
 | Reload | R | Circular arrow |
 | Use medkit | H | Medical bag |
@@ -90,7 +102,7 @@ Run `npm test` to check gameplay, the match outcome, asset loading, scene geomet
 | `island.js` | Terrain, buildings, collisions, sight lines and route planning |
 | `match.js` | Bot decisions, safe zones, weapons, pickups and the player camera |
 | `scenery.js`, `view.js`, `ranger.js` | Island meshes, articulated character animation and rendering |
-| `physics.js` | Ground traction, gravity and projectile collision shared with the server |
+| `physics.js`, `pose.js` | Ground traction, gravity and projectile collision shared with the server |
 | `daylight.js`, `surfaces.js`, `canopy.js`, `weather.js` | Surface maps, light, vegetation, rain and the weather cycle |
 | `software.js` | Automatic CPU rendering when the browser cannot create a WebGL context |
 | `app.js`, `graphics.js` | Controls, sound effects, profile, lobby, compass and map |

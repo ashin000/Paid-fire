@@ -1,3 +1,4 @@
+import { crawling, muzzleHeight, bodyHeight } from './pose.js'
 // World distances are metres, time is seconds. These functions are shared by
 // the local game and the authoritative room, regardless of render frame rate.
 import { clamp, height, roadDist, shore, stepActor, trace } from './island.js'
@@ -49,7 +50,7 @@ export function move(p, vx, vz, dt) {
 // A fast round cannot jump through a thin wall in the 20 Hz online simulation.
 export function launch(from, target, speed, damage) {
   const x = from.x,
-    y = from.y + 1.46,
+    y = from.y + muzzleHeight(from),
     z = from.z
   const dx = target.x - x,
     dy = target.y - y,
@@ -77,20 +78,31 @@ export function advanceShots(world, dt) {
       const sx = p.stepX || 0,
         sy = p.stepY || 0,
         sz = p.stepZ || 0
-      const x = p.x - sx - b.x,
-        z = p.z - sz - b.z,
-        rx = dx - sx / len,
-        rz = dz - sz / len
-      const axis = rx * rx + rz * rz
-      const dot = x * rx + z * rz
-      const disc = dot * dot - axis * (x * x + z * z - 0.36 * 0.36)
-      if (disc < 0 || axis < 0.00001) continue
-      const t = Math.max(0, (dot - Math.sqrt(disc)) / axis)
-      if (t >= travel || dot + Math.sqrt(disc) < 0) continue
-      const y = b.y + dy * t - p.y + sy * (1 - t / len)
-      if (y < 0.03 || y > 1.9) continue
-      travel = t
-      victim = p
+      // A prone body extends lengthwise along the player's heading.
+      // Sweep overlapping cylinders for chest, hips and lower legs.
+      const rx = dx - sx / len,
+        rz = dz - sz / len,
+        axis = rx * rx + rz * rz
+      const crawl = crawling(p),
+        top = bodyHeight(p)
+      const neck = crawl * 0.55,
+        radius = 0.36 - 0.087 * crawl
+      const sideX = Math.sin(p.yaw || 0) * neck,
+        sideZ = -Math.cos(p.yaw || 0) * neck
+      const parts = crawl ? 1 : 0
+      for (let k = -parts; k <= parts; k++) {
+        const x = p.x + k * sideX - sx - b.x,
+          z = p.z + k * sideZ - sz - b.z
+        const dot = x * rx + z * rz
+        const disc = dot * dot - axis * (x * x + z * z - radius * radius)
+        if (disc < 0 || axis < 0.00001) continue
+        const t = Math.max(0, (dot - Math.sqrt(disc)) / axis)
+        if (t >= travel || dot + Math.sqrt(disc) < 0) continue
+        const y = b.y + dy * t - p.y + sy * (1 - t / len)
+        if (y < 0.03 || y > top - (k < 0 ? 0.23 * crawl : 0)) continue
+        travel = t
+        victim = p
+      }
     }
     const along = Math.min(travel, len)
     b.x += dx * along

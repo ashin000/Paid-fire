@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"
     />
     <meta name="theme-color" content="#041520" />
-    <title>Last Shore · Island Royale</title>
+    <title>Last Shore · Cape Royale</title>
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
     <link rel="preload" href="anton.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="condensed.woff2" as="font" type="font/woff2" crossorigin />
@@ -48,8 +48,8 @@
         </h1>
         <div class="choose">
           <div class="meta">
-            <span><i data-icon="pin"></i>Kumari Island</span><s></s
-            ><span><i data-icon="group"></i><span id="countText">1 + 15 bots</span></span>
+            <button id="landing" aria-label="Change landing site"><i data-icon="pin"></i><span>Cape Comorin</span> ▾</button><s></s
+            ><span><i data-icon="group"></i><span id="countText">1 + 49 bots</span></span>
           </div>
           <div class="modes">
             <button id="royale" aria-pressed="true"><i data-icon="target"></i>Solo Royale</button>
@@ -75,7 +75,7 @@
         ><span id="zone"><i data-icon="clock"></i><span></span></span>
       </div>
       <div class="score">
-        <span id="alive" title="Alive"><i data-icon="group"></i><b>16</b></span
+        <span id="alive" title="Alive"><i data-icon="group"></i><b>50</b></span
         ><span id="kills" title="Eliminations"><i data-icon="target"></i><b>0</b></span
         ><button id="pause" class="tile" aria-label="Pause"><i data-icon="pause"></i></button>
       </div>
@@ -86,13 +86,18 @@
       <strong id="points"></strong>
       <div id="callout"></div>
       <div id="ongoing"></div>
+      <div id="objective" hidden></div>
+      <button id="loot" title="Swap primary weapon (G)" hidden>
+        <i data-icon="rifle"></i><span><strong id="find"></strong><small id="spec"></small></span>
+        <b id="swapKey"></b>
+      </button>
       <div id="vitals">
         <button id="heal" class="action" aria-label="Use medkit" title="Heal (H)">
           <i data-icon="med"></i><span id="kits">2</span>
         </button>
         <div>
           <div class="stats">
-            <i data-icon="heart"></i><b id="hp">100</b><i data-icon="shield"></i><b id="armor">0</b>
+            <i data-icon="heart"></i><b id="hp">200</b><i data-icon="shield"></i><b id="armor">0</b>
           </div>
           <div class="bar armor"><span></span></div>
           <div class="bar hp"><span></span></div>

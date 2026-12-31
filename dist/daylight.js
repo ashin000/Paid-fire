@@ -24,13 +24,13 @@ function meadow(scene) {
    `,
       )
   }
-  for (let cx = -144; cx <= 144; cx += 24)
-    for (let cz = -144; cz <= 144; cz += 24) {
+  for (let cx = -408; cx <= 408; cx += 24)
+    for (let cz = -360; cz <= 360; cz += 24) {
       const verts = [],
         tints = [],
         tips = []
       if (shore(cx, cz) < -6) continue
-      for (let j = 0; j < 240; j++) {
+      for (let j = 0; j < 90; j++) {
         const x = cx + (random() - 0.5) * 24,
           z = cz + (random() - 0.5) * 24
         if (roadDist(x, z) < 3.5 || shore(x, z) < 13 || inside(x, z)) continue

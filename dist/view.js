@@ -8,7 +8,7 @@ import { SoftwareRenderer } from './software.js'
 import * as T from './three.js'
 import { Batch, scenery } from './scenery.js'
 import { dist, height, TAU, clamp, trace, mix } from './island.js'
-import { items } from './match.js'
+import { items, CAPACITY, weapons } from './arsenal.js'
 const coal = 0x152436,
   blue = 0x30475a,
   black = 0x101820,
@@ -187,7 +187,9 @@ function person(parent, id, contact) {
       const gun = id ? a.gun : m.gun
       const reload = id ? a.reload : m.reload,
         heal = id ? a.heal : m.heal
-      const dex = reload ? Math.sin(Math.PI * clamp(reload / (gun ? 1 : 1.45), 0, 1)) : 0
+      const dex = reload
+        ? Math.sin(Math.PI * clamp(reload / weapons[gun ? 1 : a.primary || 0].reload, 0, 1))
+        : 0
       const sway = Math.sin(w),
         stride = Math.cos(w)
       if (previous && dt > 0) {
@@ -288,6 +290,31 @@ function crate(c) {
   b.box(0, 1.23, 0, 0.023, 0.469, 0.023, c)
   return b.mesh()
 }
+function cache(id) {
+  const b = new Batch(),
+    c = weapons[id].color
+  b.box(0, 0.15, 0, 1.18, 0.3, 0.52, black)
+  b.box(0, 0.326, 0, 1.23, 0.064, 0.56, c)
+  for (const k of [-1, 1]) b.box(0.435 * k, 0.175, 0, 0.088, 0.365, 0.573, metal)
+  // Let the silhouette, scope and magazine identify the weapon before pickup.
+  const reach = [0.51, 0.15, 0.32, 0.57, 0.71, 0.62][id]
+  b.box(-0.48, 0.81, 0, 0.36, 0.162, 0.125, coal)
+  b.box(-0.055, 0.847, 0, 0.53, 0.18, 0.15, black)
+  b.box(-0.07, 0.919, 0, 0.53, 0.076, 0.158, c)
+  b.box(reach * 0.5 + 0.08, 0.867, 0, reach - 0.12, id === 3 ? 0.14 : 0.086, 0.114, metal)
+  b.box(reach, 0.867, 0, 0.144, 0.112, 0.136, black)
+  b.box(-0.22, 0.65, 0, 0.11, 0.235, 0.113, coal)
+  b.box(0.05, 0.666, 0, id === 5 ? 0.328 : 0.123, id === 3 ? 0.106 : 0.27, 0.15, c)
+  if (id === 4) {
+    b.box(-0.09, 1.066, 0, 0.31, 0.099, 0.085, black)
+    b.box(-0.09, 1, 0, 0.12, 0.084, 0.064, metal)
+  }
+  if (id === 5) {
+    for (let i = 0; i < 3; i++)
+      b.cyl(0, 0.35, 0, 0.097 - i * 0.028, 0.04, 8 + i * 6, i === 2 ? 0xfff6bd : c, 6)
+  }
+  return b.mesh()
+}
 export class View {
   constructor(canvas) {
     const settings = { antialias: true, alpha: false, powerPreference: 'high-performance' }
@@ -299,7 +326,7 @@ export class View {
     this.camera = new T.PerspectiveCamera(62, 1, 0.048, 575)
     this.land = scenery(this.scene)
     const contact = gl ? shadowRamp() : null
-    this.players = Array.from({ length: 16 }, (_, i) => person(this.scene, i, contact))
+    this.players = Array.from({ length: CAPACITY }, (_, i) => person(this.scene, i, contact))
     for (const p of this.players) p.classic = [...p.body.children]
     // Reuse high detail meshes within a limited radius. Faraway actors keep
     // the lighter rig, including during a crowded co-op match.
@@ -312,6 +339,7 @@ export class View {
     this.players[0].rig = this.rigs[0]
     this.chute = chute(this.players[0].body)
     this.crates = Object.fromEntries(Object.entries(items).map(([k, o]) => [k, crate(o)]))
+    this.caches = weapons.map((_, i) => cache(i))
     this.drops = group(this.scene)
     this.traces = []
     for (let i = 0; i < 18; i++) {
@@ -503,18 +531,30 @@ export class View {
     this.chute.rotation.x = 0.025 * Math.sin(m.time * 2.3)
     this.chute.scale.y = 1 + 0.009 * Math.cos(m.time * 3.5)
     for (let a of m.actors) this.players[a.id].update(a, m, dt, this.fx)
-    while (this.drops.children.length < m.loot.length) {
-      let s = m.loot[this.drops.children.length],
-        model = this.crates[s.kind].clone()
-      model.position.set(s.x, s.y + 0.084, s.z)
-      this.drops.add(model)
-    }
+    // Reuse geometry across the field and only allocate a mesh for nearby loot.
+    let used = 0
     for (let i = 0; i < m.loot.length; i++) {
-      let s = m.loot[i],
-        child = this.drops.children[i]
-      child.visible = !s.taken && dist(s, m.me) < 66
-      if (child.visible) child.rotation.y = i * 0.244 + 0.47 * m.time
+      const s = m.loot[i]
+      if (
+        s.taken ||
+        s.unlock > m.groundTime + 7 ||
+        Math.abs(s.x - m.me.x) > 174 ||
+        dist(s, m.me) > (s.air ? 174 : 61)
+      )
+        continue
+      const prefab = s.kind === 'gun' ? this.caches[s.gunId] : this.crates[s.kind]
+      let child = this.drops.children[used++]
+      if (!child) {
+        child = prefab.clone()
+        this.drops.add(child)
+      }
+      child.geometry = prefab.geometry
+      child.material = prefab.material
+      child.visible = true
+      child.position.set(s.x, s.y + 0.084 + Math.max(0, (s.unlock || 0) - m.groundTime) * 7, s.z)
+      child.rotation.y = i * 0.244 + 0.47 * m.time
     }
+    for (let i = used; i < this.drops.children.length; i++) this.drops.children[i].visible = false
     for (let t of this.traces)
       if (t.ttl > 0) {
         const head = clamp(1 - t.ttl / t.life + Math.min(0.3, 0.017 / t.life), 0, 1)

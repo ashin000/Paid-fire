@@ -1,4 +1,4 @@
-import { randomStream, TAU, dist, shore, roads, places, houses, props, clamp } from './island.js'
+import { randomStream, TAU, dist, MAP_EDGE, shore, roads, places, houses, props, clamp } from './island.js'
 const icons = {
   pin: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0ZM9.5 10a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
   group:
@@ -132,14 +132,13 @@ export function embers(time) {
 let base
 function atlas() {
   base = document.createElement('canvas')
-  base.width = base.height = 768
+  base.width = base.height = MAP_EDGE * 2
   const c = base.getContext('2d')
-  c.scale(2, 2)
-  c.translate(192, 192)
+  c.translate(MAP_EDGE, MAP_EDGE)
   c.fillStyle = '#126781'
-  c.fillRect(-192, -192, 384, 384)
-  for (let z = -184; z < 184; z += 2)
-    for (let x = -184; x < 184; x += 2) {
+  c.fillRect(-MAP_EDGE, -MAP_EDGE, MAP_EDGE * 2, MAP_EDGE * 2)
+  for (let z = -MAP_EDGE; z < MAP_EDGE; z += 2)
+    for (let x = -MAP_EDGE; x < MAP_EDGE; x += 2) {
       let s = shore(x, z)
       if (s < -9) continue
       let f = Math.sin(x * 0.084) * Math.cos(z * 0.105) + Math.sin(z * 0.07) + Math.sin(x * 0.036 + z * 0.08)
@@ -180,7 +179,7 @@ export function map(canvas, m, big = false) {
     w = canvas.width,
     z = m.zone,
     p = m.me
-  let zoom = big ? w / 384 : w / 152,
+  let zoom = big ? w / (MAP_EDGE * 2) : w / 152,
     X = big ? 0 : p.x,
     Z = big ? 0 : p.z
   c.save()
@@ -189,10 +188,10 @@ export function map(canvas, m, big = false) {
   c.translate(w / 2, w / 2)
   c.scale(zoom, zoom)
   c.translate(-X, -Z)
-  c.drawImage(base, -192, -192, 384, 384)
+  c.drawImage(base, -MAP_EDGE, -MAP_EDGE, MAP_EDGE * 2, MAP_EDGE * 2)
   if (z) {
     c.beginPath()
-    c.rect(-272, -272, 544, 544)
+    c.rect(-600, -600, 1200, 1200)
     c.arc(z.x, z.z, z.r, 0, TAU)
     c.fillStyle = '#187de38c'
     c.fill('evenodd')
@@ -219,21 +218,56 @@ export function map(canvas, m, big = false) {
       c.stroke()
     }
   }
+  for (const slot of m.loot) {
+    if (slot.kind !== 'gun' || slot.taken || slot.unlock > m.groundTime + 7) continue
+    if (!big && dist(p, slot) > 85) continue
+    const r = slot.air ? (big ? 10 : 4) : big ? 3.5 : 2.4
+    c.save()
+    c.translate(slot.x, slot.z)
+    c.rotate(Math.PI / 4)
+    c.fillStyle = slot.air ? '#ffb327' : '#6fffe6'
+    c.strokeStyle = slot.air ? '#fff6d1' : '#0a3444'
+    c.lineWidth = big ? 1.55 : 0.8
+    c.fillRect(-r, -r, 2 * r, 2 * r)
+    c.strokeRect(-r, -r, 2 * r, 2 * r)
+    c.restore()
+  }
+  if (m.pin) {
+    c.beginPath()
+    c.moveTo(p.x, p.z)
+    c.lineTo(m.pin.x, m.pin.z)
+    c.lineWidth = big ? 3 : 1.2
+    c.strokeStyle = '#ff7ee2'
+    c.stroke()
+    c.beginPath()
+    c.arc(m.pin.x, m.pin.z, big ? 11 : 4, 0, TAU)
+    c.fillStyle = '#fb59c7'
+    c.fill()
+    c.strokeStyle = '#fff'
+    c.stroke()
+  }
   if (big) {
     c.shadowColor = '#08121d'
     c.shadowBlur = 4
     c.shadowOffsetY = 2
     c.fillStyle = 'white'
-    c.font = '13px Cond'
+    c.font = '23px Cond'
     c.textAlign = 'center'
-    for (let t of places) c.fillText(t.name.toUpperCase(), t.x, t.z - 3)
+    for (let t of places) {
+      const x =
+        t.z === 395 ? t.x * 2.88 : t.name === 'Suchindram' ? -117 : t.name === 'Marunthuvazh' ? 68 : t.x
+      c.lineWidth = 4
+      c.strokeStyle = '#062f39'
+      c.strokeText(t.name.toUpperCase(), x, t.z - 9)
+      c.fillText(t.name.toUpperCase(), x, t.z - 9)
+    }
     c.shadowBlur = c.shadowOffsetY = 0
   }
   for (let a of m.actors)
     if (a.id && a.alive && (a.ally || (dist(a, p) < (a.noise ? 64 : 32) && (a.visible || a.noise)))) {
       c.fillStyle = a.ally ? '#53fbe4' : '#ff453e'
       c.beginPath()
-      c.arc(a.x, a.z, big ? 3.3 : 2.65, 0, TAU)
+      c.arc(a.x, a.z, big ? 6.4 : 2.65, 0, TAU)
       c.fill()
       c.lineWidth = 0.65
       c.strokeStyle = '#ffeac9'
@@ -241,6 +275,7 @@ export function map(canvas, m, big = false) {
     }
   c.translate(p.x, p.z)
   c.rotate(m.angle)
+  if (big) c.scale(2, 2)
   c.beginPath()
   c.moveTo(0, 0)
   c.arc(0, 0, 35, -2.12, -1.03)

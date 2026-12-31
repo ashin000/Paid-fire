@@ -16,18 +16,58 @@ const rand = randomStream(7701),
   range = (a, b) => mix(a, b, rand()),
   pick = (a) => a[Math.floor(rand() * a.length)]
 const { sin, cos, exp } = Math
+export const MAP_EDGE = 434
+// Compressed cape. The two reef platforms and the decks are walkable even at high tide.
+export function coast(x, z) {
+  return (
+    352 -
+    Math.sqrt((x / (1.105 - 0.00144 * Math.max(0, z))) ** 2 + z * z) +
+    6 * sin(x * 0.045) * cos(z * 0.047) +
+    4 * sin(x * 0.023)
+  )
+}
 export function shore(x, z) {
-  let a = Math.atan2(z, x)
-  return 158 + 10 * sin(3 * a + 1) + 6 * cos(6 * a + 0.2) + 4 * sin(10 * a) - Math.sqrt(x * x + z * z)
+  const c = coast(x, z)
+  if (z < 330) return c
+  return Math.max(
+    c,
+    4 - Math.abs(x) - Math.max(0, z - 395),
+    Math.min(4 - Math.abs(z - 395), 39 - Math.abs(x)),
+    20 - Math.hypot(x - 38, z - 395),
+    18 - Math.hypot(x + 38, z - 395),
+  )
 }
 export const places = [
-  ['Beacon Point', 26, -106],
-  ['West Port', -100, -8],
-  ['Coral Town', 0, -22],
-  ['Wind Ridge', 95, -26],
-  ['Palm Bay', -9, 103],
+  ['Cape Comorin', 0, 319],
+  ['Rock Memorial', 38, 395],
+  ['Kural Rock', -38, 395],
+  ['Vattakottai', 185, 196],
+  ['Chinnamuttom', 112, 247],
+  ['Sanguthurai', -155, 229],
+  ['Suchindram', -71, 146],
+  ['Nagercoil', 0, -11],
+  ['Colachel', -321, 14],
+  ['Muppandal', 245, -153],
+  ['Aralvaimozhi', 104, -212],
+  ['Pechiparai', -161, -236],
+  ['Marunthuvazh', 36, 130],
+  ['Thuckalay', -205, -73],
+  ['Beacon Hill', 26, -106],
 ].map(([name, x, z]) => ({ name, x, z }))
+export const landings = [
+  { name: 'Cape Comorin', x: 0, z: 303, angle: Math.PI },
+  { name: 'Nagercoil', x: -8, z: 52, angle: 0 },
+  { name: 'Vattakottai', x: 185, z: 232, angle: 0 },
+  { name: 'Muppandal', x: 245, z: -116, angle: 0 },
+  { name: 'Colachel', x: -315, z: 40, angle: 0 },
+]
 const hills = [
+  [-143, -238, 39, 65],
+  [-24, -291, 45, 52],
+  [97, -273, 30, 53],
+  [-236, -188, 23, 46],
+  [188, -211, 27, 65],
+  [39, 142, 26, 34],
   [26, -107, 16, 31],
   [-26, 59, 11, 30],
   [93, -20, 10, 38],
@@ -36,6 +76,12 @@ const hills = [
   [-114, 31, 5, 14],
 ]
 function raw(x, z) {
+  if (z >= 330) {
+    const depth = shore(x, z)
+    // Smooth the approach to the jetty. The deck itself is drawn separately.
+    if ((z > 343 && Math.abs(x) < 4 && z <= 398.5) || (Math.abs(x) < 26 && Math.abs(z - 395) < 4)) return 2.1
+    if (z >= 352) return Math.min(2.1, depth * 0.8)
+  }
   let h =
     4 +
     1.25 * sin(x * 0.061) * cos(z * 0.073) +
@@ -43,9 +89,81 @@ function raw(x, z) {
     0.26 * cos(x * 0.176 - z * 0.121)
   for (const [u, v, s, r] of hills) h += s * exp(-((x - u) ** 2 + (z - v) ** 2) / (r * r))
   let edge = shore(x, z)
+  if (z > 330 && Math.abs(x) < 7)
+    return mix(h, 2.1, clamp((z - 330) / 11, 0, 1) * clamp((7 - Math.abs(x)) / 3, 0, 1))
   return edge < 10 ? edge * 0.155 : mix(1.55, h, Math.min(1, (edge - 10) * 0.047))
 }
 export const roads = [
+  [
+    [-34, 136],
+    [-71, 143],
+    [-94, 188],
+    [-155, 229],
+    [-211, 180],
+    [-296, 113],
+    [-315, 14],
+    [-232, -76],
+    [-145, 5],
+  ],
+  [
+    [-94, 188],
+    [-47, 235],
+    [0, 271],
+    [0, 351],
+  ],
+  [
+    [0, 293],
+    [73, 264],
+    [112, 244],
+    [185, 217],
+    [185, 183],
+    [145, 127],
+    [83, 53],
+  ],
+  [
+    [63, 79],
+    [56, 165],
+    [112, 244],
+  ],
+  [
+    [136, -5],
+    [198, 62],
+    [270, 12],
+    [245, -175],
+    [151, -219],
+    [104, -212],
+    [26, -109],
+  ],
+  [
+    [-315, 14],
+    [-234, 12],
+    [-145, 5],
+  ],
+  [
+    [-103, 1],
+    [-149, -129],
+    [-161, -236],
+    [12, -227],
+    [104, -212],
+  ],
+  [
+    [-232, -76],
+    [-149, -129],
+    [-56, -101],
+    [26, -109],
+    [129, -134],
+    [245, -148],
+  ],
+  [
+    [-47, 235],
+    [56, 165],
+  ],
+  [
+    [270, 12],
+    [290, 98],
+    [185, 183],
+  ],
+
   [
     [-34, 136],
     [-21, 113],
@@ -92,14 +210,25 @@ export const roads = [
     [90, -27],
   ],
 ]
+// Only nearby road segments affect traction or surface material.
+const segments = new Map()
+for (const path of roads)
+  for (let i = 1; i < path.length; i++) {
+    const [a, b] = path[i - 1],
+      [x, z] = path[i],
+      dx = x - a,
+      dz = z - b
+    const segment = { a, b, dx, dz, inv: 1 / (dx * dx + dz * dz) }
+    for (let u = Math.floor((Math.min(a, x) - 12) / 32); u <= Math.floor((Math.max(a, x) + 12) / 32); u++)
+      for (let v = Math.floor((Math.min(b, z) - 12) / 32); v <= Math.floor((Math.max(b, z) + 12) / 32); v++)
+        bucket(segments, u, v, segment)
+  }
 export function roadDist(x, z) {
-  let min = 99999
-  for (const path of roads)
-    for (let i = 1; i < path.length; i++) {
-      let [a, b] = path[i - 1],
-        dx = path[i][0] - a,
-        dz = path[i][1] - b,
-        t = clamp(((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz), 0, 1)
+  let min = 144
+  const near = segments.get(Math.floor(x / 32) * 256 + Math.floor(z / 32))
+  if (near)
+    for (const { a, b, dx, dz, inv } of near) {
+      const t = clamp(((x - a) * dx + (z - b) * dz) * inv, 0, 1)
       min = Math.min(min, (x - a - t * dx) ** 2 + (z - b - t * dz) ** 2)
     }
   return Math.sqrt(min)
@@ -139,6 +268,36 @@ const layout = [
   [42, 28, 9, 7],
   [-54, 23, 10, 8],
 ]
+// Street frontage, with clear entrances on each side of the promenade.
+for (const [cx, cz] of [
+  [0, 303],
+  [0, 255],
+  [-155, 216],
+  [-85, 170],
+  [-315, 4],
+  [-216, -83],
+  [-149, -160],
+  [-149, -222],
+  [104, -205],
+  [245, -141],
+  [270, 26],
+  [112, 240],
+  [144, 108],
+  [-245, 106],
+  [198, -7],
+]) {
+  for (const dx of [-16, 16])
+    for (const dz of [-22, 0, 22]) {
+      const x = cx + dx,
+        z = cz + dz
+      if (
+        shore(x, z) > 14 &&
+        roadDist(x, z) > 8 &&
+        !layout.some(([a, b]) => Math.abs(x - a) < 17 && Math.abs(z - b) < 17)
+      )
+        layout.push([x, z, dx > 0 ? 11 : 9, dz ? 9 : 11])
+    }
+}
 export const houses = layout.map(([x, z, w, d], i) => ({
   x,
   z,
@@ -180,6 +339,15 @@ function solid(x, z, w, d, lo, hi) {
   for (let i = grid(o.l); i <= grid(o.r); i++)
     for (let j = grid(o.t); j <= grid(o.b); j++) bucket(cells, i, j, o)
 }
+// Landmark footprints block both movement and bullets.
+solid(38, 395, 19, 14, -1, 20)
+solid(-38, 395, 12, 12, -1, 43)
+export const fort = []
+for (const k of [-1, 1]) {
+  fort.push([185 + k * 20, 196, 2.6, 44])
+  for (const side of [-1, 1]) fort.push([185 + side * 11, 196 + k * 20, 16, 2.6])
+}
+for (const [x, z, w, d] of fort) solid(x, z, w, d, -2, height(x, z) + 4.6)
 let index = 0
 function region(l, t, r, b, fn) {
   let k = ++index
@@ -207,13 +375,13 @@ export function blocked(x, z, r = 0.43, y = height(x, z)) {
     )
   )
 }
-export function openPoint(x, z, r = 0.7) {
+export function openPoint(x, z, r = 0.7, outdoor = false) {
   for (let i = 0; i < 800; i++) {
     const a = i * 2.4,
       s = Math.sqrt(i) * 0.75,
       X = x + cos(a) * s,
       Z = z + sin(a) * s
-    if (!blocked(X, Z, r)) return { x: X, z: Z }
+    if ((!outdoor || !inside(X, Z, 1.5)) && !blocked(X, Z, r)) return { x: X, z: Z }
   }
   return { x: 0, z: 0 }
 }
@@ -279,6 +447,14 @@ function prop(kind, x, z, w, d, h, c = 0) {
   solid(x, z, w, d, y - 1.1, y + h)
 }
 for (let [x, z] of [
+  [231, -174],
+  [212, -183],
+  [259, -197],
+  [278, -122],
+  [221, -110],
+  [299, -145],
+  [198, -156],
+  [258, -99],
   [80, -53],
   [111, -39],
   [103, 16],
@@ -288,6 +464,13 @@ for (let [x, z] of [
 ])
   prop('turbine', x, z, 1.8, 1.8, 23)
 for (let [x, z] of [
+  [122, 259],
+  [110, 264],
+  [103, 253],
+  [-345, 14],
+  [-336, -8],
+  [-341, -16],
+  [-302, 10],
   [-128, -12],
   [-127, -19],
   [-118, -21],
@@ -316,22 +499,27 @@ for (let [x, z, w, d] of [
   [48, -12, 6, 0.5],
 ])
   prop('wall', x, z, w, d, 1.2)
-for (let i = 0; i < 70; i++) {
+for (let i = 0; i < 174; i++) {
   let h = pick(houses),
     x = h.x + pick([-1, 1]) * (h.w / 2 + range(2, 6)),
     z = h.z + range(-7, 7)
   if (!blocked(x, z, 1.5) && roadDist(x, z) > 2.4) prop('crate', x, z, 1.75, 1.75, 1.52)
 }
-for (let i = 0; i < 200; i++) {
-  let x = range(-162, 162),
-    z = range(-164, 164),
+for (let i = 0; i < 608; i++) {
+  let x = range(-380, 380),
+    z = range(-350, 346),
     w = range(2.4, 5.6)
   if (roadDist(x, z) < w * 0.6 + 3 || blocked(x, z, w * 0.62) || inside(x, z, 2)) continue
   prop('rock', x, z, w, w * 0.81, w * range(0.36, 0.68), pick([0, 1, 2]))
 }
-for (let i = 0; i < 720; i++) {
-  let x = range(-165, 165),
-    z = range(-170, 170)
+for (const x of [-8, 8])
+  for (let z = 278; z <= 341; z += 12) {
+    trees.push({ x, z, y: height(x, z), palm: true, h: 8 + rand() * 2, a: rand() * TAU })
+    solid(x, z, 0.68, 0.68, -2, height(x, z) + 4.2)
+  }
+for (let i = 0; i < 1950; i++) {
+  let x = range(-390, 390),
+    z = range(-352, 344)
   if (
     shore(x, z) < 2 ||
     inside(x, z, 2.5) ||
@@ -344,10 +532,26 @@ for (let i = 0; i < 720; i++) {
   trees.push({ x, z, y: height(x, z), palm, h: palm ? range(5.5, 10) : range(4, 7), a: range(0, TAU) })
   solid(x, z, 0.68, 0.68, -2, height(x, z) + 4.2)
 }
+for (const { x, z, angle } of landings) {
+  supplies.push({ x: x + 1.5 * Math.cos(angle), z: z - Math.cos(angle) * 6, kind: 'gun', starter: true })
+}
+for (const [x, z] of [
+  [0, 395],
+  [38, 383],
+  [-38, 406],
+  [185, 196],
+  [112, 244],
+  [245, -175],
+  [-315, 14],
+  [-155, 229],
+]) {
+  supplies.push({ ...openPoint(x, z), kind: 'gun', rare: true })
+}
+for (let h of houses) supplies.push({ x: h.x, z: h.z + 2, kind: 'gun' })
 for (let h of houses) supplies.push({ x: h.x, z: h.z, kind: pick(['vest', 'kit', 'ammo', 'upgrade']) })
-for (let i = 0; i < 95; i++) {
-  let x = range(-135, 135),
-    z = range(-135, 135)
+for (let i = 0; i < 275; i++) {
+  let x = range(-352, 338),
+    z = range(-352, 338)
   if (shore(x, z) > 4 && !blocked(x, z, 0.8) && !inside(x, z))
     supplies.push({ x, z, kind: pick(['ammo', 'vest', 'kit', 'upgrade']) })
 }

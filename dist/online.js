@@ -1,7 +1,8 @@
+import { arm, makeLoot, stockRoom } from './arsenal.js'
 import { pace } from './pose.js'
 import { move } from './physics.js'
 import { Match } from './match.js'
-import { TAU, clamp, diff, dist, mix, sees } from './island.js'
+import { TAU, clamp, diff, dist, mix, sees, height } from './island.js'
 export const ORIGIN = 'https://last-shore.ashinravindran4.workers.dev'
 export function roomCode(input) {
   let text = (input || '').trim()
@@ -14,9 +15,10 @@ export function roomCode(input) {
 // local character at index zero, so translate slots only at the boundary.
 export class OnlineMatch extends Match {
   constructor(setup, events, send) {
-    super(false, events, 1)
+    super(false, events, setup.frame.seed)
     Object.assign(this, {
       online: true,
+      royale: setup.mode === 'royale',
       round: setup.round,
       send,
       descent: false,
@@ -39,6 +41,8 @@ export class OnlineMatch extends Match {
       })
       this.slots[i] = p
     })
+    if (setup.frame.duel) this.loot = makeLoot(setup.frame.seed, true)
+    stockRoom(this.loot, setup.frame.starts || [])
     this.frame(setup.frame, true)
     this.camera(0, true)
   }
@@ -67,6 +71,7 @@ export class OnlineMatch extends Match {
   }
   frame(packet, initial = false) {
     this.time = packet.t
+    this.groundTime = packet.elapsed
     this.age = 0
     this.countdown = Math.max(0, Math.ceil(packet.warmup - packet.t))
     this.zone = packet.zone
@@ -91,11 +96,12 @@ export class OnlineMatch extends Match {
         low = 0,
         stance = 0,
         aimed = false,
+        primary = 0,
       ] = row
       const p = this.slots[i]
       p.pose = { x, y, z, yaw, pitch, run, walk, low }
       if (initial || dist(p, p.pose) > 3.4) Object.assign(p, p.pose)
-      Object.assign(p, { hp, armor, kills, noise, gun, reload, heal, stance, aimed, alive: hp > 0 })
+      Object.assign(p, { primary, hp, armor, kills, noise, gun, reload, heal, stance, aimed, alive: hp > 0 })
       if (p.alive) this.alive++
       if (p === this.me) {
         if (initial) {
@@ -106,8 +112,14 @@ export class OnlineMatch extends Match {
         Object.assign(this, { gun, reload, heal })
       }
     })
-    const [a, b, reserve, kits, boost, zoom, shots, hits] = packet.inventory[this.slot]
+    const [a, b, reserve, kits, boost, zoom, shots, hits, found] = packet.inventory[this.slot]
     Object.assign(this, { mags: [a, b], reserve, kits, boost, zoom, shots, hits })
+    this.found = new Set(found)
+    for (const [i, x, z, id, mag] of packet.changes) {
+      if (!this.loot[i]) this.loot[i] = { x, z, y: height(x, z), taken: false }
+      const s = this.loot[i]
+      if (s.gunId !== id || s.mag !== mag || s.air) Object.assign(s, arm(id, mag), { air: false })
+    }
     for (const i of packet.taken) this.loot[i].taken = true
     for (const [key, i, value, y, z, struck, speed] of packet.events) {
       const p = this.slots[i]
@@ -188,7 +200,7 @@ export class Friends {
       '/rooms/' +
       (code || 'new') +
       '?' +
-      new URLSearchParams({ name, mode })
+      new URLSearchParams({ name, mode, v: '2' })
     const ws = (this.ws = new WebSocket(url))
     const fail = (message) => {
       if (this.ws === ws) {

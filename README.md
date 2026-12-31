@@ -1,4 +1,4 @@
-# Last Shore Motion
+# Last Shore Cape
 
 [Play Last Shore online](https://last-shore.ashinravindran4.workers.dev/) · [Download Android builds](https://github.com/ashin000/Paid-fire/releases)
 
@@ -22,9 +22,9 @@ Open [localhost on port 5173](http://localhost:5173) in a browser. The game uses
 
 [Android APK runs](https://github.com/ashin000/Paid-fire/actions/workflows/android.yml) · [Download a published preview](https://github.com/ashin000/Paid-fire/releases)
 
-The **Android APK** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Motion** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
+The **Android APK** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Cape** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
 
-**Last Shore Motion 1.3.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Motion preview, which erases that preview’s local progress. The only Android permission is internet access. Both solo modes work offline, including all surface textures.
+**Last Shore Cape 2.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Cape preview, which erases that preview’s local progress. The only Android permission is internet access. Both solo modes work offline, including all surface textures.
 
 ## Character and camera
 
@@ -58,18 +58,20 @@ The verified APK is written to `build/LastShore.apk`.
 ## Play with friends
 
 1. Open **Play with friends** and enter your call sign.
-2. Pick **Versus** for a last-player-standing battle or **Co-op** to fight ten bots as a squad. Both support 2–6 people.
+2. Choose **Royale** for 2–50 people with bots filling the remaining seats. Choose **Versus** for 2–50 humans only. Parties of up to six people play a shorter encounter in Versus. **Co-op** puts 2–6 friends on one team against ten bots.
 3. Tap **Create room** and share the invite or six-character code. Invite links open the browser game. In the APK, paste the link or code into the join field.
 4. Once everyone joins, the host taps **Start match**. Online games continue while the menu is open. Use **Back to room** after a round to play again.
 
-Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
+Use Cape 2.0 or the current browser game for all players. Older APKs still support solo play. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
 
 The room server runs at `last-shore.ashinravindran4.workers.dev`. Each room uses a Cloudflare Durable Object. The server controls movement limits, loot, damage and the storm, and clients interpolate poses. Messages carry call signs and gameplay inputs. The app has no account system or chat.
 
 ## Solo modes
 
-- **Solo Royale** drops you onto Kumari Island with 15 bots. Watch the white ring on the map and move toward the dotted next zone before the storm closes. The last survivor wins.
-- **Free Roam** removes the storm, time limit and enemies. Practice the controls, explore the 33 houses and visit Beacon Point, Coral Town, West Port, Wind Ridge and Palm Bay.
+- **Solo Royale** drops you onto the cape with 49 bots. Watch the white ring on the map and move toward the dotted next zone before the storm closes. The last survivor wins.
+- **Free Roam** removes the storm, time limit and enemies. Try the guns in the 104 houses and cross the sea bridge to the memorial and Kural Rock.
+
+Use the pin beside the player count to select Cape Comorin, Nagercoil, Vattakottai, Muppandal or Colachel before starting a solo game. The fictional terrain compresses Kanyakumari landmarks for gameplay. The offshore book and quill are original artwork. Tap land on the map to pin a destination. Tap the sea to clear it.
 
 Both modes use the same 3D terrain. Play in landscape on a phone for more space. Use Settings to change sensitivity, aim assist, resolution or sound. The first screen includes a controls guide and an editable player profile. Completed match statistics, XP and preferences are stored in the browser.
 
@@ -87,11 +89,25 @@ Both modes use the same 3D terrain. Play in landscape on a phone for more space.
 | Jump or fast drop | Space | Jump button |
 | Reload | R | Circular arrow |
 | Use medkit | H | Medical bag |
+| Trade primary gun | G | Tap Swap near a gun |
 | Change weapon | Q, 1 or 2 | Ammo panel |
 | Full map | M | Minimap |
 | Pause | P or Esc | Pause button |
 
-Walk beside a crate to collect it. Blue gives armor, green gives a medkit, gold gives rifle ammo and purple upgrades the AR-7. The Kestrel pistol has unlimited reserve ammunition.
+## Weapons and supplies
+
+Gun caches appear on the map in mint. Use Swap to take a gun and leave your current primary with its remaining rounds. The pistol stays with you and has unlimited reserve ammo. Defeated opponents drop their primary. Find two different new guns during a battle to earn 60 extra XP. Gold diamonds signal three waves of Monsoon drops. The first wave lands 24 seconds into the storm clock.
+
+| Weapon | Type | Magazine | Close body damage | Full damage through |
+| --- | --- | ---: | ---: | ---: |
+| AR-7 | Rifle | 30 | 22 | 65 m |
+| Kestrel | Pistol | 12 | 18 | 30 m |
+| Torrent | SMG | 36 | 16 | 24 m |
+| Breaker | Shotgun | 6 | 7 × 9 | 12 m |
+| Osprey | DMR | 12 | 41 | 97 m |
+| Monsoon | LMG | 65 | 24 | 72 m |
+
+Every player and bot starts at 200 HP. After the effective range, damage falls to a minimum of 38%. Critical hits apply a 1.4× multiplier. Shotgun pellets have separate trajectories and count separately for accuracy. Supply crates collect automatically. Blue provides 100 armor, green gives a medkit that restores up to 80 HP, gold gives 45 primary rounds and purple adds 10% primary damage. Armor absorbs 70% of weapon damage until it runs out. Storm damage bypasses armor.
 
 ## Development
 
@@ -100,6 +116,7 @@ Run `npm test` to check gameplay, the match outcome, asset loading, scene geomet
 | Module | Purpose |
 | --- | --- |
 | `island.js` | Terrain, buildings, collisions, sight lines and route planning |
+| `arsenal.js`, `cape.js` | Weapon balance, supply caches and coastal landmarks |
 | `match.js` | Bot decisions, safe zones, weapons, pickups and the player camera |
 | `scenery.js`, `view.js`, `ranger.js` | Island meshes, articulated character animation and rendering |
 | `physics.js`, `pose.js` | Ground traction, gravity and projectile collision shared with the server |

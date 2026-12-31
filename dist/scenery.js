@@ -1,3 +1,4 @@
+import { cape } from './cape.js'
 import * as T from './three.js'
 import {
   height as ground,
@@ -110,41 +111,46 @@ function landColor(x, z, h, s) {
   return v < 0.27 ? 0x78a344 : v < 0.54 ? 0x8bb244 : v < 0.78 ? 0x9fba4d : 0xb3bf55
 }
 function terrain(scene) {
-  const pos = [],
-    colors = [],
-    coverage = [],
-    indices = [],
-    n = 218,
-    step = 1.7
-  for (let j = 0; j <= n; j++)
-    for (let i = 0; i <= n; i++) {
-      let x = (i - n / 2) * step,
-        z = (j - n / 2) * step,
-        s = shore(x, z),
-        h = ground(x, z)
-      let col = color(landColor(x, z, h, s))
-      let light =
-        range(0.93, 1.05) *
-        clamp(
-          1 + (ground(x - 1, z) - ground(x + 1, z) + ground(x, z + 1) - ground(x, z - 1)) * 0.24,
-          0.58,
-          1.15,
-        )
-      pos.push(x, h, z)
-      coverage.push(Math.min(15, roadDist(x, z)), s)
-      colors.push(col.r * light, col.g * light, col.b * light)
-      let k = j * (n + 1) + i
-      if (i < n && j < n && s > -5) indices.push(k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2)
+  for (let row = -4; row < 4; row++)
+    for (let tile = -4; tile < 4; tile++) {
+      const pos = [],
+        colors = [],
+        coverage = [],
+        indices = [],
+        n = 54,
+        step = 2
+      for (let j = 0; j <= n; j++)
+        for (let i = 0; i <= n; i++) {
+          let x = (i + n * tile) * step,
+            z = (j + n * row) * step,
+            s = shore(x, z),
+            h = ground(x, z)
+          if (z > 348 && Math.hypot(Math.abs(x) - 38, z - 395) > 19) h = -2
+          let col = color(landColor(x, z, h, s))
+          let light =
+            range(0.93, 1.05) *
+            clamp(
+              1 + (ground(x - 1, z) - ground(x + 1, z) + ground(x, z + 1) - ground(x, z - 1)) * 0.24,
+              0.58,
+              1.15,
+            )
+          pos.push(x, h, z)
+          coverage.push(Math.min(15, roadDist(x, z)), s)
+          colors.push(col.r * light, col.g * light, col.b * light)
+          let k = j * (n + 1) + i
+          if (i < n && j < n && s > -5) indices.push(k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2)
+        }
+      if (!indices.length) continue
+      const t = new T.BufferGeometry()
+      t.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+      t.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+      t.setAttribute('coverage', new T.Float32BufferAttribute(coverage, 2))
+      t.setIndex(indices)
+      const floor = new T.Mesh(t, new T.MeshBasicMaterial({ vertexColors: true }))
+      floor.name = 'ground'
+      floor.userData.fixed = true
+      scene.add(floor)
     }
-  const t = new T.BufferGeometry()
-  t.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  t.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  t.setAttribute('coverage', new T.Float32BufferAttribute(coverage, 2))
-  t.setIndex(indices)
-  const floor = new T.Mesh(t, new T.MeshBasicMaterial({ vertexColors: true }))
-  floor.name = 'ground'
-  floor.userData.fixed = true
-  scene.add(floor)
 }
 function atmosphere(scene) {
   scene.background = new T.Color(0xffeabb)
@@ -198,18 +204,18 @@ void main(){
   sky.renderOrder = -2
   scene.add(sky)
   const sea = new T.Mesh(
-    new T.PlaneGeometry(1250, 1250, 144, 144),
+    new T.PlaneGeometry(1750, 1750, 192, 192),
     new T.ShaderMaterial({
       uniforms: { time: { value: 0 }, dusk: { value: 0 }, rain: { value: 0 } },
       vertexShader: `varying vec3 w;uniform float time,rain;void main(){
       w=(modelMatrix*vec4(position,1.)).xyz;
       float swell=sin(w.x*.22+w.z*.18+time*1.5)+.6*cos(w.z*.26-time*1.14);
-      w.y+=swell*(.16+.38*rain)*smoothstep(138.,198.,length(w.xz));
+      w.y+=swell*(.16+.38*rain)*smoothstep(310.,378.,length(w.xz));
       gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
       fragmentShader: `varying vec3 w;uniform float time,dusk,rain;
    void main(){
-     float s=length(w.xz);float a=atan(w.z,w.x);
-     float coast=s-158.-10.*sin(3.*a+1.)-6.*cos(6.*a+.2)-4.*sin(10.*a);
+     float coast=length(vec2(w.x/max(.35,1.105-.00144*max(0.,w.z)),w.z))-352.-6.*sin(w.x*.045)*cos(w.z*.047)-4.*sin(w.x*.023);
+     coast=min(coast,length(vec2(abs(w.x)-38.,w.z-395.))-19.);
      float k=sin(w.z*2.1+sin(w.x*.51+time)+time*1.5)+sin(w.x*.7+sin(w.z*1.6-time));
      vec3 c=mix(vec3(.15,.833,.79),vec3(.025,.48,.66),smoothstep(0.,48.,coast+k));
      float ripples=sin(w.x*4.3+time*1.8+sin(w.z*2.9))*sin(w.z*5.7-time*1.5+k);
@@ -265,6 +271,13 @@ void main(){
 export function scenery(scene) {
   const sky = atmosphere(scene)
   terrain(scene)
+  // Group fixed geometry by world tile so a handset only submits visible districts.
+  const tiles = new Map()
+  function at(x, z) {
+    const key = Math.floor(x / 110) * 32 + Math.floor(z / 110)
+    if (!tiles.has(key)) tiles.set(key, new Batch())
+    return tiles.get(key)
+  }
   const b = new Batch(),
     sh = new Batch(),
     wind = []
@@ -278,6 +291,7 @@ export function scenery(scene) {
     for (let i = 0; i < 9; i++) sh.tri(mid, point((TAU * i) / 9), point((TAU * (i + 1)) / 9), 0x173346)
   }
   for (let { x, y, z, w, d, palette, walls } of houses) {
+    const b = at(x, z)
     b.layer = 1
     let wall = [0xffe5ae, 0xfffcde, 0x80d3cd, 0xffcc81, 0xf4efcd][palette],
       trim = [0x136887, 0x41888b, 0x23627a, 0xab4830, 0x23577b][palette]
@@ -341,6 +355,7 @@ export function scenery(scene) {
     shadow(x - 1, z + 1.35, w * 0.7, d * 0.72)
   }
   for (let { kind, x, y, z, w, d, h, c } of props) {
+    const b = at(x, z)
     b.layer = kind === 'rock' ? 3 : kind === 'crate' ? 4 : kind === 'wall' ? 1 : 0
     shadow(x - 0.6, z + 0.55, w * 0.81, d * 0.78)
     if (kind === 'rock')
@@ -412,6 +427,7 @@ export function scenery(scene) {
   shadow(x - 4, z + 3, 9.6, 3, -0.65)
   const basicLeaves = new Batch()
   for (let { x, y, z, a, h, palm } of trees) {
+    const b = at(x, z)
     shadow(x - 1.42, z + 1.5, h * 0.64, h * 0.28, -0.91)
     b.layer = 5
     if (palm) {
@@ -440,8 +456,8 @@ export function scenery(scene) {
     }
   }
   for (let i = 0; i < 4600; i++) {
-    let x = range(-160, 160),
-      z = range(-160, 160)
+    let x = range(-370, 345),
+      z = range(-370, 345)
     if (shore(x, z) < 14 || roadDist(x, z) < 3.4) continue
     const y = ground(x, z) - 0.1,
       h = range(0.25, 0.62),
@@ -461,7 +477,7 @@ export function scenery(scene) {
   b.layer = 3
   for (let i = 0; i < 26; i++) {
     const a = range(0, TAU),
-      r = range(265, 374),
+      r = range(478, 556),
       x = r * cos(a),
       z = r * sin(a),
       h = range(12, 53),
@@ -472,7 +488,7 @@ export function scenery(scene) {
   b.layer = 0
   for (let i = 0; i < 16; i++) {
     const a = range(0, TAU),
-      r = range(190, 235),
+      r = range(424, 469),
       x = r * cos(a),
       z = r * sin(a)
     b.cyl(x, -0.33, z, 1.07, 1.57, 1.41, 0x904e2e, 6)
@@ -480,23 +496,27 @@ export function scenery(scene) {
     b.tri([x, 7, z], [x, 1.6, z], [x + 3.3, 1.6, z + 1.8], ivory)
     b.tri([x - 0.28, 6.48, z], [x - 0.28, 1.84, z], [x - 2.67, 1.84, z - 1.5], roof)
   }
-  const terrainProps = b.mesh(),
-    sunShadows = sh.mesh(
-      new T.MeshBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.24,
-        depthWrite: false,
-        side: T.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-      }),
-    )
-  terrainProps.name = 'scenery'
+  cape(at(0, 395))
+  for (const tile of [b, ...tiles.values()]) {
+    const mesh = tile.mesh()
+    mesh.name = 'scenery'
+    mesh.userData.fixed = true
+    scene.add(mesh)
+  }
+  const sunShadows = sh.mesh(
+    new T.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      side: T.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    }),
+  )
   sunShadows.name = 'shade'
-  terrainProps.userData.fixed = true
   sunShadows.userData.fixed = true
-  scene.add(terrainProps, sunShadows)
+  scene.add(sunShadows)
   return (time, cam, zone, weather) => {
     sky(time, cam, zone, weather)
     wind.forEach((t, i) => (t.rotation.z = time * 0.49 + i * 0.93))

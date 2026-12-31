@@ -1,9 +1,23 @@
+import { CAPACITY, dropGun, makeLoot, stockRoom } from '../dist/arsenal.js'
 import { advanceShots } from '../dist/physics.js'
 import { Match } from '../dist/match.js'
-import { clamp, dist, face, height, openPoint, TAU } from '../dist/island.js'
+import { clamp, dist, face, height, openPoint, randomStream, sees, TAU } from '../dist/island.js'
 
-export const MAX_PLAYERS = 6
-const actions = new Set(['jump', 'heal', 'reload', 'switch', '1', '2', 'aim', 'fire', 'crouch', 'prone'])
+export const MAX_PLAYERS = CAPACITY
+export const limitFor = (mode) => (mode === 'coop' ? 6 : MAX_PLAYERS)
+const actions = new Set([
+  'loot',
+  'jump',
+  'heal',
+  'reload',
+  'switch',
+  '1',
+  '2',
+  'aim',
+  'fire',
+  'crouch',
+  'prone',
+])
 const finite = (x, max) => (Number.isFinite(x) ? clamp(x, -max, max) : 0)
 const round = (x) => Math.round(x * 1000) / 1000
 export const cleanName = (name) =>
@@ -17,21 +31,33 @@ export const cleanName = (name) =>
 // belong to this simulation. Clients may submit controls only.
 export class Arena {
   constructor(names, mode, seed = Date.now()) {
-    if (names.length < 2 || names.length > MAX_PLAYERS) throw new Error('Invalid team size')
+    if (names.length < 2 || names.length > limitFor(mode)) throw new Error('Invalid team size')
     this.coop = mode === 'coop'
+    this.royale = mode === 'royale'
+    this.seed = seed
+    this.large = this.royale || names.length > 6
+    this.pace = this.large ? 1 : this.coop ? 1.15 : 1.65
     this.clock = new Match(false, (k, v) => this.event(-1, k, v), seed)
+    this.duel = !this.large && !this.coop
+    if (this.duel) this.clock.loot = makeLoot(seed, true)
     this.time = 0
     this.warmup = 4
     this.over = false
     this.events = []
     this.inputs = names.map(() => ({}))
     this.queued = names.map(() => [])
+    // Keep the first two friends near the same district. Use the rest of
+    // the field for other players and bot backfill, without double booking.
+    const starts = this.clock.actors.slice()
+    ;[starts[1], starts[16]] = [starts[16], starts[1]]
     this.players = names.map((name, i) => {
-      const m = new Match(true, (k, v) => this.event(i, k, v), seed + i)
+      const m = new Match(true, (k, v) => this.event(i, k, v), seed + i, 0, this.clock.loot)
       const a = (TAU * i) / names.length
-      const pos = this.coop
-        ? openPoint(-9 + 3.6 * i, 46, 1)
-        : openPoint(18 * Math.cos(a), -53 + 18 * Math.sin(a), 1)
+      const pos = this.large
+        ? { x: starts[i].x, z: starts[i].z }
+        : this.coop
+          ? openPoint(-9 + 3.6 * i, 46, 1)
+          : openPoint(18 * Math.cos(a), -53 + 18 * Math.sin(a), 1)
       Object.assign(m.me, pos, {
         id: i,
         name: cleanName(name),
@@ -39,20 +65,34 @@ export class Arena {
         team: this.coop ? 1 : 0,
         human: true,
       })
-      m.angle = m.me.yaw = this.coop ? 0 : face(pos, { x: 0, z: -53 })
+      m.angle = m.me.yaw = this.coop ? 0 : face(pos, { x: 0, z: this.large ? 0 : -53 })
       m.descent = false
       m.pitch = this.coop ? -0.07 : -0.025
-      m.loot = this.clock.loot
+
       m.camera(0, true)
       return m
     })
+    const random = randomStream(seed ^ 0xb311)
+    this.starts = this.players.map(({ me: p, angle }) => {
+      const { x, z } = openPoint(
+        p.x + 1.65 * Math.sin(angle) + 1.14 * Math.cos(angle),
+        p.z - 1.65 * Math.cos(angle) + 1.14 * Math.sin(angle),
+      )
+      const id = 2 + Math.floor(random() * 3)
+      if (dist(p, { x, z }) > 3 || !sees(p, { x, z, y: height(x, z) })) return [p.x, p.z, id]
+      return [x, z, id]
+    })
+    stockRoom(this.clock.loot, this.starts)
     this.actors = this.players.map((m) => m.me)
-    if (this.coop) {
+    if (this.royale) {
+      for (const bot of starts.slice(names.length))
+        this.actors.push(Object.assign(bot, { id: this.actors.length, name: 'Bot ' + bot.name }))
+    } else if (this.coop) {
       for (const bot of this.clock.actors.slice(1, 11)) {
         Object.assign(bot, { id: this.actors.length, team: 2, name: 'Bot ' + bot.name })
         this.actors.push(bot)
       }
-    } else {
+    } else if (!this.large) {
       this.clock.circles = [
         [0, -53, 72],
         [0, -47, 53],
@@ -115,12 +155,15 @@ export class Arena {
     p.hp = Math.max(0, p.hp - n)
     if (p.hp > 0) return
     p.alive = false
+    if (!quit) dropGun(this.clock, p, p.human ? this.players[p.id].mags[0] : undefined)
     if (a) a.kills++
     p.by = quit ? 'disconnect' : a?.name || 'the storm'
     p.rank = 1 + this.actors.filter((x) => x.alive).length
     this.events.push(['down', p.id, a?.id ?? -1, quit])
     const humans = this.players.filter((m) => m.me.alive).length
-    this.over = this.coop ? !humans || !this.actors.some((x) => x.team === 2 && x.alive) : humans <= 1
+    this.over = this.coop
+      ? !humans || !this.actors.some((x) => x.team === 2 && x.alive)
+      : !humans || p.rank <= 2
   }
   leave(i) {
     if (this.players[i]) this.harm(this.players[i].me, 1000, null, false, true)
@@ -137,7 +180,7 @@ export class Arena {
     if (this.time < this.warmup) return
     const world = this.clock
     world.time = this.time
-    world.groundTime = (this.time - this.warmup) * (this.coop ? 1.15 : 1.65)
+    world.groundTime = (this.time - this.warmup) * this.pace
     world.updateZone()
     // Rotate priority for simultaneous inputs and contested loot.
     const n = this.players.length,
@@ -146,6 +189,8 @@ export class Arena {
       const i = (j + first) % n,
         m = this.players[i]
       if (!m.me.alive) continue
+      m.time = this.time
+      m.groundTime = world.groundTime
       const state = this.inputs[i],
         req = state.until >= this.time ? state : {}
       const queue = this.queued[i].splice(0)
@@ -184,6 +229,7 @@ export class Arena {
         round(p.low),
         p.stance,
         !!m?.zoom,
+        p.primary,
       ]
     })
     const inventory = this.players.map((m) => [
@@ -195,15 +241,28 @@ export class Arena {
       m.zoom,
       m.shots,
       m.hits,
+      [...m.found],
     ])
     const z = this.clock.zone
-    const zone = { ...z, remaining: z.remaining / (this.coop ? 1.15 : 1.65) }
-    const taken = []
+    const zone = { ...z, remaining: z.remaining / this.pace }
+    const taken = [],
+      changes = []
     this.clock.loot.forEach((s, i) => {
       if (s.taken) taken.push(i)
+      // WebSockets deliver every frame in order. Broadcast a weapon exchange
+      // once, even late in a match with dozens of looted caches.
+      if (s.dirty) {
+        changes.push([i, round(s.x), round(s.z), s.gunId, s.mag])
+        s.dirty = false
+      }
     })
     const packet = {
       type: 'frame',
+      seed: this.seed,
+      starts: this.time === 0 ? this.starts : undefined,
+      duel: this.duel,
+      elapsed: this.clock.groundTime,
+      changes,
       t: this.time,
       warmup: this.warmup,
       actors,

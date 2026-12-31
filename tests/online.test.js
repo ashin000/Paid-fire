@@ -32,7 +32,7 @@ test('Both devices get the same combat, individual inventory, and opposing resul
   assert.equal(clients[1].result.by, 'Host')
   assert.equal(clients[0].me.kills, 1)
   assert.equal(clients[1].me.hp, 0)
-  assert.equal(clients[0].hits, 4)
+  assert.equal(clients[0].hits, 10)
   assert.equal(clients[1].mags[0], 30)
 })
 test('A guest cannot start or forge hits, stale inputs are ignored, and host migration works', () => {
@@ -72,7 +72,7 @@ test('A guest cannot start or forge hits, stale inputs are ignored, and host mig
       }),
     )
     assert.equal(room.game.inputs[1].x, 1)
-    assert.equal(room.game.players[1].me.hp, 100)
+    assert.equal(room.game.players[1].me.hp, 200)
     assert.equal(room.game.players[1].me.kills, 0)
     room.disconnect(c)
     room.step()
@@ -92,30 +92,30 @@ test('Co-op uses ten bots, shared supplies and a single squad outcome', () => {
   assert.equal(bots.length, 10)
   a.players[0].me.armor = 75
   a.harm(a.players[0].me, 10, bots[2])
-  assert.equal(a.players[0].me.hp, 97)
+  assert.equal(a.players[0].me.hp, 197)
   assert.equal(friend.team, player.me.team)
   for (const bot of bots) a.harm(bot, 200, player.me)
   assert(a.snapshot().results.every((r) => r.win))
 })
-test('Bad codes, expired rooms, late joins and a seventh player are rejected', () => {
+test('Bad codes, expired rooms, late joins and a fifty-first player are rejected', () => {
   assert.equal(roomCode('https://example.org/?room=abc234'), 'ABC234')
   assert.equal(roomCode('AB-I097'), '')
   assert.equal(cleanName('<Scout>'), 'Scout')
   const room = new Room()
-  const seats = Array.from({ length: 7 }, () => ({
+  const seats = Array.from({ length: 51 }, () => ({
     send(d) {
       this.data = JSON.parse(d)
     },
     close() {},
   }))
   const options = { code: 'ABC234', name: 'Joe' }
-  room.join(seats[6], options)
-  assert.equal(seats[6].data.type, 'error')
+  room.join(seats[50], options)
+  assert.equal(seats[50].data.type, 'error')
   seats.forEach((s, i) => room.join(s, { ...options, create: i === 0 }))
-  assert.match(seats[6].data.message, /full/)
+  assert.match(seats[50].data.message, /full/)
   room.message(seats[0], '{"type":"start"}')
-  room.join(seats[6], options)
-  assert.match(seats[6].data.message, /progress/)
+  room.join(seats[50], options)
+  assert.match(seats[50].data.message, /progress/)
   seats.forEach((s) => room.disconnect(s))
 })
 test('Shot particles use bounded geometry and camera recoil returns to rest', () => {

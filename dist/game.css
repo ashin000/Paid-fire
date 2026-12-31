@@ -1464,3 +1464,192 @@ body {
     bottom: calc(var(--top) + 3.98 * var(--btn));
   }
 }
+
+/* Cape supply card and drop selector */
+#landing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38em;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-shadow: inherit;
+  color: #fff3c8;
+  padding: 0.32em 0.52em;
+  border: 1px solid #ffe88861;
+  border-radius: 5px;
+  background: #03192780;
+}
+#panel .socialModes button {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 2px;
+}
+#panel #roster {
+  max-height: min(245px, 39vh);
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+#objective {
+  position: absolute;
+  top: calc(var(--top) + var(--dim) + 5px);
+  left: var(--in);
+  background: #05192dda;
+  font: clamp(12px, 1.85vh, 17px) Cond;
+  color: var(--gold);
+  border-left: 3px solid;
+  padding: 5px 7px;
+  letter-spacing: 0.035em;
+  white-space: pre;
+}
+#loot {
+  position: absolute;
+  right: max(18vw, calc(var(--in) + 3.92 * var(--btn)));
+  top: 34%;
+  display: flex;
+  align-items: center;
+  gap: 0.56em;
+  font: clamp(14px, 2.48vh, 21px) Cond;
+  border: 1px solid #ffffff49;
+  border-left: 0.24em solid var(--loot);
+  background: linear-gradient(106deg, #071824f5, #142630e8);
+  padding: 0.43em 0.57em;
+  box-shadow: 0 3px 15px #00172744;
+  border-radius: 4px;
+  text-align: left;
+}
+#loot[hidden],
+#objective[hidden] {
+  display: none;
+}
+#loot span {
+  display: grid;
+  gap: 0.12em;
+}
+#loot small {
+  color: #fff;
+  white-space: pre;
+}
+#loot strong {
+  color: var(--loot);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+}
+#loot i {
+  color: var(--loot);
+  font-size: 1.55em;
+}
+#loot b {
+  color: #081723;
+  background: var(--loot);
+  padding: 0.36em 0.48em;
+  border-radius: 2px;
+  font-size: 0.93em;
+}
+#bigmap {
+  cursor: crosshair;
+}
+@media (max-height: 570px) {
+  #loot {
+    right: 21%;
+    top: 30%;
+  }
+  #loot i {
+    display: none;
+  }
+}
+@media (max-height: 390px) {
+  #loot {
+    right: 24%;
+    top: 25%;
+    font-size: 13px;
+  }
+  #objective {
+    font-size: 11px;
+    padding: 3px;
+  }
+}
+
+#modal.sites #panel button {
+  height: clamp(36px, 10vh, 52px);
+  margin-top: 5px;
+}
+#modal.sites .modalHead {
+  margin-bottom: 10px;
+}
+#modal.tactical section {
+  --map-size: min(82vh, 51vw);
+  width: min(94vw, calc(var(--map-size) + 375px));
+  padding: max(8px, 2vh);
+  display: grid;
+  grid-template-columns: var(--map-size) 1fr;
+  grid-template-rows: auto 1fr;
+  gap: 0 min(3vw, 30px);
+}
+#modal.tactical .modalHead {
+  grid-column: 2;
+  margin: 0;
+}
+#modal.tactical h2 {
+  font-size: clamp(20px, 3.7vw, 32px);
+}
+#modal.tactical #panel {
+  display: contents;
+}
+#modal #bigmap {
+  display: block;
+  grid-row: 1/3;
+  grid-column: 1;
+  width: var(--map-size);
+  height: var(--map-size);
+  max-height: none;
+  margin: 0;
+  touch-action: none;
+}
+#mapGuide {
+  align-self: center;
+  font-size: clamp(14px, 3.65vh, 19px);
+}
+#panel #mapGuide p {
+  margin: 1.8vh 0;
+  line-height: 1.28;
+}
+#mapGuide .mapkey {
+  display: flex;
+  gap: 1em;
+  text-transform: uppercase;
+  font: 1.05em Cond;
+}
+#mapGuide .mapkey span:before {
+  content: '';
+  display: inline-block;
+  width: 0.54em;
+  height: 0.54em;
+  transform: rotate(45deg);
+  margin: 0 0.4em 0 0.12em;
+  background: #6fffe6;
+}
+#mapGuide .mapkey span + span:before {
+  background: #ffb327;
+}
+#panel #mapGuide .challenge {
+  color: #ffdb47;
+}
+#mapGuide #done {
+  margin-top: 1vh;
+  height: min(11vh, 54px);
+}
+@media (orientation: portrait) {
+  #modal.tactical section {
+    --map-size: min(80vw, 49vh);
+    display: block;
+    width: calc(var(--map-size) + 6vh);
+  }
+  #modal.tactical .modalHead {
+    margin-bottom: 12px;
+  }
+  #modal #bigmap {
+    margin: 0 auto 14px;
+  }
+}

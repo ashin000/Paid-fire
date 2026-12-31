@@ -43,7 +43,7 @@ test('Firing, reloading, weapon swap and healing', () => {
   m.me.hp = 20
   m.action('heal')
   advance(m, 2.1)
-  assert.equal(m.me.hp, 75)
+  assert.equal(m.me.hp, 100)
   assert.equal(m.kits, 1)
 })
 test('A supply can only be collected once and armor absorbs damage', () => {
@@ -53,15 +53,15 @@ test('A supply can only be collected once and armor absorbs damage', () => {
   Object.assign(p, { x: s.x, y: s.y, z: s.z })
   advance(m, 0.2)
   assert(s.taken)
-  assert.equal(p.armor, 75)
+  assert.equal(p.armor, 100)
   m.harm(p, 10, { x: 0, z: 0 })
   advance(m, 0.1)
-  assert.equal(p.hp, 97)
-  assert.equal(p.armor, 68)
+  assert.equal(p.hp, 197)
+  assert.equal(p.armor, 93)
 })
 test('Shrinking rings stay nested and end at a reachable point', () => {
   const m = land(false)
-  let r = 175
+  let r = 425
   for (let i = 0; i < 240; i++) {
     m.groundTime = i
     m.updateZone()
@@ -86,12 +86,12 @@ test('A survivor can win a complete seeded match with actual movement and weapon
       let p = m.me,
         bot = m.actors
           .slice(1)
-          .filter((a) => a.alive && sees(p, a))
+          .filter((a) => a.alive && dist(p, a) < 110 && sees(p, a))
           .sort((a, b) => dist(p, a) - dist(p, b))[0]
       let goal = bot || m.zone
       m.angle = face(p, goal)
       m.pitch = bot ? Math.atan2(bot.y - p.y - 0.18, dist(p, bot)) : -0.1
-      if (p.hp < 65 && m.kits) m.action('heal')
+      if (p.hp < 100 && m.kits) m.action('heal')
       m.tick(1 / 30, { fire: !!bot, z: !bot && dist(p, m.zone) > m.zone.r * 0.66 ? 1 : 0 })
       assert(shore(p.x, p.z) > 0)
     }

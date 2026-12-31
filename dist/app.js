@@ -1,6 +1,7 @@
+import { weapons, MAX_HP, MAX_ARMOR } from './arsenal.js'
 import { ORIGIN, Friends, OnlineMatch, roomCode } from './online.js'
 import { $, icon, embers, map, compass } from './graphics.js'
-import { dist, places, clamp, face, diff } from './island.js'
+import { dist, places, clamp, face, diff, landings, MAP_EDGE, openPoint, shore } from './island.js'
 import { Match } from './match.js'
 import { View } from './view.js'
 
@@ -115,11 +116,35 @@ document.addEventListener('fullscreenchange', () => {
   $('fullscreen').setAttribute('aria-label', on ? 'Exit fullscreen' : 'Enter fullscreen')
   resize()
 })
+let landing = 0
+click('landing', () => {
+  dialog(
+    'landingMenu',
+    'Choose a drop site',
+    '<p>Choose your starting point for Solo Royale or Free Roam.</p>' +
+      landings
+        .map(({ name }, i) =>
+          btn(
+            'site' + i,
+            name + ' · ' + ['Sea bridge', 'City streets', 'Fort gates', 'Wind farm', 'Harbour'][i],
+            i === landing,
+          ),
+        )
+        .join(''),
+  )
+  landings.forEach(({ name }, i) =>
+    click('site' + i, () => {
+      landing = i
+      set(q('#landing span'), name)
+      closeDialog()
+    }),
+  )
+})
 function choose(free) {
   roam = free
   $('roam').setAttribute('aria-pressed', String(free))
   $('royale').setAttribute('aria-pressed', String(!free))
-  $('countText').textContent = free ? 'No enemies' : '1 + 15 bots'
+  $('countText').textContent = free ? 'No enemies' : '1 + 49 bots'
   q('#play span').textContent = free ? 'Explore island' : 'Start match'
 }
 click('roam', () => choose(true))
@@ -127,6 +152,8 @@ click('royale', () => choose(false))
 function dialog(id, title, html) {
   playing = false
   page = id
+  $('modal').classList.toggle('tactical', id === 'map')
+  $('modal').classList.toggle('sites', id === 'landingMenu')
   $('modal').classList.toggle('social', id === 'room' || id === 'friends')
   clearInput()
   if (document.pointerLockElement) document.exitPointerLock?.()
@@ -152,7 +179,7 @@ const row = (a, b) => '<div class="pair"><span>' + a + '</span><b>' + b + '</b><
 const btn = (id, label, primary = false) =>
   '<button class="' + (primary ? 'cta' : 'secondary') + '" id="' + id + '">' + label + '</button>'
 const safe = (name) => String(name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-let preferred = 'versus'
+let preferred = 'royale'
 const friends = new Friends({
   events,
   room: showParty,
@@ -173,6 +200,7 @@ function openFriends(code = '', error = '') {
     '<p id="socialError" role="alert"></p><div class="partyGrid"><div>' +
       '<label id="socialInput">Call sign<input type="text" id="callsign" autocomplete="off" maxlength="14"></label>' +
       '<div class="socialModes">' +
+      btn('royaleRoom', 'Royale') +
       btn('versus', 'Versus') +
       btn('coop', 'Co-op') +
       '</div>' +
@@ -189,12 +217,16 @@ function openFriends(code = '', error = '') {
   $('socialError').textContent = error
   function select(mode) {
     preferred = mode
-    for (const k of ['versus', 'coop']) $(k).setAttribute('aria-pressed', String(mode === k))
+    for (const k of ['royale', 'versus', 'coop'])
+      $(k === 'royale' ? 'royaleRoom' : k).setAttribute('aria-pressed', String(mode === k))
     $('description').textContent =
-      mode === 'versus'
-        ? '2–6 friends. Battle until one player remains.'
-        : '2–6 friends vs 10 bots. Fight together to clear the island.'
+      mode === 'royale'
+        ? '2–50 players. Bots fill open spots for a 50-player battle.'
+        : mode === 'versus'
+          ? '2–50 players. Friends only. Last player standing wins.'
+          : '2–6 friends vs 10 bots. Fight together to clear the island.'
   }
+  click('royaleRoom', () => select('royale'))
   select(preferred)
   for (const k of ['versus', 'coop']) click(k, () => select(k))
   function connect(join) {
@@ -225,7 +257,7 @@ function showParty({ code, mode, me, names }) {
     ready = names.length >= 2
   dialog(
     'room',
-    mode === 'coop' ? 'Co-op squad' : 'Versus room',
+    mode === 'coop' ? 'Co-op squad' : mode === 'royale' ? 'Royale room' : 'Versus room',
     '<div class="partyGrid"><div><div class="partyHeader"><div>Room code<br><b id="partyCode"></b></div><small id="count"></small></div>' +
       '<div class="inviteRow">' +
       btn('share', 'Invite') +
@@ -236,7 +268,7 @@ function showParty({ code, mode, me, names }) {
       btn('launch', host ? (ready ? 'Start match' : 'Waiting for friends') : 'Waiting for host', true) +
       '</div></div>',
   )
-  $('count').textContent = names.length + ' / 6'
+  $('count').textContent = names.length + (mode === 'coop' ? ' / 6' : ' / 50')
   $('partyCode').textContent = code
   names.forEach((name, i) => {
     const member = document.createElement('div')
@@ -287,6 +319,7 @@ function help() {
       row('Aim / Jump', 'Crosshair / Runner') +
       row('Crouch / Prone', 'Tap pose again to stand') +
       row('Free look', 'Drag the eye button') +
+      row('Loot gun', 'Tap the weapon card') +
       row('Switch guns', 'Tap ammo panel') +
       row('Heal / Reload', 'Medkit / Circle button') +
       row('View island', 'Tap the map')
@@ -297,16 +330,17 @@ function help() {
       row('Fire / Aim', 'Left click or F / Right click') +
       row('Jump / Fast drop', 'Space') +
       row('Reload / Medkit', 'R / H') +
+      row('Loot gun', 'G') +
       row('Switch guns', 'Q or 1 / 2') +
       row('Map / Pause', 'M / Esc or P')
   dialog(
     'help',
     'How to play',
-    '<p><b>Solo Royale</b> pits you against 15 bots. Stay inside the white circle and survive. The dotted ring marks the next safe zone. Red dots show nearby threats.</p><p><b>Free Roam</b> lets you explore without enemies or a time limit.</p><p><b>Play with friends</b> opens private Versus or Co-op rooms. Invite up to five friends by link or code. Online matches continue while you open the menu.</p><h3>' +
+    '<p><b>Solo Royale</b> pits you against 49 bots. Stay inside the white circle and survive. The dotted ring marks the next safe zone. Red dots show nearby threats.</p><p><b>Free Roam</b> lets you explore without enemies or a time limit.</p><p><b>Play with friends</b> supports up to 50 players in Royale or Versus. Invite by link or code. Co-op supports 2–6 friends. Online matches continue while you open the menu.</p><h3>' +
       (touch ? 'Touch controls' : 'Desktop controls') +
       '</h3>' +
       tips +
-      '<h3>Supplies</h3><p>Walk near crates to collect gear. The pistol has unlimited spare ammo.</p><p style="color:#46ceff">Blue · Armor</p><p style="color:#58eda8">Green · Medkit</p><p style="color:#ffca49">Gold · Rifle ammo</p><p style="color:#c991ff">Purple · Rifle upgrade</p>' +
+      '<h3>Supplies</h3><p>Tap a weapon card to trade your primary gun. Find two different new guns for 60 bonus XP per battle. Gold diamonds mark Monsoon airdrops. Other crates collect automatically. The pistol has unlimited spare ammo.</p><p style="color:#46ceff">Blue · Armor</p><p style="color:#58eda8">Green · Medkit</p><p style="color:#ffca49">Gold · Primary ammo</p><p style="color:#c991ff">Purple · Damage +10%</p>' +
       btn('done', 'Got it', true),
   )
   click('done', closeDialog)
@@ -382,8 +416,16 @@ function pause() {
   dialog(
     'pause',
     m.online ? 'Match continues' : 'Paused',
-    '<p>Kumari Island · ' +
-      (m.online ? (m.coop ? 'Online Co-op' : 'Online Versus') : roam ? 'Free Roam' : 'Solo Royale') +
+    '<p>Kanyakumari · ' +
+      (m.online
+        ? m.coop
+          ? 'Online Co-op'
+          : m.royale
+            ? 'Online Royale'
+            : 'Online Versus'
+        : roam
+          ? 'Free Roam'
+          : 'Solo Royale') +
       ' · ' +
       clock(m.time) +
       '</p>' +
@@ -402,21 +444,41 @@ function mapDialog() {
   if (!m || m.result) return
   dialog(
     'map',
-    'Kumari Island',
-    '<canvas width="768" height="768" id="bigmap"></canvas><p>' +
+    'Kanyakumari',
+    '<canvas width="1024" height="1024" id="bigmap"></canvas><div id="mapGuide">' +
+      '<div class="mapkey"><span>Weapons</span><span>Airdrops</span></div>' +
+      (roam ? '' : '<p>Stay in the white ring. The dashed ring is the next zone.</p>') +
+      '<p id="routeTip"></p>' +
       (roam
-        ? 'Explore the island at your own pace.'
-        : 'White circle · Safe zone &nbsp; / &nbsp; Dotted line · Next zone') +
-      '</p>' +
-      btn('done', 'Resume', true),
+        ? ''
+        : '<p class="challenge">Find 2 new guns · ' + Math.min(2, discoveries()) + '/2 · +60 XP</p>') +
+      btn('done', 'Resume', true) +
+      '</div>',
   )
-  map($('bigmap'), m, true)
+  const full = $('bigmap')
+  function redraw() {
+    map(full, m, true)
+    set(
+      $('routeTip'),
+      m.pin
+        ? 'Pin · ' + Math.round(dist(m.pin, m.me)) + ' m away. Tap the sea to clear.'
+        : 'Tap a destination to mark it.',
+    )
+  }
+  redraw()
+  full.onclick = (e) => {
+    const r = full.getBoundingClientRect(),
+      x = ((e.clientX - r.left) / r.width - 0.5) * MAP_EDGE * 2,
+      z = ((e.clientY - r.top) / r.height - 0.5) * MAP_EDGE * 2
+    m.pin = shore(x, z) < 1 || (m.pin && dist(m.pin, { x, z }) < 21) ? null : openPoint(x, z)
+    redraw()
+  }
   click('done', resume)
 }
 click('mini', mapDialog)
 function finished() {
   const res = m.result,
-    reward = 25 + 30 * m.me.kills + (res.win ? 100 : 0)
+    reward = 25 + (discoveries() >= 2 ? 60 : 0) + 30 * m.me.kills + (res.win ? 100 : 0)
   profile.played++
   profile.xp += reward
   profile.kills += m.me.kills
@@ -430,7 +492,7 @@ function finished() {
       (res.win
         ? m.coop
           ? 'Your squad cleared the island.'
-          : 'You’re the last survivor on Kumari Island.'
+          : 'You’re the last survivor on Kanyakumari.'
         : 'Taken out by ' + safe(res.by)) +
       '</p><div class="summary">' +
       stat('#' + res.rank, 'Place') +
@@ -441,6 +503,7 @@ function finished() {
       ' XP · ' +
       (m.shots ? Math.round((100 * m.hits) / m.shots) : 0) +
       '% accuracy</p>' +
+      (discoveries() >= 2 ? '<p>Arsenal challenge complete · 60 bonus XP included</p>' : '') +
       btn('again', m.online ? 'Back to room' : 'Play again', true) +
       btn('leave', 'Return to lobby'),
   )
@@ -484,7 +547,7 @@ async function start(game) {
     if (game instanceof OnlineMatch && game !== friends.game) return
     if (!view) view = new View($('world'))
     view.reset()
-    m = game instanceof OnlineMatch ? game : new Match(roam, events)
+    m = game instanceof OnlineMatch ? game : new Match(roam, events, Date.now(), landing)
     if (m.online) roam = false
     m.assist = profile.assist
     page = ''
@@ -594,6 +657,7 @@ window.addEventListener('keydown', (e) => {
     z: 'prone',
     ' ': 'jump',
     q: 'switch',
+    g: 'loot',
     r: 'reload',
     h: 'heal',
     1: '1',
@@ -701,7 +765,7 @@ function pointerEnd(e) {
   looks.delete(e.pointerId)
 }
 for (const k of ['pointerup', 'pointercancel']) window.addEventListener(k, pointerEnd)
-for (let id of ['jump', 'aim', 'heal', 'reload', 'weapon', 'crouch', 'prone'])
+for (let id of ['loot', 'jump', 'aim', 'heal', 'reload', 'weapon', 'crouch', 'prone'])
   click(id, () => {
     if (playing) m.action(id === 'weapon' ? 'switch' : id)
   })
@@ -758,7 +822,12 @@ function events(key, data) {
       view.shoot(data.from, data.to, data.speed)
       let volume = data.from.id ? 0.115 / (1 + range * 0.06) : 0.37
       const pistol = data.from === m.me ? m.gun : data.from.gun
-      sound(pistol ? 3850 : 2700, pistol ? 0.112 : 0.173, volume, 'noise')
+      sound(
+        pistol ? 3850 : [2700, 3850, 3350, 1400, 2150, 1860][data.from.primary || 0],
+        pistol ? 0.112 : data.from.primary === 3 ? 0.295 : 0.173,
+        volume,
+        'noise',
+      )
       sound(900, 0.18, volume * 0.19, 'noise', 0, 0.092)
       if (!data.from.id) sound(4800, 0.085, 0.032, 'noise', 0, 0.224)
       sound(141, 0.14, volume * 0.56, 'triangle', 44)
@@ -796,15 +865,53 @@ function set(el, str) {
   str = String(str)
   if (el.textContent !== str) el.textContent = str
 }
+function discoveries() {
+  return [...m.found].filter((id) => id > 1).length
+}
+function lootHud(p) {
+  const s = m.nearby
+  $('loot').hidden = !s || !!m.heal
+  if (s) {
+    const w = weapons[s.gunId]
+    set($('find'), w.name + ' · ' + w.type)
+    set(
+      $('spec'),
+      (w.pellets ? w.pellets + '×' : '') + w.power + ' DMG  /  ' + w.range + ' m  /  ' + s.mag + ' rounds',
+    )
+    set($('swapKey'), touch ? 'SWAP' : 'G')
+    $('loot').style.setProperty('--loot', '#' + w.color.toString(16).padStart(6, '0'))
+  }
+  if (m.pin && dist(p, m.pin) < 5) m.pin = null
+  const drops = m.loot.filter(
+    (s) => s.air && s.unlock <= m.groundTime + 7 && (!m.zone || dist(m.zone, s) < m.zone.r),
+  )
+  const closest = drops.sort((a, b) => dist(p, a) - dist(p, b))[0]
+  const target = m.pin || closest
+  const n = discoveries()
+  let hint = ''
+  if (target) {
+    const bearing = (Math.round((face(p, target) * 4) / Math.PI) + 8) % 8
+    hint =
+      (m.pin ? 'PIN' : 'DROP') +
+      '  ' +
+      Math.round(dist(p, target)) +
+      ' m  ' +
+      ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][bearing]
+  } else if (!m.roam && m.groundTime < 17)
+    hint = n >= 2 ? 'ARSENAL  +60 XP' : 'FIND GUNS  ' + n + '/2   +60 XP'
+  $('objective').hidden = !hint || m.descent || !p.alive
+  set($('objective'), hint)
+}
 function drawHud() {
   const t = m.time,
     p = m.me,
     z = m.zone
   if (t - lastMap > 0.094 || !lastMap) {
+    lootHud(p)
     map($('radar'), m)
     lastMap = t
     let place = places.reduce((a, b) => (dist(a, p) < dist(b, p) ? a : b))
-    set($('place'), dist(p, place) < 54 ? place.name : 'Kumari Island')
+    set($('place'), dist(p, place) < 54 ? place.name : 'Kanyakumari')
     if (z) {
       $('zone').classList.toggle('warn', m.out)
       set(
@@ -833,9 +940,9 @@ function drawHud() {
   set($('hp'), Math.ceil(p.hp))
   set($('armor'), Math.ceil(p.armor))
   set($('kits'), m.kits)
-  q('.hp span').style.width = p.hp + '%'
-  q('.hp span').style.background = p.hp < 31 ? '#ff574c' : '#f1fffc'
-  q('.armor span').style.width = p.armor / 0.75 + '%'
+  q('.hp span').style.width = (p.hp * 100) / MAX_HP + '%'
+  q('.hp span').style.background = p.hp < 60 ? '#ff574c' : '#f1fffc'
+  q('.armor span').style.width = (p.armor * 100) / MAX_ARMOR + '%'
   let weapon = m.weapon.name + (m.gun === 0 && m.boost ? ' +' : '')
   if ($('gun').textContent !== weapon) {
     set($('gun'), weapon)
@@ -869,7 +976,11 @@ function drawHud() {
           : '',
   )
   $('signal').hidden = !m.online
-  if (m.online) set($('signal'), (m.coop ? 'CO-OP' : 'VERSUS') + (m.ping ? ' · ' + m.ping + ' ms' : ''))
+  if (m.online)
+    set(
+      $('signal'),
+      (m.coop ? 'CO-OP' : m.royale ? 'ROYALE' : 'VERSUS') + (m.ping ? ' · ' + m.ping + ' ms' : ''),
+    )
   $('ongoing').classList.toggle('descent', m.descent)
   set(
     $('ongoing'),
@@ -892,7 +1003,7 @@ function drawHud() {
     h = innerHeight
   ctx.clearRect(0, 0, w, h)
   for (let a of m.actors)
-    if (a.id && a.visible && a.alive && dist(a, p) < 50) {
+    if (a.id && a.visible && a.alive && dist(a, p) < (a.hp < MAX_HP ? 80 : 50)) {
       let xy = view.project(a)
       if (!xy) continue
       let [x, y] = xy
@@ -915,11 +1026,21 @@ function drawHud() {
       ctx.closePath()
       ctx.fill()
       ctx.stroke()
-      if (a.hp < (a.human ? 100 : 85)) {
+      if (a.hp < MAX_HP) {
         ctx.fillStyle = '#061a2c'
         ctx.fillRect(x - 17, y - 14, 34, 5)
         ctx.fillStyle = a.ally ? '#5eedd6' : '#ff493a'
-        ctx.fillRect(x - 16, y - 13, (32 * a.hp) / (a.human ? 100 : 85), 3)
+        ctx.fillRect(x - 16, y - 13, (32 * a.hp) / MAX_HP, 3)
+        if (!a.ally) {
+          ctx.font = '14px Cond'
+          ctx.textAlign = 'left'
+          ctx.lineWidth = 3
+          const hp = Math.ceil(a.hp) + ' HP'
+          ctx.strokeStyle = '#051629'
+          ctx.strokeText(hp, x + 20, y - 7)
+          ctx.fillStyle = '#fff'
+          ctx.fillText(hp, x + 20, y - 7)
+        }
       }
     }
   if (t < hurtTime || m.out) {

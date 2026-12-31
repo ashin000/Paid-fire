@@ -38,7 +38,7 @@ jobs:
           (cd build && sha256sum LastShore-Web.zip > LastShore-Web.zip.sha256)
       - uses: actions/upload-artifact@v6
         with:
-          name: LastShore-Motion
+          name: LastShore-Cape
           path: |
             build/LastShore.apk
             build/LastShore.apk.sha256
@@ -55,7 +55,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: LastShore-Motion
+          name: LastShore-Cape
       - name: Publish Android and web builds
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,5 +63,5 @@ jobs:
           sha256sum -c LastShore.apk.sha256 LastShore-Web.zip.sha256
           gh release create "android-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" LastShore.apk LastShore.apk.sha256 LastShore-Web.zip LastShore-Web.zip.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Last Shore Motion #$GITHUB_RUN_NUMBER" \
-            --notes "Last Shore Motion 1.3.0 for Android 8+. New playable character, closer shoulder camera, running, jump, reload, crouch and prone animations. Drag the eye button for free look. Offline solo modes and online co-op and versus rooms. Installs alongside HD with a separate local profile. Each preview uses a temporary signing key."
+            --title "Last Shore Cape #$GITHUB_RUN_NUMBER" \
+            --notes "Last Shore Cape 2.0.0 for Android 8+. Kanyakumari-inspired coast, 200 HP, six weapons and timed airdrops. Solo against 49 bots, invite 2–50 people to Royale or Versus, or play Co-op with 2–6 players. Separate app and local saves. Preview builds use temporary signing keys."

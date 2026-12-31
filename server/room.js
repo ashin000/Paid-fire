@@ -1,5 +1,6 @@
-import { Arena, cleanName, MAX_PLAYERS } from './arena.js'
+import { Arena, cleanName, limitFor } from './arena.js'
 
+const selectMode = (mode) => (['royale', 'coop'].includes(mode) ? mode : 'versus')
 // A room lasts for the lifetime of its sockets. No accounts or chat history.
 export class Room {
   constructor() {
@@ -10,7 +11,7 @@ export class Room {
   }
   send(ws, payload) {
     try {
-      ws.send(JSON.stringify(payload))
+      ws.send(typeof payload === 'string' ? payload : JSON.stringify(payload))
     } catch {
       this.disconnect(ws)
     }
@@ -26,10 +27,10 @@ export class Room {
     if (!create && !this.members.size)
       return this.reject(ws, 'Room not found. Check the code or ask for a new invite.')
     if (this.game) return this.reject(ws, 'Match in progress. Join after this round.')
-    if (this.members.size >= MAX_PLAYERS) return this.reject(ws, 'This room is full.')
+    if (this.members.size >= limitFor(this.mode)) return this.reject(ws, 'This room is full.')
     if (create) {
       this.code = code
-      this.mode = mode === 'coop' ? 'coop' : 'versus'
+      this.mode = selectMode(mode)
     }
     const base = cleanName(name)
     let unique = base
@@ -76,7 +77,7 @@ export class Room {
     }
     if (ws !== this.members.keys().next().value) return
     if (msg.type === 'mode') {
-      this.mode = msg.mode === 'coop' ? 'coop' : 'versus'
+      if (this.members.size <= limitFor(msg.mode)) this.mode = selectMode(msg.mode)
       this.lobby()
     }
     if (msg.type === 'start' && this.members.size >= 2) {
@@ -107,9 +108,10 @@ export class Room {
   step() {
     if (!this.game) return
     this.game.step()
-    if (++this.counter % 2 && !this.game.over && !this.game.events.length) return
+    if (++this.counter % 2 && !this.game.over) return
     const frame = this.game.snapshot()
-    for (const ws of this.members.keys()) this.send(ws, frame)
+    const encoded = JSON.stringify(frame)
+    for (const ws of this.members.keys()) this.send(ws, encoded)
     if (frame.results) {
       clearInterval(this.loop)
       this.game = null

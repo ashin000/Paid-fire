@@ -1,3 +1,16 @@
+import {
+  arm,
+  makeLoot,
+  nearbyGun,
+  dropGun,
+  MAX_HP,
+  MAX_ARMOR,
+  CAPACITY,
+  weapons,
+  MOD,
+  CRITICAL,
+} from './arsenal.js'
+export { items } from './arsenal.js'
 import { stepStance, pace, crawling, crouching, eyeHeight, centerHeight, bodyHeight } from './pose.js'
 import { GRAVITY, JUMP_SPEED, move, launch, advanceShots } from './physics.js'
 import {
@@ -8,7 +21,7 @@ import {
   face,
   openPoint,
   sees,
-  supplies,
+  landings,
   randomStream,
   route,
   height,
@@ -18,23 +31,12 @@ import {
   shore,
 } from './island.js'
 const { sin, cos } = Math
-const names = [
-  'Kite',
-  'Cobalt',
-  'Arrow',
-  'Nova',
-  'Raja',
-  'Echo',
-  'Zephyr',
-  'Suri',
-  'Finch',
-  'Orbit',
-  'Rune',
-  'Wolf',
-  'Ravi',
-  'Dash',
-  'Ace',
-]
+const names = (
+  'Kite Cobalt Arrow Nova Raja Echo Zephyr Suri Finch Orbit Rune Wolf Ravi Dash Ace ' +
+  'Mithra Bison Reef Chisel Ember Luna Moss Hari Emberfox Rain Fox Vela Rey Bay Sky Surya ' +
+  'Vetri Noon Juno Mira Cove Bolt Frost Hazel Cloud Finn Mist Sun Ray Blaze Jade Rogue Atlas Terra'
+).split(' ')
+// Spread the field between towns. Several rivals land by each selectable drop.
 const starts = [
   [-1, 21],
   [25, 34],
@@ -51,11 +53,40 @@ const starts = [
   [-41, 97],
   [-82, 60],
   [7, -108],
-]
-export const items = { vest: 0x32c8ff, kit: 0x44f098, ammo: 0xffc13e, upgrade: 0xc492ff }
-const weapons = [
-  { name: 'AR-7', capacity: 30, rate: 0.118, reload: 1.45, power: 30 },
-  { name: 'Kestrel', capacity: 12, rate: 0.245, reload: 1, power: 24 },
+  [0, 265],
+  [-38, 306],
+  [56, 290],
+  [0, 381],
+  [111, 242],
+  [185, 196],
+  [153, 172],
+  [211, 167],
+  [290, 91],
+  [257, 22],
+  [185, -17],
+  [165, -92],
+  [237, -162],
+  [280, -121],
+  [215, -201],
+  [106, -212],
+  [-10, -231],
+  [-87, -193],
+  [-169, -222],
+  [-217, -83],
+  [-321, 0],
+  [-278, 53],
+  [-246, 104],
+  [-123, 134],
+  [-154, 230],
+  [-78, 182],
+  [-10, 198],
+  [51, 170],
+  [114, 113],
+  [12, -154],
+  [-159, -103],
+  [-169, 43],
+  [-230, -19],
+  [307, -44],
 ]
 function actor(x, z, id) {
   const p = openPoint(x, z)
@@ -64,7 +95,8 @@ function actor(x, z, id) {
     id,
     y: height(p.x, p.z),
     name: id ? names[id - 1] : 'You',
-    hp: id ? 85 : 100,
+    hp: MAX_HP,
+    primary: id ? [0, 2, 4, 3][id % 4] : 0,
     low: 0,
     stance: 0,
     armor: 0,
@@ -87,14 +119,15 @@ function actor(x, z, id) {
   }
 }
 export class Match {
-  constructor(roam, events = () => {}, seed = Date.now()) {
+  constructor(roam, events = () => {}, seed = Date.now(), landing = 0, sharedLoot = null) {
     this.roam = roam
     this.events = events
     this.rand = randomStream(seed)
     this.projectiles = []
     this.time = 0
     this.groundTime = 0
-    this.me = actor(-8, 52, 0)
+    const site = landings[landing] || landings[0]
+    this.me = actor(site.x, site.z, 0)
     this.me.y += 33
     this.descent = true
     this.actors = [this.me]
@@ -106,22 +139,25 @@ export class Match {
         p.fire = 0.5 + this.rand()
         this.actors.push(p)
       })
+    if (!roam && this.actors.length !== CAPACITY) throw Error('Wrong number of starts')
     this.alive = this.actors.length
     this.result = null
-    this.zone = roam ? null : { x: 0, z: 0, r: 174, remaining: 28, shrinking: false, damage: 3 }
-    this.circles = [{ x: 0, z: 0, r: 174 }]
-    let pt = openPoint(this.rand() * 44 - 22, this.rand() * 42 - 21, 2)
+    this.zone = roam ? null : { x: 0, z: 0, r: 425, remaining: 28, shrinking: false, damage: 3 }
+    this.circles = [{ x: 0, z: 0, r: 425 }]
+    let pt = openPoint(this.rand() * 152 - 76, this.rand() * 158 - 79, 2)
     for (let [k, r] of [
-      [0.35, 109],
-      [0.68, 62],
-      [0.87, 30],
-      [1, 12],
+      [0.33, 262],
+      [0.62, 144],
+      [0.83, 72],
+      [1, 29],
       [1, 3],
     ])
       this.circles.push({ x: k * pt.x, z: k * pt.z, r })
-    this.loot = supplies.map((s) => ({ ...s, y: height(s.x, s.z), taken: false }))
+    this.loot = sharedLoot || makeLoot(seed)
+    this.found = new Set()
+    this.swapAt = 0
     Object.assign(this, {
-      angle: 0,
+      angle: site.angle,
       pitch: -0.31,
       zoom: false,
       assist: true,
@@ -140,7 +176,10 @@ export class Match {
     this.camera(0, true)
   }
   get weapon() {
-    return weapons[this.gun]
+    return weapons[this.gun ? 1 : this.me.primary]
+  }
+  get nearby() {
+    return nearbyGun(this)
   }
   get active() {
     return !this.result && !this.descent
@@ -156,6 +195,23 @@ export class Match {
     }
     if (!this.active) return
     let p = this.me
+    if (key === 'loot') {
+      const s = this.nearby
+      if (!s || this.time < this.swapAt || this.heal) return
+      const previous = arm(p.primary, this.mags[0])
+      p.primary = s.gunId
+      this.mags[0] = s.mag
+      this.gun = 0
+      this.reload = 0
+      this.swapAt = this.time + 0.5
+      p.fire = Math.max(0.32, p.fire)
+      // Exchange magazines as well as guns. Repeated swaps cannot create ammo.
+      Object.assign(s, previous, { air: false, dirty: true })
+      this.events('pickup')
+      this.found.add(p.primary)
+      this.notify(this.weapon.name + ' equipped')
+      return
+    }
     if ((key === 'crouch' || key === 'prone') && Math.abs(p.vy) < 0.01) {
       const target = key === 'crouch' ? 1 : 2
       p.stance = p.stance === target ? 0 : target
@@ -179,11 +235,11 @@ export class Match {
       if (this.gun || this.reserve) {
         this.reload = this.weapon.reload
         this.events('reload')
-      } else this.notify('No rifle ammo · Switch to pistol')
+      } else this.notify('No ammo · Switch to pistol')
     }
     if (key === 'heal' && !this.heal) {
       if (!this.kits) return this.notify('No medkits')
-      if (p.hp >= 100) return this.notify('Health full')
+      if (p.hp >= MAX_HP) return this.notify('Health full')
       this.heal = 2
       this.reload = 0
       this.zoom = false
@@ -199,9 +255,9 @@ export class Match {
       t = this.groundTime
     if (!z) return
     const phases = [
-      [28, 36],
-      [15, 31],
-      [11, 26],
+      [34, 45],
+      [17, 35],
+      [12, 29],
       [9, 21],
       [7, 17],
     ]
@@ -217,7 +273,7 @@ export class Match {
         z.next = b
         z.remaining = (t >= hold ? hold + duration : hold) - t
         z.shrinking = t >= hold
-        z.damage = [3, 5, 8, 11, 17][i]
+        z.damage = [4, 7, 10, 14, 21][i]
         return
       }
       t -= hold + duration
@@ -225,7 +281,7 @@ export class Match {
     Object.assign(z, this.circles.at(-1), {
       remaining: Math.max(0, 11 - t),
       shrinking: true,
-      damage: 23,
+      damage: 32,
       r: 3 * clamp(1 - t / 11, 0, 1),
     })
   }
@@ -236,7 +292,11 @@ export class Match {
       scope = this.zoom && !fall
     let factor = immediate ? 1 : 1 - Math.exp(-dt * 14)
     c.scope = mix(c.scope || 0, scope ? 1 : 0, factor)
-    c.fov = mix(c.fov, fall ? 69 : scope ? 39 : 55.5 + p.run * 2.9, factor)
+    c.fov = mix(
+      c.fov,
+      fall ? 69 : scope ? (this.weapon.type === 'DMR' ? 25 : 39) : 55.5 + p.run * 2.9,
+      factor,
+    )
     const yaw = this.angle,
       pitch = this.pitch,
       s = sin(yaw),
@@ -269,7 +329,8 @@ export class Match {
       if (p === this.me) this.events('hurt', face(p, a) - this.angle)
       else if (a === this.me) {
         p.target = a
-        p.scan = 0.46
+        p.visible = sees(a, p)
+        p.scan = 0.14
         this.events('hit', Math.ceil(n))
         this.hits++
       }
@@ -281,6 +342,7 @@ export class Match {
     if (a) a.kills++
     if (p === this.me) this.result = { rank: this.alive + 1, win: false, by: storm ? 'the storm' : a.name }
     else {
+      dropGun(this, p)
       this.loot.push({ x: p.x, z: p.z, y: p.y, taken: false, kind: this.rand() < 0.48 ? 'kit' : 'ammo' })
       this.events('elimination', { p, attacker: a })
       if (this.alive === 1) this.result = { rank: 1, win: true }
@@ -296,7 +358,7 @@ export class Match {
       return
     }
     this.mags[this.gun]--
-    this.shots++
+    this.shots += w.pellets || 1
     m.flash = 0.069
     m.fire = w.rate
     m.noise = 1.25
@@ -330,14 +392,25 @@ export class Match {
       let s = trace(c.x, c.y, c.z, dx, dy, dz, 130)
       to = { x: c.x + s * dx, y: c.y + s * dy, z: c.z + s * dz }
     }
-    const speed = this.gun ? 235 : 445
-    this.projectiles.push(
-      launch(m, to, speed, w.power * (!this.gun && this.boost ? 1.35 : 1) * (high ? 1.8 : 1)),
-    )
+    const speed = w.speed,
+      damage = w.power * (!this.gun && this.boost ? MOD : 1) * (high ? CRITICAL : 1)
+    const spread = dist(m, to) * (this.zoom ? 0.043 : 0.054)
+    for (let i = 0; i < (w.pellets || 1); i++) {
+      const a = (i * TAU) / 6
+      const point = i
+        ? {
+            x: to.x + cos(c.yaw) * cos(a) * spread,
+            y: to.y + sin(a) * spread * 0.72,
+            z: to.z + sin(c.yaw) * cos(a) * spread,
+          }
+        : to
+      this.projectiles.push(launch(m, point, speed, damage, w.range))
+    }
     this.events('fire', { from: m, to, struck: !!best, speed })
     if (!this.mags[this.gun] && (this.gun || this.reserve)) this.action('reload')
   }
   take(s) {
+    if (s.taken || s.kind === 'gun') return
     let text
     switch (s.kind) {
       case 'kit':
@@ -348,17 +421,17 @@ export class Match {
       case 'ammo':
         if (this.reserve >= 240) return
         this.reserve = Math.min(240, this.reserve + 45)
-        text = 'Rifle ammo'
+        text = 'Primary ammo'
         break
       case 'vest':
-        if (this.me.armor >= 74) return
-        this.me.armor = 75
+        if (this.me.armor >= MAX_ARMOR) return
+        this.me.armor = MAX_ARMOR
         text = 'Armor equipped'
         break
       case 'upgrade':
         if (this.boost) return
         this.boost = true
-        text = 'AR-7 upgraded'
+        text = 'Primary damage +10%'
         break
     }
     s.taken = true
@@ -382,7 +455,7 @@ export class Match {
     if (this.heal) {
       this.heal = Math.max(0, this.heal - dt)
       if (!this.heal) {
-        p.hp = Math.min(100, p.hp + 55)
+        p.hp = Math.min(MAX_HP, p.hp + 80)
         this.kits--
         this.notify('Health restored')
       }
@@ -394,7 +467,7 @@ export class Match {
     b /= n
     if (!fall) stepStance(p, dt)
     let speed = fall ? 6.5 : pace(p, this.heal, this.zoom, input.sprint)
-    if (fall && !a && !b) b = 0.28
+    if (fall && !a && !b && this.time <= 2.1) b = 0.28
     const dx = (a * u + b * s) * speed * dt,
       dz = (a * s - b * u) * speed * dt
     p.yaw = this.angle
@@ -427,7 +500,9 @@ export class Match {
     const mag = move(p, (a * u + b * s) * speed, (a * s - b * u) * speed, dt)
     p.run = mix(p.run, clamp(mag / Math.max(0.0001, dt * 6.2), 0, 1), 1 - Math.exp(-dt * 16))
     p.walk += mag * (speed > 8 ? 1.81 : 2.08 + 1.24 * crouching(p) + 1.64 * crawling(p))
-    for (let s of this.loot) if (!s.taken && dist(s, p) < 2.25 && sees(p, s)) this.take(s)
+    for (let s of this.loot)
+      if (s.kind !== 'gun' && !s.taken && Math.abs(s.x - p.x) < 2.25 && dist(s, p) < 2.25 && sees(p, s))
+        this.take(s)
   }
   bot(p, dt) {
     const z = this.zone,
@@ -436,12 +511,13 @@ export class Match {
     p.scan -= dt
     p.ttl -= dt
     if (p.scan <= 0) {
-      p.scan = 0.16 + 0.15 * random()
+      p.scan = 0.22 + 0.16 * random()
       p.visible = dist(m, p) < 93 && sees(m, p)
       let best = 56,
         target = null
       for (let a of this.actors) {
         if (!a.alive || a === p || (a.team && a.team === p.team)) continue
+        if (Math.abs(a.x - p.x) > 54 || Math.abs(a.z - p.z) > 54) continue
         let d = dist(p, a),
           cost = d * (p.target === a ? 0.8 : 1)
         if (cost < best && d < (a.noise ? 54 : 42) && (a === m ? p.visible : sees(p, a))) {
@@ -466,8 +542,8 @@ export class Match {
         goal = t
         back = true
       }
-      if (p.fire <= 0 && d < 51 && sees(p, t) && !(t === m && this.groundTime < 3.2)) {
-        p.fire = 0.59 + random() * 0.68
+      if (p.fire <= 0 && d < 51 && sees(p, t) && !((t === m || t.human) && this.groundTime < 5)) {
+        p.fire = 0.46 + random() * 0.46
         p.flash = 0.081
         p.noise = 1.6
         let hit = random() < clamp(0.81 - d * 0.012 - (t === m ? 0.19 + m.run * 0.14 : 0), 0.13, 0.78)
@@ -478,12 +554,12 @@ export class Match {
           to.z += random() * 2 - 1
         }
         this.events('fire', { from: p, to, struck: hit, speed: 295 })
-        this.projectiles.push(launch(p, to, 295, t === m || t.human ? 8 + random() * 5 : 14 + random() * 12))
+        this.projectiles.push(launch(p, to, 295, t === m || t.human ? 12 + random() * 5 : 17 + random() * 10))
       }
     } else if (!urgent) {
       if (!p.goal || p.ttl <= 0 || dist(p, p.goal) < 2) {
         let a = random() * TAU,
-          r = random() * Math.min(104, z.next.r) * 0.93
+          r = random() * Math.min(215, z.next.r) * 0.93
         p.goal = openPoint(z.next.x + r * cos(a), z.next.z + r * sin(a))
         p.ttl = 4 + random() * 7
       }
@@ -498,7 +574,8 @@ export class Match {
       moved = move(p, speed * sin(dir), -speed * cos(dir), dt)
       if (moved < speed * dt * 0.58) p.stuck += dt
       else p.stuck = Math.max(0, p.stuck - dt * 0.55)
-      if (p.stuck > 0.23) {
+      if (p.stuck > 0.32 && !(p.routeAt > this.time)) {
+        p.routeAt = this.time + 1.4
         p.path = route(p, goal)
         p.stuck = 0
       }

@@ -48,7 +48,7 @@ export function move(p, vx, vz, dt) {
 
 // Sweep the entire travelled segment against solid cover and moving bodies.
 // A fast round cannot jump through a thin wall in the 20 Hz online simulation.
-export function launch(from, target, speed, damage) {
+export function launch(from, target, speed, damage, range = Infinity) {
   const x = from.x,
     y = from.y + muzzleHeight(from),
     z = from.z
@@ -56,7 +56,7 @@ export function launch(from, target, speed, damage) {
     dy = target.y - y,
     dz = target.z - z
   const k = speed / Math.max(0.001, Math.hypot(dx, dy, dz))
-  return { from, x, y, z, vx: dx * k, vy: dy * k, vz: dz * k, age: 0, damage }
+  return { from, x, y, z, vx: dx * k, vy: dy * k, vz: dz * k, age: 0, distance: 0, range, damage }
 }
 export function advanceShots(world, dt) {
   const shots = world.projectiles
@@ -73,6 +73,7 @@ export function advanceShots(world, dt) {
       victim
     for (const p of world.actors) {
       if (!p.alive || p === b.from || (p.team && p.team === b.from.team)) continue
+      if (Math.abs(p.x - b.x) > len + 2 || Math.abs(p.z - b.z) > len + 2) continue
       // Solve in the moving target's frame. A strafing target may have
       // crossed the line of fire even if it has already cleared it.
       const sx = p.stepX || 0,
@@ -113,10 +114,14 @@ export function advanceShots(world, dt) {
     b.vx *= drag
     b.vz *= drag
     b.vy *= drag
+    b.distance += along
     b.age += dt
     if (victim || travel <= len || b.age > 0.85) {
       shots.splice(i, 1)
-      if (victim) world.harm(victim, b.damage, b.from)
+      if (victim) {
+        const scale = clamp(2 - b.distance / b.range, 0.38, 1)
+        world.harm(victim, b.damage * scale, b.from)
+      }
       if (victim || travel <= len) world.events('impact', { x: b.x, y: b.y, z: b.z, hit: !!victim })
     }
   }

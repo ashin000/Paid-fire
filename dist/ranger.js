@@ -1,3 +1,4 @@
+import { weapons } from './arsenal.js'
 // Player rig. Each moving part is one indexed mesh, including its straps,
 // seams, fittings and fabric folds. Coordinates are in metres, forward is -Z.
 import * as T from './three.js'
@@ -836,7 +837,12 @@ function weapon(root) {
       depthWrite: false,
     }),
   )
-  return { grip, long: long.mesh(grip), mag, tip, flare }
+  const optic = new Parts()
+  optic.block(0, 0.094, -0.203, 0.052, 0.082, 0.09, black)
+  optic.block(0, 0.155, -0.203, 0.078, 0.078, 0.26, steel)
+  optic.block(0, 0.155, -0.065, 0.084, 0.084, 0.04, graphite)
+  optic.block(0, 0.155, -0.039, 0.055, 0.055, 0.02, brass)
+  return { grip, long: long.mesh(grip), mag, tip, flare, optic: optic.mesh(grip) }
 }
 // Contact, loaded knee, toe-off, passing, recovery, heel strike.
 // Each row is [phase, forward travel, clearance, toe angle]. Shorter contact
@@ -964,7 +970,7 @@ export class Ranger {
       this.impact -
       0.355 * crouch -
       (0.804 + 0.009 * pulse * r) * prone
-    const timer = clamp(1 - (m.reload || 0) / (m.gun ? 1 : 1.45), 0, 1)
+    const timer = clamp(1 - (m.reload || 0) / weapons[m.gun ? 1 : p.primary || 0].reload, 0, 1)
     const reload = sin(PI * timer),
       handOff = sin(PI * clamp((timer - 0.16) / 0.68, 0, 1)) ** 2
     const switchGun = sin(this.swap * PI),
@@ -1031,7 +1037,12 @@ export class Ranger {
       'YXZ',
     )
     gun.long.visible = gun.mag.visible = !m.gun
-    gun.tip.position.set(0, 0.023, m.gun ? -0.425 : -0.83)
+    const primary = p.primary || 0,
+      barrel = [1, 1, 0.78, 1.08, 1.26, 1.13][primary]
+    gun.long.scale.set(primary === 3 ? 1.28 : 1, primary === 5 ? 1.18 : 1, barrel)
+    gun.mag.scale.set(primary === 5 ? 1.97 : 1, primary === 3 ? 0.47 : 1, primary === 5 ? 1.68 : 1)
+    gun.optic.visible = !m.gun && primary === 4
+    gun.tip.position.set(0, 0.023, m.gun ? -0.425 : -0.83 * barrel)
     gun.mag.position.set(0, -0.08 - 0.164 * handOff, -0.288 + 0.066 * handOff)
     gun.mag.rotation.x = -0.29 * handOff
     gun.flare.visible = p.flash > 0

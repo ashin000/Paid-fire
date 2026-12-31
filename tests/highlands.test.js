@@ -1,7 +1,8 @@
+import { hillRoads } from '../dist/highlands.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { climbs, hillStops } from '../dist/roads.js'
-import { height, blocked, placeAt } from '../dist/island.js'
+import { groundHeight, height, blocked, placeAt } from '../dist/island.js'
 import { junction as j, rise } from '../dist/interchange.js'
 import { towns } from '../dist/district.js'
 import { Match } from '../dist/match.js'
@@ -79,4 +80,49 @@ test('Marthandam traffic queues on the deck and passes over a player on the lowe
     assert(!carAt(cars, lower))
   }
   assert(lead.u > 0)
+})
+
+test('Asphalt and paint stay above the rendered terrain through bends on every graphics preset', () => {
+  const size = 435,
+    half = 217,
+    grid = Float32Array.from({ length: size * size }, (_, i) =>
+      groundHeight(((i % size) - half) * 2, (Math.floor(i / size) - half) * 2),
+    )
+  let tar = 0,
+    paint = 0
+  // Check actual triangles from the render batch against the ground triangles
+  // used in scenery.js, including off-centre points on both sides of each face.
+  const batch = {
+    tri(a, b, c, col) {
+      if (col !== 0x35373a && col !== 0xefece0) return
+      const markings = col === 0xefece0
+      if (markings) paint++
+      else tar++
+      for (let i = 0; i <= 4; i++)
+        for (let j = 0; j <= 4 - i; j++) {
+          const w = 4 - i - j
+          const x = (a[0] * i + b[0] * j + c[0] * w) / 8 + half,
+            z = (a[2] * i + b[2] * j + c[2] * w) / 8 + half
+          const y = (a[1] * i + b[1] * j + c[1] * w) / 4
+          const l = Math.floor(x),
+            t = Math.floor(z),
+            k = l + t * size,
+            u = x - l,
+            v = z - t
+          const floor =
+            u + v <= 1
+              ? grid[k] * (1 - u - v) + grid[k + 1] * u + grid[k + size] * v
+              : grid[k + size + 1] * (u + v - 1) + grid[k + size] * (1 - u) + grid[k + 1] * (1 - v)
+          const gap = y - floor
+          assert(markings ? gap > 0.06 && gap < 0.11 : gap > 0.02 && gap < 0.06)
+        }
+    },
+    quad(a, b, c, d, color) {
+      this.tri(a, b, c, color)
+      this.tri(a, c, d, color)
+    },
+    box() {},
+  }
+  Array.from(hillRoads(() => batch, grid))
+  assert(tar > 5000 && paint > 5000)
 })

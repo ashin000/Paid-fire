@@ -112,10 +112,9 @@ function landColor(x, z, h, s, d) {
   if (h > 13) return v < 0.51 ? 0x969e43 : 0xadb24f
   return v < 0.27 ? 0x78a344 : v < 0.54 ? 0x8bb244 : v < 0.78 ? 0x9fba4d : 0xb3bf55
 }
-function* terrain(scene) {
+function* terrain(scene, heights) {
   // Reuse the same samples at seams and for baked slope lighting.
-  const stride = 435,
-    heights = new Float32Array(stride * stride),
+  const stride = Math.sqrt(heights.length),
     cells = []
   for (let j = 0; j < stride; j++) {
     for (let i = 0; i < stride; i++) heights[j * stride + i] = ground((i - 217) * 2, (j - 217) * 2)
@@ -369,7 +368,8 @@ export function scenery(scene, gl = false) {
 }
 export function* buildScenery(scene, gl = false) {
   const sky = atmosphere(scene, gl)
-  const groundLod = yield* terrain(scene)
+  const heights = new Float32Array(435 * 435)
+  const groundLod = yield* terrain(scene, heights)
   const fixed = []
   let budget = 0
   // Group fixed geometry by world tile so a handset only submits visible districts.
@@ -456,6 +456,16 @@ export function* buildScenery(scene, gl = false) {
   for (let { kind, x, y, z, w, d, h, c } of props) {
     if (++budget % 100 === 0) yield 'Building towns'
     const b = at(x, z)
+    // Use embedded stone for hillside cover. A flat box at this elevation
+    // would hang out of a cut bank. Keep the original collision footprint.
+    if (
+      kind === 'crate' &&
+      [-1, 1].some((u) => [-1, 1].some((v) => Math.abs(ground(x + (u * w) / 2, z + (v * d) / 2) - y) > 0.45))
+    ) {
+      b.layer = 3
+      b.rock(x, y + 0.14, z, w * 0.62, 1.48, d * 0.62, 0x857f77, x * 0.5)
+      continue
+    }
     b.layer = kind === 'rock' ? 3 : kind === 'crate' ? 4 : kind === 'wall' ? 1 : 0
     shadow(x - 0.6, z + 0.55, w * 0.81, d * 0.78)
     if (kind === 'rock')
@@ -627,7 +637,7 @@ export function* buildScenery(scene, gl = false) {
   }
   shadow(-31, 52, 8.8, 1.59)
   shadow(-29, 53.46, 3.33, 0.978)
-  yield* hillRoads(at)
+  yield* hillRoads(at, heights)
   const flow = yield* landmarks(scene, at, gl, shadow)
   cape(at(0, 395))
   for (const tile of [b, ...tiles.values()]) {

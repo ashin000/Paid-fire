@@ -70,6 +70,7 @@ test('Foliage uses bounded, reusable buffers as the camera turns and travels', (
         let submitted = 0
         scene.children.forEach((mesh, i) => {
           assert.equal(mesh.instanceMatrix.array, buffers[i])
+          assert.equal(mesh.material.type, quality === 'high' ? 'MeshLambertMaterial' : 'MeshBasicMaterial')
           if (quality === 'low' && mesh.castShadow) assert.equal(mesh.count, 0)
           submitted += mesh.count
         })

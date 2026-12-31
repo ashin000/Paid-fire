@@ -98,13 +98,17 @@ export function canopy(scene) {
   const groups = []
   for (const palm of [true, false]) {
     const specimens = trees.filter((t) => !!t.palm === palm)
-    const mat = new T.MeshLambertMaterial({
+    const params = {
       map: leaves(palm),
       side: T.DoubleSide,
       vertexColors: true,
       alphaTest: 0.34,
-    })
-    mat.onBeforeCompile = (shader) => {
+    }
+    // Balanced and Performance disable dynamic lights. Use baked leaf colours
+    // with the same alpha cutout and wind animation in those modes.
+    const mat = new T.MeshLambertMaterial(params),
+      plain = new T.MeshBasicMaterial(params)
+    plain.onBeforeCompile = mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, { breeze: clock, storm })
       shader.vertexShader =
         'uniform float breeze,storm;\n' +
@@ -143,26 +147,27 @@ export function canopy(scene) {
       model.updateMatrix()
       model.matrix.toArray(all, i * 16)
     })
-    groups.push({ levels, all })
+    groups.push({ levels, all, mat, plain })
   }
   let lastX = Infinity,
     lastZ = Infinity,
     lastYaw = 0,
-    lastRadius
+    lastQuality
   return (time, quality, rain, cam) => {
     clock.value = time
     storm.value = rain
-    const radius = quality === 'low' ? 123 : 172
+    const radius = 172 // Match the trunk draw distance in all three modes.
     const { x, z, yaw } = cam
-    if (radius === lastRadius && (x - lastX) ** 2 + (z - lastZ) ** 2 < 9 && abs(yaw - lastYaw) < 0.16) return
+    if (quality === lastQuality && (x - lastX) ** 2 + (z - lastZ) ** 2 < 9 && abs(yaw - lastYaw) < 0.16)
+      return
     lastX = x
     lastZ = z
     lastYaw = yaw
-    lastRadius = radius
+    lastQuality = quality
     const sx = sin(yaw),
       sz = -cos(yaw)
     const detail = quality === 'high' ? 43 : quality === 'low' ? 0 : 27
-    for (const { levels, all } of groups) {
+    for (const { levels, all, mat, plain } of groups) {
       for (const mesh of levels) mesh.count = 0
       for (let i = 0; i < all.length; i += 16) {
         const dx = all[i + 12] - x,
@@ -175,6 +180,7 @@ export function canopy(scene) {
         for (let j = 0; j < 16; j++) target[offset + j] = all[i + j]
       }
       for (const mesh of levels) {
+        mesh.material = quality === 'high' ? mat : plain
         mesh.visible = mesh.count > 0
         if (mesh.visible) mesh.instanceMatrix.needsUpdate = true
       }

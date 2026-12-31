@@ -5,6 +5,10 @@ const textures = [
   'road',
   'road-normal',
   'shore',
+  'track',
+  'meadow',
+  'highland',
+  'paving',
   'wall',
   'wall-normal',
   'roof',
@@ -17,7 +21,7 @@ const textures = [
   'canvas-normal',
 ]
 const groups = {
-  ground: ['grass', 'grass-normal', 'road', 'road-normal', 'shore'],
+  ground: ['grass', 'grass-normal', 'road', 'road-normal', 'shore', 'track', 'meadow', 'highland', 'paving'],
   scenery: [
     'wall',
     'wall-normal',
@@ -29,6 +33,7 @@ const groups = {
     'stone-normal',
     'road',
     'road-normal',
+    'paving',
   ],
   fabric: ['canvas', 'canvas-normal'],
 }
@@ -174,30 +179,46 @@ export function scanLibrary(renderer, clouds) {
 
 const ground = `
  scanUV=sPos.xz*.21;
- float edge=texture2D(tex_grass,scanUV*.20).g;
- float path=1.-smoothstep(2.28,3.68,sCoverage.x+edge*.38);
- float beach=1.-smoothstep(8.,15.,sCoverage.y);
+ // Distinct inland, coastal and highland soils. Large-scale coverage is
+ // independent of the close tiling so even distant hills break up naturally.
+ vec2 world=sPos.xz;
+ float edge=texture2D(tex_grass,scanUV*.23).g;
+ float patchiness=texture2D(tex_highland,world*.023).r;
+ float path=1.-smoothstep(2.45,3.34,sCoverage.x+(edge-.19)*.92);
+ float verge=1.-smoothstep(3.2,5.9,sCoverage.x+1.9*patchiness);
+ float beach=1.-smoothstep(7.6,16.,sCoverage.y+2.9*patchiness);
  vec3 grass=texture2D(tex_grass,scanUV).rgb;
  vec3 gravel=texture2D(tex_road,scanUV*.93).rgb;
  vec3 sand=texture2D(tex_shore,scanUV*1.16).rgb;
+ vec3 turf=texture2D(tex_meadow,vec2(world.x+world.y,world.x-world.y)*.088).rgb;
+ vec3 footpath=texture2D(tex_track,world*.274).rgb;
  vec3 gn=texture2D(tex_grass_normal,scanUV).xyz*2.-1.;
  vec3 rn=texture2D(tex_road_normal,scanUV*.93).xyz*2.-1.;
  scanNormal=mix(gn,rn,max(path,beach));
- scanNormal.xy*=.63;
- vec3 meadow=grass*vec3(.97,1.20,.92)+diffuseColor.rgb*.14;
- float highland=smoothstep(13.,42.,sPos.y);
- float crag=smoothstep(.3,.82,1.-abs(sNorm.y));
- meadow=mix(meadow,meadow*vec3(.45,.66,.68),highland);
- meadow=mix(meadow,gravel*vec3(.75,.83,.75),crag*.85);
- vec3 track=gravel*vec3(1.96,1.94,1.92);
- vec3 base=mix(mix(meadow,track,path),sand*vec3(2.45,2.27,2.),beach);
- float variation=.9+.13*sin(.41*sPos.x+.14*sPos.z)+edge*.36;
+ scanNormal.xy*=.81;
+ float highland=smoothstep(10.,30.,sPos.y);
+ float arid=smoothstep(105.,237.,world.x)*(1.-smoothstep(-70.,100.,world.y));
+ float crag=smoothstep(.112,.51,1.-abs(sNorm.y));
+ vec3 meadow=mix(grass*vec3(.83,1.18,.73),turf*vec3(2.10,2.83,1.97),.52+highland*.24);
+ meadow=mix(meadow,texture2D(tex_highland,world*.064).rgb*vec3(1.,1.29,.86),.64*arid+.24*highland);
+ meadow=mix(meadow,footpath*vec3(.82,.86,.74),max(crag,verge*.75));
+ vec3 track=gravel*vec3(1.88,1.9,1.93);
+ // Faded paint follows the geometry of every curved road.
+ float line=1.-smoothstep(.03,.122+fwidth(sCoverage.x),abs(sCoverage.x-2.33));
+ track=mix(track,vec3(.56,.534,.432),line*clamp(.23+footpath.r,0.,.74)*(1.-smoothstep(10.,44.,length(vViewPosition))));
+ vec3 base=mix(mix(meadow,track,path),sand*vec3(2.15,2.06,1.88),beach);
+ vec2 court=abs(world-vec2(-146.,-42.));
+ float walk=1.-smoothstep(2.28,2.71,abs(world.x+146.));
+ float square=1.-smoothstep(0.,.42,max(court.x-20.,court.y-10.));
+ float tiled=max(square,walk*step(-44.,world.y)*step(world.y,-11.));
+ if(tiled>.001)base=mix(base,texture2D(tex_paving,world*.35).rgb*1.28,tiled);
+ float variation=.835+.055*sin(.41*world.x+.14*world.y)+edge*.24+.42*patchiness;
  float puddles=smoothstep(.09,.28,texture2D(tex_road,scanUV*.13).g)*path;
  film*=mix(.22,.96,puddles);
  vec2 ripple=fract(sPos.xz*1.32)-.5;
  float wave=sin(49.*length(ripple)-clock*13.);
  scanNormal.xy=mix(scanNormal.xy,ripple*wave*.15,film*film);
- diffuseColor.rgb=mix(base*variation,diffuseColor.rgb*.77,.12+.32*smoothstep(38.,140.,length(vViewPosition)));
+ diffuseColor.rgb=mix(base*variation,diffuseColor.rgb*vec3(.58,.75,.57),.05+.18*smoothstep(38.,140.,length(vViewPosition)));
 `
 const scenery = `
  vec3 an=abs(sNorm);
@@ -220,6 +241,19 @@ const scenery = `
   diffuseColor.rgb=mix(texture2D(tex_wood,uv*.74).rgb*1.48,diffuseColor.rgb,.32);
  }else if(kind>=4.5&&kind<5.5){
   diffuseColor.rgb=mix(texture2D(tex_bark,uv*vec2(.48,.56)).rgb*1.6,diffuseColor.rgb,.14);
+ }else if(kind>9.5){
+   scanUV=uv*.32;
+   vec3 pebble=texture2D(tex_paving,scanUV).rgb;
+   diffuseColor.rgb=mix(diffuseColor.rgb,pebble*1.24,.84);
+   scanNormal=texture2D(tex_stone_normal,scanUV).xyz*2.-1.;
+ }else if(kind>8.5){
+   scanUV=uv*vec2(.16,.24);
+   vec3 rock=texture2D(tex_stone,scanUV).rgb;
+   float course=floor(uv.y*2.1);
+   vec2 joint=abs(fract(uv*vec2(.94,2.1)+vec2(.45*mod(course,2.),0.))-.5);
+   float mortar=smoothstep(.44,.5,max(joint.y,joint.x));
+   diffuseColor.rgb=mix(diffuseColor.rgb,rock*vec3(.86,.95,.93),.81)*(.95+.13*sin(course*27.)-.32*mortar);
+   scanNormal=texture2D(tex_stone_normal,scanUV).xyz*2.-1.;
  }else if(kind>7.5){
   // Project the same sky onto glass without rendering another camera.
   vec3 viewRay=normalize(sPos-cameraPosition);
@@ -248,8 +282,14 @@ const fabric = `
  vec3 n=abs(sNorm);
  scanUV=(n.y>.65?sPos.xz:(n.x>n.z?sPos.zy:sPos.xy))*3.8;
  vec3 cloth=texture2D(tex_canvas,scanUV).rgb;
- diffuseColor.rgb*=.65+clamp(cloth.g*2.8,.08,.87);
+ // Preserve the skin and polished fittings. Pattern follows the local fabric as the joints move.
+ float textile=(1.-smoothstep(.16,.28,diffuseColor.r))*smoothstep(.7,.95,diffuseColor.g/max(.001,diffuseColor.r));
+ float folds=sin(117.*sPos.y+sin(sPos.x*28.+sPos.z*18.)*2.);
+ vec2 camo=scanUV*.85+vec2(.033*folds,.06*sin(sPos.z*23.));
+ float dye=texture2D(tex_canvas,camo*.57).g;
+ float patchTone=smoothstep(.12,.29,dye+.041*sin(17.*camo.x+sin(13.*camo.y)));
+ diffuseColor.rgb*=mix(vec3(.95),(.67+clamp(cloth.g*2.8,.08,.87)+.043*folds)*mix(vec3(.76,.82,.75),vec3(1.14,1.1,.96),patchTone),textile);
  scanNormal=texture2D(tex_canvas_normal,scanUV).xyz*2.-1.;
- scanNormal.xy*=.30;
+ scanNormal.xy*=.08+.22*textile;
  film*=.24;
 `

@@ -225,6 +225,7 @@ export class Match {
       const s = this.nearby
       if (!s || this.time < this.swapAt || this.heal) return
       const previous = arm(p.primary, this.mags[0])
+      this.zoom = false
       p.primary = s.gunId
       this.mags[0] = s.mag
       this.gun = 0
@@ -248,10 +249,16 @@ export class Match {
       return
     }
     if (key === 'jump' && !this.heal && p.vy === 0 && p.y - height(p.x, p.z, p.y) < 0.04) p.vy = JUMP_SPEED
-    if (key === 'aim') this.zoom = !this.zoom
+    if (key === 'aim' && !this.reload && !this.heal && p.alive) {
+      this.zoom = !this.zoom
+      this.orbit = 0
+      // A quick tap followed by fire can happen before the next tick.
+      this.camera(0)
+    }
     if (['switch', '1', '2'].includes(key)) {
       let dest = key === 'switch' ? 1 - this.gun : Number(key) - 1
       if (dest === this.gun) return
+      this.zoom = false
       this.gun = dest
       this.reload = 0
       p.fire = 0.25
@@ -259,6 +266,7 @@ export class Match {
     }
     if (key === 'reload' && !this.reload && !this.heal && this.mags[this.gun] < this.weapon.capacity) {
       if (this.gun || this.reserve) {
+        this.zoom = false
         this.reload = this.weapon.reload
         this.events('reload')
       } else this.notify('No ammo · Switch to pistol')
@@ -273,8 +281,9 @@ export class Match {
     }
   }
   aim(dx, dy) {
-    this.angle += dx * (this.zoom ? 0.54 : 1)
-    this.pitch = clamp(this.pitch + dy * (this.zoom ? 0.54 : 1), -1.12, 0.85)
+    const gain = this.zoom ? 0.88 / this.weapon.optic : 1
+    this.angle += dx * gain
+    this.pitch = clamp(this.pitch + dy * gain, -1.12, 0.85)
   }
   updateZone() {
     let z = this.zone,
@@ -317,19 +326,28 @@ export class Match {
       fall = this.descent,
       scope = this.zoom && !fall
     let factor = immediate ? 1 : 1 - Math.exp(-dt * 14)
-    c.scope = mix(c.scope || 0, scope ? 1 : 0, factor)
-    c.fov = mix(
-      c.fov,
-      fall ? 69 : scope ? (this.weapon.type === 'DMR' ? 25 : 39) : 55.5 + p.run * 2.9,
-      factor,
-    )
+    // Magnification is a ratio of focal lengths, not of FOV angles.
+    const normal = 55.5
+    const lens = (2 * Math.atan(Math.tan((normal * Math.PI) / 360) / this.weapon.optic) * 180) / Math.PI
+    c.fov = mix(c.fov, fall ? 69 : scope ? lens : normal + p.run * 2.9, factor)
+    if (scope) {
+      // Use the same line of sight for rendering and the authoritative shot.
+      // No shoulder offset or near-wall interpolation inside the optic.
+      c.range = 0
+      c.x = p.x
+      c.y = p.y + eyeHeight(p)
+      c.z = p.z
+      c.yaw = this.angle
+      c.pitch = this.pitch
+      return
+    }
     const yaw = this.angle,
       pitch = this.pitch,
       s = sin(yaw),
       u = cos(yaw)
-    const back = fall ? 8.4 : mix(3.35 - 0.34 * crouching(p) - 0.16 * crawling(p), 1.62, c.scope),
-      side = fall ? 0 : mix(0.576, 0.51, c.scope),
-      up = fall ? 1.35 : mix(0.098 + 0.145 * crouching(p) + 0.31 * crawling(p), 0.14, c.scope)
+    const back = fall ? 8.4 : 3.35 - 0.34 * crouching(p) - 0.16 * crawling(p),
+      side = fall ? 0 : 0.576,
+      up = fall ? 1.35 : 0.098 + 0.145 * crouching(p) + 0.31 * crawling(p)
     const dx = -s * back * cos(pitch) + u * side,
       dy = up - back * sin(pitch),
       dz = u * back * cos(pitch) + s * side
@@ -403,7 +421,11 @@ export class Match {
       if (f < 0 || f > 136) continue
       const sx = Math.hypot(a - dx * f, d - dz * f),
         sy = b - dy * f
-      const radius = this.assist ? clamp(f * (this.zoom ? 0.028 : 0.056), 0.34, 2.75) : 0
+      const radius = !this.assist
+        ? 0
+        : this.zoom
+          ? clamp((0.013 * f) / w.optic, 0.025, 0.29)
+          : clamp(f * 0.056, 0.34, 2.75)
       let off = Math.hypot(Math.max(sx - 0.34, 0), Math.max(Math.abs(sy) - bodyHeight(t) * 0.4, 0)),
         metric = (off + 0.09 * sx) / (f + 1) + f * 0.00006
       if (off > radius || metric >= score || !sees(m, t) || !sees(c, t, 0)) continue

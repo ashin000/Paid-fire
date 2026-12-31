@@ -7,6 +7,7 @@ export const weapons = [
   {
     name: 'AR-7',
     type: 'Rifle',
+    optic: 2,
     capacity: 30,
     rate: 0.15,
     reload: 1.55,
@@ -18,6 +19,7 @@ export const weapons = [
   {
     name: 'Kestrel',
     type: 'Sidearm',
+    optic: 1.5,
     capacity: 12,
     rate: 0.245,
     reload: 1,
@@ -29,6 +31,7 @@ export const weapons = [
   {
     name: 'Torrent',
     type: 'SMG',
+    optic: 1.5,
     capacity: 36,
     rate: 0.09,
     reload: 1.28,
@@ -40,6 +43,7 @@ export const weapons = [
   {
     name: 'Breaker',
     type: 'Shotgun',
+    optic: 1.5,
     capacity: 6,
     rate: 0.78,
     reload: 2.05,
@@ -52,6 +56,7 @@ export const weapons = [
   {
     name: 'Osprey',
     type: 'DMR',
+    optic: 4,
     capacity: 12,
     rate: 0.44,
     reload: 1.82,
@@ -63,6 +68,7 @@ export const weapons = [
   {
     name: 'Monsoon',
     type: 'LMG',
+    optic: 2,
     capacity: 65,
     rate: 0.135,
     reload: 3.2,

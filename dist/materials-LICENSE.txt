@@ -43,3 +43,23 @@ stone.jpg, stone-normal.jpg
 Weathered Planks by Dario Barresi, Dimitrios Savva
 https://polyhaven.com/a/weathered_planks
 wood.jpg
+
+Kloofendal 48d Partly Cloudy Pure Sky by Greg Zaal and Jarod Guest
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+sunlit.jpg (tone-mapped upper hemisphere)
+
+Grass Path 2 by Rob Tuytel
+https://polyhaven.com/a/grass_path_2
+track.jpg
+
+Rocky Terrain 02 by Amal Kumar
+https://polyhaven.com/a/rocky_terrain_02
+meadow.jpg
+
+Aerial Grass Rock by Rob Tuytel
+https://polyhaven.com/a/aerial_grass_rock
+highland.jpg
+
+Grassy Cobblestone by Charlotte Baglioni and Dario Barresi
+https://polyhaven.com/a/grassy_cobblestone
+paving.jpg

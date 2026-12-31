@@ -44,8 +44,8 @@ export class Effects {
         x * v,
         this.wet ? 0.4 + random() * 1.22 : 0.24 + random() * 0.5,
         z * v,
-        0.04 + random() * 0.05,
-        0.29 + random() * 0.31,
+        (hard ? 0.038 : 0.017) + random() * 0.031,
+        0.23 + random() * 0.18,
         'dust',
         this.wet ? 0xb7d9ed : 0xdac493,
       )

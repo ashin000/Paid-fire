@@ -211,13 +211,22 @@ const waterline = coastLine
   .join('\n')
 function atmosphere(scene, gl) {
   const clouds = { value: null },
-    ready = { value: 0 }
-  if (gl)
-    new T.TextureLoader().load('overcast.jpg', (tex) => {
-      tex.wrapS = T.RepeatWrapping
-      clouds.value = tex
-      ready.value = 1
-    })
+    clear = { value: null },
+    ready = { value: 0 },
+    fair = { value: 0 }
+  if (gl) {
+    const loader = new T.TextureLoader()
+    for (const [file, slot, flag] of [
+      ['sunlit', clear, fair],
+      ['overcast', clouds, ready],
+    ]) {
+      loader.load(file + '.jpg', (tex) => {
+        tex.wrapS = T.RepeatWrapping
+        slot.value = tex
+        flag.value = 1
+      })
+    }
+  }
   scene.background = new T.Color(0xffeabb)
   scene.fog = new T.FogExp2(0xbce5e0, 0.00525)
   const sky = new T.Mesh(
@@ -229,6 +238,9 @@ function atmosphere(scene, gl) {
         'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       uniforms: {
         clouds,
+        clear,
+        fair,
+        skyCover: { value: 0 },
         ready,
         t: { value: 0 },
         rain: { value: 0 },
@@ -237,15 +249,20 @@ function atmosphere(scene, gl) {
       },
       fragmentShader: `varying vec3 v;
 uniform float t,rain,dusk,flash,ready;
-uniform sampler2D clouds;
+uniform sampler2D clouds,clear;
+uniform float fair,skyCover;
 void main(){
  vec3 d=normalize(v);
  float h=clamp(d.y,0.,1.);
  vec2 uv=vec2(.54+atan(d.z,d.x)*.159155+t*.00028, .025+.62*asin(h));
  vec3 photo=texture2D(clouds,uv).rgb;
- vec3 horizon=vec3(.756,.798,.825);
- vec3 sky=mix(horizon,vec3(.39,.51,.6),h);
- sky=mix(sky,photo*vec3(.984,1.025,1.073)+vec3(.075,.081,.10),ready*smoothstep(0.,.085,h));
+ vec3 horizon=mix(vec3(.706,.843,.895),vec3(.756,.798,.825),skyCover);
+ vec3 base=mix(horizon,vec3(.213,.57,.795),smoothstep(.0,.64,h));
+ vec3 high=texture2D(clear,uv).rgb;
+ float sunlight=smoothstep(.49,.94,high.r);
+ vec3 daylight=mix(base*vec3(.78,.88,1.)+high*.135,high*vec3(.98,1.,1.04),sunlight);
+ vec3 sky=mix(base,daylight,fair*smoothstep(.0,.08,h));
+ sky=mix(sky,photo*vec3(.984,1.025,1.073)+vec3(.075,.081,.10),ready*skyCover*smoothstep(0.,.085,h));
  float sun=max(0.,dot(d,normalize(vec3(.42,.116,-.83))));
  sky=mix(sky,sky*mix(vec3(1.2,.79,.54),vec3(.41,.48,.71),smoothstep(.0,.52,h))+
    vec3(.64,.38,.17)*pow(sun,63.)+smoothstep(.9992,.99965,sun),dusk);
@@ -275,13 +292,13 @@ void main(){
      float coast=w.z-edge-2.2*sin(w.x*.087)*cos(w.z*.093)-1.6*sin(w.x*.21);
      coast=min(coast,length(vec2(abs(w.x)-38.,w.z-395.))-19.);
      float k=sin(w.z*2.1+sin(w.x*.51+time)+time*1.5)+sin(w.x*.7+sin(w.z*1.6-time));
-     vec3 c=mix(vec3(.15,.833,.79),vec3(.025,.48,.66),smoothstep(0.,48.,coast+k));
+     vec3 c=mix(vec3(.17,.654,.619),vec3(.041,.343,.472),smoothstep(0.,48.,coast+k));
      float ripples=sin(w.x*4.3+time*1.8+sin(w.z*2.9))*sin(w.z*5.7-time*1.5+k);
      vec3 n=normalize(vec3(k*.06,1.,ripples*.21));
      vec3 eye=normalize(cameraPosition-w);
      float shine=pow(max(0.,dot(reflect(-eye,n),normalize(vec3(.42,.38-dusk*.28,-.83)))),44.);
      c+=vec3(.92,.77,.48)*shine+vec3(.12,.14,.12)*smoothstep(1.55,1.76,k+ripples*.3);
-     c=mix(c,vec3(.42,.74,.85),pow(1.-max(eye.y,0.),4.)*.6);
+     c=mix(c,vec3(.51,.73,.83),pow(1.-max(eye.y,0.),4.)*.63);
      c+=vec3(.50,.37,.33)*(1.-smoothstep(.6,1.2,coast+.48*k));
      c+=vec3(.43,.35,.3)*(1.-smoothstep(.05,.4,abs(coast-2.4+sin(time)+k*.34)));
      c=mix(c,c*vec3(.99,.6,.59)+vec3(1.,.57,.19)*shine,dusk);
@@ -316,6 +333,7 @@ void main(){
     for (const k of ['rain', 'dusk', 'flash']) sky.material.uniforms[k].value = weather[k]
     for (const k of ['rain', 'dusk']) sea.material.uniforms[k].value = weather[k]
     sea.visible = coast(cam.position.x, cam.position.z) < 225
+    sky.material.uniforms.skyCover.value = weather.cloud ?? weather.rain
     sky.position.copy(cam.position)
     sky.material.uniforms.t.value = time
     sea.material.uniforms.time.value = time
@@ -359,12 +377,12 @@ export function* buildScenery(scene, gl = false) {
     }
     for (let i = 0; i < 9; i++) sh.tri(mid, point((TAU * i) / 9), point((TAU * (i + 1)) / 9), 0x173346)
   }
-  for (let { x, y, z, w, d, palette, walls } of houses) {
+  for (let { x, y, z, w, d, palette, walls, style } of houses) {
     if (++budget % 20 === 0) yield 'Building towns'
     const b = at(x, z)
     b.layer = 1
-    let wall = [0xffe5ae, 0xfffcde, 0x80d3cd, 0xffcc81, 0xf4efcd][palette],
-      trim = [0x136887, 0x41888b, 0x23627a, 0xab4830, 0x23577b][palette]
+    let wall = [0xdbcbb1, 0xdddace, 0xa2bebb, 0xd4b497, 0xcacabc][palette],
+      trim = [0x46565c, 0x526862, 0x39616c, 0x855041, 0x535e64][palette]
     for (let [xx, zz, ww, dd, lo, hi] of walls) {
       b.box(xx, y + (hi + lo) / 2, zz, ww, hi - lo, dd, wall)
       if (lo < 0) b.box(xx, y - 0.48, zz, ww + 0.05, 1.9, dd + 0.05, trim)
@@ -383,6 +401,10 @@ export function* buildScenery(scene, gl = false) {
       b.box(x, y + 3.67, Z, w + 0.6, 0.18, 0.42, ivory)
     }
     b.box(x, y + 3.88, z, w + 1, 0.28, d + 1, ink)
+    if (style !== 'tiled') {
+      shadow(x - 1, z + 1.35, w * 0.7, d * 0.72)
+      continue
+    }
     b.layer = 2
     const e = w / 2 + 0.65,
       l = d / 2 + 0.65,
@@ -404,18 +426,11 @@ export function* buildScenery(scene, gl = false) {
         shingle,
         k > 0 ? 0.91 : 0.59,
       )
-      // Thin overlapping ridges break up the sunlit roof slopes.
-      for (let row = 1; row < 9; row++) {
-        const f = row / 9
-        b.box(x, t + f * 1.85 + 0.012, z + k * l * (1 - f), 2 * (e - f * 2.1), 0.044, 0.065, shingle)
-      }
-      for (let side of [-1, 1]) {
-        const wx = x + k * (w * 0.5 + 0.255),
-          wz = z + side * 1.91
-        b.box(wx, y + 1.73, wz, 0.087, 0.16 + 1.43, 0.68, trim)
-        for (let slat = 0; slat < 6; slat++)
-          b.box(wx + k * 0.065, y + 1.1 + slat * 0.23, wz, 0.065, 0.055, 0.6, ivory)
-      }
+      // Baked roof courses and simple timber shutters save the per-slat geometry.
+      b.layer = 4
+      for (const side of [-1, 1])
+        b.box(x + k * (w * 0.5 + 0.198), y + 1.73, z + side * 1.91, 0.087, 1.59, 0.684, trim)
+      b.layer = 2
       b.box(x, t, z + k * l, w + 1.38, 0.2, 0.19, shingle)
     }
     b.box(x, t + 1.83, z, w - 2.55, 0.25, 0.3, shingle)
@@ -463,6 +478,12 @@ export function* buildScenery(scene, gl = false) {
     }
     if (kind === 'turbine') {
       b.cyl(x, y - 0.7, z, 1.04, 0.49, h + 0.7, ivory)
+      b.cyl(x, y - 0.17, z, 1.36, 1.27, 0.55, 0x949187, 12)
+      b.box(x, y + 1.49, z + 0.91, 0.9, 2.25, 0.3, 0x626b63)
+      b.box(x, y + 1.46, z + 1.086, 0.74, 2.05, 0.07, 0xb9c1b2)
+      b.box(x, y + 1.96, z + 1.134, 0.35, 0.23, 0.034, 0xb57322)
+      for (let j = 1; j <= 2; j++)
+        b.cyl(x, y + (h * j) / 3, z, 1.038 - j * 0.18, 1.038 - j * 0.18, 0.14, 0x999788, 12)
       b.box(x, y + h, z, 1.6, 1.25, 3.4, ivory)
       const rotor = new Batch()
       rotor.rock(0, 0, 0, 1, 1, 1, 0xe46537)
@@ -586,7 +607,7 @@ export function* buildScenery(scene, gl = false) {
   }
   shadow(-31, 52, 8.8, 1.59)
   shadow(-29, 53.46, 3.33, 0.978)
-  const flow = landmarks(scene, at, gl)
+  const flow = yield* landmarks(scene, at, gl, shadow)
   cape(at(0, 395))
   for (const tile of [b, ...tiles.values()]) {
     if (++budget % 8 === 0) yield 'Finishing streets'

@@ -1,8 +1,8 @@
-name: Android APK
+name: Android and Windows
 on:
   push:
     branches: [main]
-    paths: ['dist/**', 'android/**', 'tests/**', 'server/**', 'package.json', '.github/workflows/android.yml']
+    paths: ['dist/**', 'android/**', 'desktop/**', 'tests/**', 'server/**', 'package.json', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
@@ -38,15 +38,35 @@ jobs:
           (cd build && sha256sum LastShore-Web.zip > LastShore-Web.zip.sha256)
       - uses: actions/upload-artifact@v6
         with:
-          name: LastShore-Streets
+          name: LastShore-Frontier
           path: |
             build/LastShore.apk
             build/LastShore.apk.sha256
             build/LastShore-Web.zip
             build/LastShore-Web.zip.sha256
           if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Build and test the portable Windows game
+        shell: pwsh
+        run: ./desktop/build.ps1
+      - uses: actions/upload-artifact@v6
+        with:
+          name: LastShore-PC
+          path: |
+            build/LastShore-Windows-x64.zip
+            build/LastShore-Windows-x64.zip.sha256
+          if-no-files-found: error
   publish:
-    needs: build
+    needs: [build, windows]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -55,13 +75,16 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: LastShore-Streets
-      - name: Publish Android and web builds
+          name: LastShore-Frontier
+      - uses: actions/download-artifact@v7
+        with:
+          name: LastShore-PC
+      - name: Publish Android, Windows and browser builds
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum -c LastShore.apk.sha256 LastShore-Web.zip.sha256
-          gh release create "android-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" LastShore.apk LastShore.apk.sha256 LastShore-Web.zip LastShore-Web.zip.sha256 \
+          sha256sum -c LastShore.apk.sha256 LastShore-Web.zip.sha256 LastShore-Windows-x64.zip.sha256
+          gh release create "android-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" LastShore.apk LastShore.apk.sha256 LastShore-Web.zip LastShore-Web.zip.sha256 LastShore-Windows-x64.zip LastShore-Windows-x64.zip.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Last Shore Streets #$GITHUB_RUN_NUMBER" \
-            --notes "Last Shore Streets 4.0.0 for Android 8+. Choose Vadasery Bus Stand for the hotel frontage, Tamil signs and auto stand. This build adds a new field outfit, overcast sky, asphalt and adaptive rendering. Explore 12 drop sites around a compressed Kanyakumari district, including the Mathoor walkway, Marthandam, Vadasery, Padmanabhapuram, Thiruparappu and Pechiparai. Open the map in Free Roam for quick travel. All friends need Streets or the current browser version for online games. Solo against 49 bots, invite 2–50 people to Royale or Versus, or play Co-op with 2–6 players. Separate app and local saves. Preview builds use temporary signing keys."
+            --title "Last Shore Frontier #$GITHUB_RUN_NUMBER" \
+            --notes "Last Shore Frontier 5.0.0 for Android 8+ and Windows x64. On Windows extract the whole ZIP and open LastShore.exe. Use F11 for fullscreen, Shift to sprint and right click or E to scope. Android adds a one-tap sprint lock. Try all 12 drop views with new terrain, buildings and foliage. Use the current browser game or Frontier on every device for shared rooms. Android installs separately with its own saves and a temporary test key. The portable preview has no custom publisher signature."

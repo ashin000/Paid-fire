@@ -15,7 +15,8 @@ export function conditions(time, mode = 'dynamic') {
   const rain = mode === 'rain' ? 1 : mode === 'dynamic' ? window(68, 87, 110, 136) : 0
   const wet = mode === 'rain' ? 1 : mode === 'dynamic' ? window(71, 97, 119, 149) : 0
   const flash = rain ** 3 * Math.exp(-((time + 8) % 17.7) * 6)
-  return { dusk, rain, wet, flash }
+  const cloud = mode === 'overcast' ? 1 : mode === 'dynamic' ? window(58, 79, 119, 148) : rain
+  return { dusk, rain, wet, flash, cloud }
 }
 
 export class Climate {
@@ -88,9 +89,10 @@ export class Climate {
     s.sheltered = !!house && p.y < house.y + 3.6
     m.weather = s
     if (!this.gl) return
-    this.scene.fog.density = 0.0086 + s.rain * 0.0063 + s.dusk * 0.0015
+    this.scene.fog.density = 0.0078 + s.rain * 0.0063 + s.dusk * 0.0015
     this.scene.fog.color
-      .setHex(0xc0cbd2)
+      .setHex(0xb1d5e4)
+      .lerp(this.tint.setHex(0xc0cbd2), s.cloud)
       .lerp(this.tint.setHex(0xffc18c), s.dusk)
       .lerp(this.tint.setHex(0x92a7b2), s.rain)
     this.muzzle.intensity = quality === 'high' ? p.flash * 55 : 0

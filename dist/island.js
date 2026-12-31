@@ -369,6 +369,18 @@ for (const [cx, cz] of [
         layout.push([x, z, dx > 0 ? 11 : 9, dz ? 9 : 11])
     }
 }
+// Roof silhouettes are shared by bullet collision, the camera and the renderer.
+// Small coastal homes, working shops and concrete town blocks use one playable ground floor.
+function building(x, z, i) {
+  const town =
+    (Math.abs(x) < 66 && Math.abs(z) < 64) ||
+    Math.hypot(x + 207, z + 66) < 50 ||
+    Math.hypot(x + 71, z - 146) < 42
+  const coastTown = z > 218 || x < -286
+  if (town) return i % 5 === 1 ? 'terrace' : 'shop'
+  if (coastTown) return i % 3 === 1 ? 'tiled' : 'lodge'
+  return i % 4 === 0 ? 'terrace' : 'tiled'
+}
 export const houses = layout
   .filter(([x, z]) => !reserved(x, z, 9))
   .map(([x, z, w, d], i) => ({
@@ -377,6 +389,7 @@ export const houses = layout
     w,
     d,
     y: raw(x, z),
+    style: building(x, z, i),
     palette: i % 5,
     walls: [],
   }))
@@ -517,7 +530,8 @@ for (let house of houses) {
     wall(x + (k * w) / 2, z, 0.28, 2.9, -1, 0.95)
     wall(x + (k * w) / 2, z, 0.28, 2.9, 2.5)
   }
-  solid(x, z, w + 1, d + 1, y + 3.82, y + 5.6)
+  const top = house.style === 'shop' ? 7.85 : house.style === 'tiled' ? 5.6 : 4.73
+  solid(x, z, w + 1, d + 1, y + 3.82, y + top)
 }
 solid(26, -106, 5.8, 5.8, 0, height(26, -106) + 26)
 function prop(kind, x, z, w, d, h, c = 0) {
@@ -694,6 +708,34 @@ supplies.push(
   { x: -4, z: 33, kind: 'upgrade' },
   { x: 0, z: 15, kind: 'ammo' },
 )
+// Street cover is placed after the seeded world, preserving the loot sequence.
+// Each entry is [x, z, width, depth, height, model, paint index].
+export const streetCover = [
+  [-11, 313, 4.1, 2.24, 2.93, 'kiosk', 0],
+  [9, 317, 4.38, 1.95, 2.05, 'truck', 1],
+  [-14, 38, 4.38, 1.95, 2.05, 'truck', 2],
+  [-2, 42, 4.1, 2.24, 2.93, 'kiosk', 1],
+  [-14, 26, 4.1, 2.24, 2.93, 'kiosk', 3],
+  [3, 26, 3.02, 1.4, 1.96, 'taxi', 0],
+  [195, 222, 4.1, 2.24, 2.93, 'kiosk', 2],
+  [179, 206, 4.38, 1.95, 2.05, 'truck', 0],
+  [236, -126, 4.38, 1.95, 2.05, 'truck', 3],
+  [255, -130, 4.1, 2.24, 2.93, 'kiosk', 1],
+  [-324, 18, 4.1, 2.24, 2.93, 'kiosk', 4],
+  [-303, 18, 4.38, 1.95, 2.05, 'truck', 1],
+  [-152, -28, 3.02, 1.4, 1.96, 'taxi', 0],
+  [-138, -20, 4.1, 2.24, 2.93, 'kiosk', 2],
+  [97, 229, 4.38, 1.95, 2.05, 'truck', 2],
+  [118, 237, 4.1, 2.24, 2.93, 'kiosk', 4],
+  [-148, 215, 4.1, 2.24, 2.93, 'kiosk', 0],
+  [-149, 203, 4.38, 1.95, 2.05, 'truck', 1],
+  [-65, 136, 3.02, 1.4, 1.96, 'taxi', 0],
+  [-77, 120, 4.1, 2.24, 2.93, 'kiosk', 1],
+  [89, -238, 4.38, 1.95, 2.05, 'truck', 3],
+  [-213, -76, 4.1, 2.24, 2.93, 'kiosk', 3],
+  [-201, -92, 3.02, 1.4, 1.96, 'taxi', 0],
+].map(([x, z, w, d, h, model, paint]) => ({ x, z, w, d, h, y: groundHeight(x, z), model, paint }))
+for (const o of streetCover) solid(o.x, o.z, o.w, o.d, o.y - 0.55, o.y + o.h)
 // A short local breadth-first route lets bots take doors and paths around obstacles.
 export function route(p, goal) {
   const n = 33,

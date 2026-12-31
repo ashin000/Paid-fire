@@ -25,7 +25,7 @@ export class IslandRoom extends DurableObject {
     ws.addEventListener('close', drop)
     ws.addEventListener('error', drop)
     ws.addEventListener('message', (e) => this.room.message(ws, e.data))
-    if (url.searchParams.get('v') !== '4') this.room.reject(ws, 'Update to Last Shore Streets to play online.')
+    if (url.searchParams.get('v') !== '5') this.room.reject(ws, 'Update to Last Shore Frontier to play online.')
     else
       this.room.join(ws, {
         code: url.searchParams.get('room'),
@@ -51,7 +51,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url)
     if (url.pathname === '/health')
-      return Response.json({ game: 'Last Shore', protocol: 4, revision: env.REVISION })
+      return Response.json({ game: 'Last Shore', protocol: 5, revision: env.REVISION })
     if (request.method !== 'GET' && request.method !== 'HEAD')
       return new Response('Method not allowed', { status: 405 })
     const match = url.pathname.match(/^\/rooms\/(new|[A-HJ-NP-Z2-9]{6})$/)

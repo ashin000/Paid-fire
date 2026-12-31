@@ -1,6 +1,18 @@
 import { towns, coast, frontier, lake, riverX, bays, wings, taxiRanks } from './district.js'
 import { relief } from './relief.js'
-import { randomStream, TAU, dist, MAP_EDGE, shore, roads, places, houses, props, clamp } from './island.js'
+import {
+  randomStream,
+  TAU,
+  dist,
+  MAP_EDGE,
+  shore,
+  roads,
+  places,
+  houses,
+  props,
+  streetCover,
+  clamp,
+} from './island.js'
 const icons = {
   pin: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0ZM9.5 10a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
   group:
@@ -25,6 +37,7 @@ const icons = {
   eye: 'M2 12Q12 -2 22 12Q12 26 2 12ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
   crouch: 'M15 4a2 2 0 1 0 4 0a2 2 0 1 0-4 0M14 7l-4 6 7 1-1 6h3M11 11 6 16l5 4H4m9-12 3 2 5-2M9 6l-3 5',
   prone: 'M16 11a2 2 0 1 0 4 0a2 2 0 1 0-4 0M22 15h-6l-4-2-5 2H2m12-1-1 3H9M1 11l6 4M11 9l-4 2',
+  sprint: 'M14 4a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 12l3-4h5l3 4h4M14 8l-4 6 5 2 1 5M10 14l-3 5H2M2 8h3M1 14h4',
   jump: 'M12 4a2 2 0 1 0 4 0a2 2 0 1 0-4 0M5 11l4-4 5 2 6-6m-8 6-3 6-6 3m6-3 7-1v7',
   bullets: 'M6 17V8l2.5-5L11 8v9Zm7 0V8l2.5-5L18 8v9ZM6 19h5v2H6zm7 0h5v2h-5z',
   reload: 'M3 11a9 9 0 1 1 2 7M3 4v7h7',
@@ -203,7 +216,7 @@ function atlas() {
   for (const k of [-1, 1]) c.fillRect(market.x + k * 18 - 5, market.z - 35, 10, 70)
   c.fillStyle = '#61707b'
   c.fillRect(market.x - 5, market.z - 39, 10, 78)
-  for (let h of [...houses, ...props]) {
+  for (let h of [...houses, ...streetCover, ...props]) {
     if (['rock', 'crate', 'wall'].includes(h.kind)) continue
     c.fillStyle = h.kind ? '#547282' : '#f4d7ad'
     c.fillRect(h.x - h.w / 2, h.z - h.d / 2, h.w, h.d)

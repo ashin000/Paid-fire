@@ -95,11 +95,18 @@ export function cape(b) {
     for (let i = 0; i < 6; i++) b.cyl(k * 2.94, -1, 350 + 8 * i, 0.5, 0.44, 2.63, stone)
   }
   // Granite sea fort with four entry gates.
-  b.layer = 3
+  b.layer = 9
   for (const [x, z, w, d] of fort) {
     const y = height(x, z)
     b.box(x, y + 1.2, z, w, 6.84, d, stone)
     b.box(x, y + 4.54, z, w + 0.4, 0.32, d + 0.4, sand)
+    b.box(x, y + 0.22, z, w + 0.38, 1.58, d + 0.38, 0x706d55)
+    b.box(x, y + 1.1, z, w + 0.29, 0.22, d + 0.29, 0x9d886f)
+    if (w > d) {
+      const side = Math.sign(x - 185)
+      b.box(185 + 3.61 * side, y + 2.18, z, 1.31, 4.44, 3.28, 0x95826c)
+      for (let n = 0; n < 3; n++) b.box(185 + 3.61 * side, y + 0.92 + 1.75 * n, z, 1.38, 0.21, 3.48, 0xb3a28d)
+    }
     for (let i = 1; i < Math.max(w, d); i += 3)
       b.box(x + (w > d ? i - w / 2 : 0), y + 5.13, z + (d > w ? i - d / 2 : 0), 1.6, 1.15, 1.6, stone)
   }

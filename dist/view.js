@@ -293,25 +293,40 @@ function crate(c) {
 function cache(id) {
   const b = new Batch(),
     c = weapons[id].color
-  b.box(0, 0.15, 0, 1.18, 0.3, 0.52, black)
+  b.box(0, 0.15, 0, 1.18, 0.3, 0.52, 0x484734)
+  b.box(0, 0.029, 0, 1.21, 0.062, 0.551, 0x34332a)
+  for (const k of [-1, 1]) {
+    for (const j of [-1, 1]) {
+      b.box(0.238 * j, 0.24, 0.27 * k, 0.074, 0.156, 0.037, 0x878679)
+      b.box(0.238 * j, 0.246, 0.292 * k, 0.064, 0.065, 0.021, 0x454941)
+    }
+    b.box(0, 0.155, 0.269 * k, 0.198, 0.073, 0.025, 0x151a1e)
+    b.box(0, 0.156, 0.287 * k, 0.168, 0.02, 0.027, metal)
+  }
   b.box(0, 0.326, 0, 1.23, 0.064, 0.56, 0x51584a)
-  b.box(0, 0.245, 0, 0.6, 0.066, 0.54, c)
+  b.box(0, 0.242, 0, 0.368, 0.046, 0.54, c)
   for (const k of [-1, 1]) b.box(0.435 * k, 0.175, 0, 0.088, 0.365, 0.573, metal)
   const gunStart = b.v.length
   // Let the silhouette, scope and magazine identify the weapon before pickup.
   const reach = [0.51, 0.15, 0.32, 0.57, 0.71, 0.62][id]
   b.box(-0.48, 0.81, 0, 0.36, 0.162, 0.125, coal)
   b.box(-0.055, 0.847, 0, 0.53, 0.18, 0.15, black)
-  b.box(-0.07, 0.919, 0, 0.53, 0.076, 0.158, c)
+  b.box(-0.07, 0.919, 0, 0.53, 0.046, 0.158, 0x535955)
+  b.box(-0.61, 0.815, 0, 0.084, 0.2, 0.13, 0x252621)
+  b.box(-0.151, 0.872, 0, 0.18, 0.038, 0.158, c)
+  b.box(0.117, 0.855, 0, 0.193, 0.081, 0.166, 0x5e605c)
+  for (let j = 0; j < 4; j++) b.box(0.051 + j * 0.045, 0.853, 0, 0.014, 0.044, 0.17, black)
+  b.box(reach - 0.132, 0.912, 0, 0.033, 0.094, 0.034, black)
   b.box(reach * 0.5 + 0.08, 0.867, 0, reach - 0.12, id === 3 ? 0.14 : 0.086, 0.114, metal)
   b.box(reach, 0.867, 0, 0.144, 0.112, 0.136, black)
   b.box(-0.22, 0.65, 0, 0.11, 0.235, 0.113, coal)
-  b.box(0.05, 0.666, 0, id === 5 ? 0.328 : 0.123, id === 3 ? 0.106 : 0.27, 0.15, c)
+  b.box(0.05, 0.666, 0, id === 5 ? 0.328 : 0.123, id === 3 ? 0.106 : 0.27, 0.13, 0x4c5149)
+  b.box(0.05, 0.595, 0, id === 5 ? 0.329 : 0.124, 0.042, 0.133, c)
   if (id === 4) {
     b.box(-0.09, 1.066, 0, 0.31, 0.099, 0.085, black)
     b.box(-0.09, 1, 0, 0.12, 0.084, 0.064, metal)
   }
-  for (let i = gunStart + 1; i < b.v.length; i += 3) b.v[i] -= 0.17
+  for (let i = gunStart + 1; i < b.v.length; i += 3) b.v[i] -= 0.175
   if (id === 5) {
     for (let i = 0; i < 3; i++)
       b.cyl(0, 0.35, 0, 0.097 - i * 0.028, 0.04, 8 + i * 6, i === 2 ? 0xfff6bd : c, 6)
@@ -410,9 +425,9 @@ export class View {
   resize(quality = 'auto', weather = 'dynamic') {
     if (this.renderer.isWebGLRenderer && quality === 'high') {
       const cap = this.renderer.capabilities
-      // The scenery shader needs ten maps, the panorama and a shadow sampler.
+      // The scenery shader needs eleven maps, the panorama and a shadow sampler.
       if (
-        cap.maxTextures < 12 ||
+        cap.maxTextures < 13 ||
         (!cap.isWebGL2 && !this.renderer.extensions.has('OES_standard_derivatives'))
       )
         quality = 'auto'
@@ -420,7 +435,17 @@ export class View {
     this.climate.mode = weather
     this.quality = quality
     this.fx.low = quality === 'low'
-    let cap = quality === 'low' ? 470000 : quality === 'high' ? 1450000 : 920000
+    const desktop = typeof matchMedia === 'function' && matchMedia('(pointer:fine)').matches
+    let cap =
+      quality === 'low'
+        ? 470000
+        : quality === 'high'
+          ? desktop
+            ? 2630000
+            : 1450000
+          : desktop
+            ? 1450000
+            : 920000
     let w = innerWidth,
       h = innerHeight
     this.maxRatio = Math.min(devicePixelRatio, Math.sqrt(cap / (w * h)))
@@ -529,12 +554,12 @@ export class View {
     this.fx.update(dt)
     const bob =
       this.renderer.isWebGLRenderer && !m.descent && !m.zoom ? m.me.run * 0.022 * Math.cos(m.me.walk * 2) : 0
-    cam.position.set(c.x, c.y + bob - this.fx.drop, c.z)
-    cam.rotation.set(c.pitch + this.fx.recoil * (m.zoom ? 0.45 : 1), -c.yaw, this.fx.bank, 'YXZ')
+    cam.position.set(c.x, m.zoom ? c.y : c.y + bob - this.fx.drop, c.z)
+    cam.rotation.set(c.pitch + (m.zoom ? 0 : this.fx.recoil), -c.yaw, m.zoom ? 0 : this.fx.bank, 'YXZ')
     // Orbit the view only. Walking direction and the aim sent to the room
     // are unchanged while the eye button is held.
     const orbit = m.orbit || 0
-    if (orbit && !m.descent && !m.watching) {
+    if (orbit && !m.descent && !m.zoom && !m.watching) {
       const p = m.me,
         d = clamp(Math.abs(orbit) * 1.9, 0, 1)
       const y = p.y + bodyHeight(p) * 0.51
@@ -585,7 +610,7 @@ export class View {
       child.geometry = prefab.geometry
       child.material = prefab.material
       child.visible = true
-      child.position.set(s.x, s.y + 0.084 + Math.max(0, (s.unlock || 0) - m.groundTime) * 7, s.z)
+      child.position.set(s.x, s.y + 0.023 + Math.max(0, (s.unlock || 0) - m.groundTime) * 7, s.z)
       child.rotation.y = i * 0.244
       child.scale.setScalar(s.air ? 1 : s.kind === 'gun' ? 0.76 : 0.86)
     }

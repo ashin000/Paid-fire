@@ -1,3 +1,4 @@
+import { publicSpaces } from './neighborhoods.js'
 import { street } from './street.js'
 import { loadTamil } from './tamil.js'
 import * as T from './three.js'
@@ -32,19 +33,28 @@ const fonts = typeof document === 'undefined' ? null : loadTamil().catch(() => {
 function lettering(scene, signs) {
   if (typeof document === 'undefined') return
   const canvas = document.createElement('canvas')
+  // Repeated shop names reuse a single atlas slot on every facade.
+  const slots = new Map(),
+    columns = 8
+  for (const s of signs) {
+    const key = s.ta + '|' + s.en + '|' + s.bg
+    if (!slots.has(key)) slots.set(key, slots.size)
+    s.slot = slots.get(key)
+  }
   canvas.width = 2048
-  canvas.height = signs.length <= 32 ? 1024 : 2048
+  canvas.height = slots.size <= 64 ? 1024 : 2048
   const ctx = canvas.getContext('2d')
   if (!ctx?.fillText) return
+  ctx.scale(0.5, 1)
   const xyz = [],
     uv = []
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
   texture.anisotropy = 4
   function paint(build) {
-    signs.forEach(({ position: [x, y, z], w, h, ta, en, bg, angle }, i) => {
-      const left = (i % 4) * 512,
-        top = Math.floor(i / 4) * 128
+    signs.forEach(({ position: [x, y, z], w, h, ta, en, bg, angle, slot: i }) => {
+      const left = (i % columns) * 512,
+        top = Math.floor(i / columns) * 128
       ctx.fillStyle = '#' + bg.toString(16).padStart(6, '0')
       ctx.fillRect(left, top, 512, 128)
       ctx.strokeStyle = '#fff4cf'
@@ -67,7 +77,7 @@ function lettering(scene, signs) {
         [0, 0],
       ]) {
         xyz.push(x + (a - 0.5) * w * Math.cos(angle), y + (0.5 - b) * h, z - (a - 0.5) * w * Math.sin(angle))
-        uv.push((left + 2 + a * 508) / 2048, 1 - (top + 2 + b * 124) / canvas.height)
+        uv.push((left + 2 + a * 508) / (512 * columns), 1 - (top + 2 + b * 124) / canvas.height)
       }
     })
     texture.needsUpdate = true
@@ -102,6 +112,17 @@ function market({ box, pole, sign }) {
       box(k * 12.8, 3.32, z, 1.35, 0.21, 9.8, c)
       box(k * 13.05, 3.89, z, 0.3, 1.05, 9.8, 0x8b2d25)
       box(k * 12.8, 4.51, z, 1.35, 0.14, 9.8, chalk)
+      // Cloth sunshades, rolled shutters and steel fittings sit just above head height.
+      for (let n = 0; n < 10; n++) {
+        const shade = n % 2 ? 0xebd8b7 : [0x984732, 0x33786a, 0x365479][(j + 3) % 3]
+        box(k * 12.33, 3.108, z - 4.36 + n * 0.97, 1.92, 0.088, 0.975, shade)
+        box(k * 11.39, 3.016, z - 4.36 + n * 0.97, 0.11, 0.24, 0.975, shade)
+      }
+      for (const u of [-3, 0, 3]) {
+        box(k * 13.01, 1.46, z + u, 0.116, 2.61, 2.6, 0x787d73, 4)
+        box(k * 12.93, 0.25, z + u, 0.072, 0.135, 2.6, iron)
+        box(k * 12.89, 0.42, z + u, 0.113, 0.16, 0.29, stone)
+      }
       const [ta, en] = [
         ['குமரி', 'KUMARI SILKS'],
         ['சந்தை', 'FRESH MARKET'],
@@ -197,7 +218,7 @@ function station({ b, p, box, pole, sign }) {
     sign(u, 2.89, 3.31, 2.34, 0.52, ta, en, 0x14242b)
   })
 }
-function palace({ b, p, box, quad, sign }) {
+function palace({ b, p, box, pole, quad, sign }) {
   const tile = 0xb8522d
   function roof(x, y, z, w, d, h) {
     const e = w / 2,
@@ -289,14 +310,28 @@ function palace({ b, p, box, quad, sign }) {
   roof(0, 7.55, 14, 11, 8, 2.77)
   gable(0, 7.51, 18.03, 5.6, 2.56)
   gable(0, 3.86, 18.04, 4.8, 1.84)
+  for (const k of [-1, 1]) {
+    const x = 3.35 * k
+    box(x, 1.32, 16.64, 0.54, 2.79, 0.33, 0x5b3721, 4)
+    for (let j = 0; j < 6; j++) box(x, 0.24 + j * 0.43, 16.84, 0.548, 0.07, 0.12, 0xb5773a)
+    pole(x, 2.643, 16.77, 0.28, 0.12, 0xc9903c)
+    pole(x, 2.756, 16.77, 0.17, 0.47, 0xffce75)
+    pole(x, 3.21, 16.77, 0.26, 0.1, 0x864728)
+    pole(x, 3.309, 16.77, 0.073, 0.24, 0xb48147)
+    for (let i = 0; i < 5; i++) box(k * (0.48 + i), 7.64, 17.95, 0.133, 0.17, 0.31, 0xb1773c)
+  }
   sign(-9, 2.14, 16.55, 8, 1.41, 'பத்மநாபபுரம் அரண்மனை', 'PADMANABHAPURAM', 0x733725)
 }
 
 // Water runs along the channel on the south side. Leave the northern lane open.
-function aqueduct({ box, quad, sign }, water) {
+function aqueduct({ box, quad, sign, pole }, water) {
   for (const x of arches) {
-    box(x, -9.7, 0, 1.05, 17.25, 2.4, 0xac7652, 1)
-    box(x, -12.4, 0, 1.28, 12.2, 2.58, 0xa86b48, 1)
+    box(x, -9.7, 0, 1.05, 17.25, 2.4, 0xa58469, 1)
+    box(x, -16.96, 0, 1.96, 2.4, 3.33, 0x615f49, 9)
+    box(x, -15.72, 0, 1.82, 0.28, 3.13, 0x888270, 9)
+    box(x, -6.22, 0, 1.44, 0.28, 2.79, 0x806857, 1)
+    box(x, -1.72, 0, 1.87, 0.21, 3.97, 0x786752, 1)
+    box(x, -12.4, 0, 1.28, 12.2, 2.58, 0x97765c, 1)
     box(x, -1.35, 0, 1.65, 0.65, 3.85, stone, 1)
     for (const k of [-1, 1])
       quad(
@@ -304,7 +339,7 @@ function aqueduct({ box, quad, sign }, water) {
         [x + 1.8, -1, k * 1.21],
         [x - 1.8, -1, k * 1.21],
         [x - 0.45, -2.9, k * 1.21],
-        0xa47756,
+        0x93735d,
       )
   }
   box(0, -0.65, 0, 112, 0.86, 4.75, 0x9d8062, 1)
@@ -314,6 +349,14 @@ function aqueduct({ box, quad, sign }, water) {
     box(0, 1.03, z, 112, 0.13, 0.17, 0x74462b, 4)
     box(0, 0.64, z, 112, 0.1, 0.1, 0x925a38, 4)
     for (let i = -28; i <= 28; i++) box(i * 2, 0.58, z, 0.15, 1.14, 0.16, 0xb5744e, 1)
+  }
+  for (let x = -48; x <= 48; x += 16) {
+    pole(x, 1, -2.4, 0.065, 2.73, iron)
+    box(x, 3.69, -2.048, 0.087, 0.082, 0.78, iron)
+    box(x, 3.63, -1.64, 0.35, 0.12, 0.44, 0x635c51)
+    box(x, 3.56, -1.64, 0.29, 0.04, 0.36, 0xf6dfac)
+    box(x, 0.83, 1.1, 0.33, 0.39, 0.26, 0xe3d4bb, 1)
+    box(x, 0.81, 1.1, 0.337, 0.103, 0.29, 0x9c512c)
   }
   water.quad([-56, 0.22, 1.18], [56, 0.22, 1.18], [56, 0.22, 2.34], [-56, 0.22, 2.34], 0x478579)
   for (let z = -30; z < 30; z += 2) {
@@ -387,7 +430,20 @@ function reservoir({ b, p, box, sign }, water, random) {
   for (const tri of T.ShapeUtils.triangulateShape(points, [])) {
     water.tri(...tri.map((i) => [lake[i][0], -1, lake[i][1]]), 0x337887)
   }
-  box(0, -5.2, 0, 79, 10, 3.6, stone, 1)
+  box(0, -5.2, 0, 79, 10, 3.6, stone, 9)
+  // Gate housings and painted depth marks along the reservoir wall.
+  for (const x of [-27, -9, 9, 27]) {
+    box(x, -4.45, 1.86, 9.16, 8.64, 0.28, 0x3c6662, 4)
+    for (let j = 1; j < 8; j++) box(x, -j, 2.061, 9.19, 0.11, 0.21, iron)
+    for (const k of [-1, 1]) {
+      box(x + 4.68 * k, -4.31, 2.16, 0.68, 8.7, 0.87, 0xaaa08b, 1)
+      for (let j = 0; j < 15; j++)
+        box(x + 4.68 * k, -0.24 - j * 0.51, 2.603, 0.37, 0.18, 0.052, j % 2 ? 0xe8d59e : 0xb35a3c)
+    }
+    box(x, 0.954, 0, 5.5, 0.24, 0.84, 0x765c47, 4)
+    box(x, 1.34, 0, 0.94, 0.56, 0.68, 0x52665c, 4)
+    box(x, 1.673, 0, 1.15, 0.12, 0.86, 0x975e37, 2)
+  }
   box(6, -0.09, 12, 9, 0.23, 23, 0x968e7b, 1)
   for (const k of [-1, 1]) {
     const x = 6 + k * 4.37
@@ -497,7 +553,11 @@ function stream(scene, t, clock) {
   float spray=.5+.5*sin(1.8*p.x+sin(p.z*2.1))*sin(.72*p.y+sin(p.x*3.));
   float eddy=sin(16.*p.z+tide*2.2+sin(5.*p.x+2.6*p.z)*1.75);
   float shine=smoothstep(.76,1.,eddy*sin(p.z*4.6+sin(p.x*4.8+tide)));
-  if(kind>.5)diffuseColor.rgb*=.47+.14*runoff+.13*streak+.54*spray;
+  if(kind>.5){
+    float thread=sin(51.*p.x+sin(9.*p.x+p.y)+.77*sin(p.y*3.3+12.*tide));
+    float foam=smoothstep(.25,.96,streak*runoff+.21*thread);
+    diffuseColor.rgb=mix(diffuseColor.rgb*(.38+.15*runoff+.11*streak+.48*spray+.085*thread),vec3(.87,.93,.92),foam*.62);
+  }
   else diffuseColor.rgb+=vec3(.09,.12,.13)*(.32+.27*eddy+shine*2.3);
   `,
           )
@@ -508,7 +568,7 @@ function stream(scene, t, clock) {
     },
   }
 }
-export function landmarks(scene, at, gl) {
+export function* landmarks(scene, at, gl, shadow) {
   const signs = [],
     clock = { value: 0 },
     random = randomStream(854)
@@ -528,6 +588,7 @@ export function landmarks(scene, at, gl) {
     draw.b.layer = 0
     water?.finish()
   }
+  yield* publicSpaces((t) => builder(at, t, signs), shadow)
   if (gl) lettering(scene, signs)
   return (time) => {
     clock.value = time

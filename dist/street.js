@@ -7,7 +7,7 @@ const rubber = 0x1c1f21,
   cream = 0xe7e5da,
   enamel = 0xda8416,
   trim = 0x303537
-function wheel({ p, b }, x, y, z, r, w, bike = false) {
+export function wheel({ p, b }, x, y, z, r, w, bike = false) {
   const steps = bike ? 10 : 16,
     outer = bike ? 0.73 : 0.57
   const point = (i, radius, side) =>
@@ -44,7 +44,7 @@ function wheel({ p, b }, x, y, z, r, w, bike = false) {
     }
   }
 }
-function auto(draw, u, v) {
+export function auto(draw, u, v) {
   const { b, p } = draw
   const block = (x, y, z, ...args) => draw.box(u + x, y, v + z, ...args)
   const q = (x, y, z) => p(u + x, y, v + z)

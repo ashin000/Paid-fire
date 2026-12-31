@@ -218,7 +218,46 @@ function fieldPack(b, accent) {
     )
     b.block(s * 0.175, 0.183, 0.165, 0.024, 0.032, 0.124, web)
   }
-  for (const y of [0.13, 0.172]) b.block(0, y, 0.317, 0.184, 0.019, 0.008, canvas)
+  // Rolled weatherproof cover strapped across the lower pack.
+  b.tube(
+    [
+      [-0.184, 0.082, 0.281, 0],
+      [-0.183, 0.082, 0.281, 0.052],
+      [-0.16, 0.082, 0.281, 0.056],
+      [0, 0.082, 0.283, 0.052],
+      [0.159, 0.082, 0.281, 0.056],
+      [0.183, 0.082, 0.281, 0.052],
+      [0.184, 0.082, 0.281, 0],
+    ],
+    0x84745a,
+    1,
+    14,
+  )
+  for (const s of [-1, 1]) {
+    b.tube(
+      [
+        [s * 0.081, 0.082, 0.281, 0.054],
+        [s * 0.11, 0.082, 0.281, 0.056],
+      ],
+      edge,
+      1,
+      14,
+    )
+    b.block(s * 0.094, 0.079, 0.338, 0.027, 0.024, 0.006, 0x988868)
+    b.block(s * 0.157, 0.037, 0.072, 0.095, 0.117, 0.078, 0x494535)
+    b.block(s * 0.157, 0.064, 0.115, 0.099, 0.042, 0.02, edge)
+    b.block(s * 0.157, 0.054, 0.126, 0.023, 0.028, 0.006, 0x908267)
+  }
+  b.tube(
+    [
+      [0.143, 0.172, 0.202, 0.019],
+      [0.16, 0.354, 0.209, 0.018],
+      [0.16, 0.396, 0.21, 0.012],
+      [0.16, 0.623, 0.22, 0.004],
+    ],
+    graphite,
+  )
+  for (const y of [0.144, 0.177]) b.block(0, y, 0.317, 0.184, 0.019, 0.008, canvas)
 }
 function jacket(root, accent) {
   const b = new Parts()
@@ -585,6 +624,7 @@ function outfit(parent, s, accent) {
   )
   upper.block(s * 0.088, -0.074, 0, 0.012, 0.083, 0.085, graphite)
   upper.block(s * 0.096, -0.065, 0, 0.009, 0.012, 0.064, accent)
+  upper.block(s * 0.096, -0.086, 0, 0.009, 0.008, 0.043, 0xc3b49a)
   lower.form(
     [
       [-0.279, 0.036, 0.034],
@@ -907,6 +947,7 @@ export class Ranger {
     this.root = new T.Group()
     parent.add(this.root)
     this.chest = jacket(this.root, accent)
+    this.chest.scale.set(1.067, 1, 1.032)
     this.head = portrait(this.chest)
     this.arms = [-1, 1].map((s) => outfit(this.root, s, accent))
     this.gun = weapon(this.root)
@@ -1087,7 +1128,7 @@ export class Ranger {
         -0.11 * sign - prone * sign * 0.73,
         sign * 0.31 * prone,
       )
-      const shoulder = V(sign * 0.205, 0.428, -0.004)
+      const shoulder = V(sign * 0.218, 0.428, -0.004)
         .applyQuaternion(chest.quaternion)
         .add(chest.position)
       const hand = V(0, sign > 0 ? -0.054 : -0.036, sign > 0 ? -0.123 : m.gun ? -0.208 : -0.402)

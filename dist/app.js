@@ -90,7 +90,9 @@ let m = null,
   loading = false,
   last = 0,
   noticeTimer
-let touch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0
+let touch =
+  matchMedia('(pointer:coarse)').matches ||
+  (navigator.maxTouchPoints > 0 && !matchMedia('(pointer:fine)').matches)
 function notice(text) {
   $('notice').textContent = text
   $('notice').hidden = false
@@ -317,9 +319,10 @@ click('friends', () => openFriends())
 function help() {
   let tips = touch
     ? row('Move', 'Left joystick') +
+      row('Sprint', 'Tap to run · Tap again to stop') +
       row('Turn', 'Drag on the right') +
       row('Shoot & steer', 'Hold and drag fire') +
-      row('Aim / Jump', 'Crosshair / Runner') +
+      row('Scope / Jump', 'Scope ring / Jump icon') +
       row('Crouch / Prone', 'Tap pose again to stand') +
       row('Free look', 'Drag the eye button') +
       row('Loot gun', 'Tap the weapon card') +
@@ -330,7 +333,7 @@ function help() {
       row('Look', 'Mouse or drag · Arrows') +
       row('Crouch / Prone', 'C / Z') +
       row('Look around', 'Hold V and move mouse') +
-      row('Fire / Aim', 'Left click or F / Right click') +
+      row('Fire / Scope', 'Left click or F / Right click or E') +
       row('Jump / Fast drop', 'Space') +
       row('Reload / Medkit', 'R / H') +
       row('Loot gun', 'G') +
@@ -354,7 +357,7 @@ function settings() {
   dialog(
     'settings',
     'Settings',
-    '<label>Sound effects<input id="sfx" type="checkbox"></label><label>Aim assist<input id="assist" type="checkbox"></label><label>Look sensitivity<input id="sense" type="range" min="0.35" max="2.2" step="0.05"></label><label>Graphics<select id="quality"><option value="auto">Balanced</option><option value="low">Performance</option><option value="high">Ultra · HD</option></select></label><label>Weather<select id="weather"><option value="dynamic">Dynamic</option><option value="clear">Overcast</option><option value="sunset">Sunset</option><option value="rain">Monsoon</option></select></label>' +
+    '<label>Sound effects<input id="sfx" type="checkbox"></label><label>Aim assist<input id="assist" type="checkbox"></label><label>Look sensitivity<input id="sense" type="range" min="0.35" max="2.2" step="0.05"></label><label>Graphics<select id="quality"><option value="auto">Balanced</option><option value="low">Performance</option><option value="high">Ultra · HD</option></select></label><label>Weather<select id="weather"><option value="dynamic">Dynamic</option><option value="clear">Sunny</option><option value="overcast">Overcast</option><option value="sunset">Sunset</option><option value="rain">Monsoon</option></select></label>' +
       btn('done', 'Done', true),
   )
   $('sfx').checked = profile.sound
@@ -635,7 +638,22 @@ let stickId = null,
   joyZ = 0,
   mouseFire = false,
   wasLocked = false
+let sprintLocked = false
+let running = false
+function toggleSprint() {
+  if (!playing || !m.active || !m.me.alive || m.countdown || m.heal || m.reload) return
+  sprintLocked = !sprintLocked
+  if (!sprintLocked) return
+  if (m.zoom) m.action('aim')
+  if (m.me.stance) m.action(m.me.stance === 2 ? 'prone' : 'crouch')
+}
+click('sprint', toggleSprint)
+function act(action) {
+  if (action !== 'jump') sprintLocked = false
+  m.action(action)
+}
 function clearInput() {
+  sprintLocked = running = false
   if (m?.online) m.stop()
   held.clear()
   looks.clear()
@@ -698,7 +716,7 @@ window.addEventListener('keydown', (e) => {
     2: '2',
     e: 'aim',
   }[key]
-  if (action) m.action(action)
+  if (action) act(action)
 })
 window.addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()))
 function stick(e) {
@@ -714,7 +732,7 @@ function stick(e) {
 window.addEventListener('pointerdown', (e) => {
   if (!playing) return
   const button = e.target.closest('button')
-  if (button?.id === 'look') {
+  if (button?.id === 'look' && !m.zoom) {
     orbitPointer = e.pointerId
     orbitX = e.clientX
     button.setPointerCapture?.(e.pointerId)
@@ -729,7 +747,7 @@ window.addEventListener('pointerdown', (e) => {
   }
   if (!mobile && button?.id !== 'fire') {
     if (e.button === 2) {
-      m.action('aim')
+      act('aim')
       return
     }
     if (e.button === 0) {
@@ -755,10 +773,11 @@ window.addEventListener('pointerdown', (e) => {
   } catch {}
 })
 function orbitBy(dx) {
+  if (m.zoom) return
   m.orbit = clamp((m.orbit || 0) - (dx * 5.8) / Math.max(330, Math.min(innerHeight, 700)), -Math.PI, Math.PI)
 }
 document.addEventListener('mousemove', (e) => {
-  if (playing && document.pointerLockElement && held.has('v')) {
+  if (playing && !m.zoom && document.pointerLockElement && held.has('v')) {
     orbitBy(e.movementX)
     return
   }
@@ -801,7 +820,7 @@ function pointerEnd(e) {
 for (const k of ['pointerup', 'pointercancel']) window.addEventListener(k, pointerEnd)
 for (let id of ['loot', 'jump', 'aim', 'heal', 'reload', 'weapon', 'crouch', 'prone'])
   click(id, () => {
-    if (playing) m.action(id === 'weapon' ? 'switch' : id)
+    if (playing) act(id === 'weapon' ? 'switch' : id)
   })
 function input(dt) {
   const k = (key) => (held.has(key) ? 1 : 0)
@@ -811,13 +830,23 @@ function input(dt) {
   }
   if (k('v')) orbitBy((k('arrowright') - k('arrowleft')) * dt * 255)
   else m.aim((k('arrowright') - k('arrowleft')) * dt * 1.93, (k('arrowup') - k('arrowdown')) * dt * 1.24)
-  if (mouseFire || shootId !== null || k('f')) m.orbit = 0
-  return {
-    x: joyX + k('d') - k('a'),
-    z: joyZ + k('w') - k('s'),
-    sprint: k('shift') || joyZ > 0.94,
-    fire: mouseFire || shootId !== null || k('f'),
-  }
+  const fire = !!(mouseFire || shootId !== null || k('f'))
+  const x = joyX + k('d') - k('a')
+  let z = joyZ + k('w') - k('s')
+  if (fire || m.zoom) m.orbit = 0
+  if (fire || z < -0.18 || !m.me.alive || m.descent || m.countdown || m.heal || m.reload) sprintLocked = false
+  if (sprintLocked) z = 1
+  running = !!(
+    !m.descent &&
+    m.me.alive &&
+    !m.countdown &&
+    !m.zoom &&
+    !m.me.stance &&
+    !m.heal &&
+    !fire &&
+    (sprintLocked || (k('shift') && (x || z)) || joyZ > 0.94)
+  )
+  return { x, z, sprint: running, fire }
 }
 let lastStep = 0,
   feed = [],
@@ -984,7 +1013,17 @@ function drawHud() {
   }
   set($('rounds'), m.mags[m.gun])
   set($('backup'), '/ ' + (m.gun ? '∞' : m.reserve))
-  $('aim').classList.toggle('active', m.zoom)
+  const scoped = m.zoom && p.alive && !m.descent
+  $('hud').classList.toggle('scoped', scoped)
+  $('optic').hidden = !scoped
+  $('aim').hidden = m.descent || !p.alive
+  $('aim').setAttribute('aria-pressed', String(scoped))
+  set($('opticPower'), m.weapon.optic + '×')
+  if (scoped) set($('scopePower'), m.weapon.optic + '×  ' + m.weapon.name)
+  $('sprint').hidden = m.descent || !p.alive || !!m.countdown
+  $('sprint').setAttribute('aria-pressed', String(sprintLocked))
+  $('sprint').classList.toggle('running', running)
+  set(q('#sprint small'), sprintLocked ? 'STOP' : 'SPRINT')
   for (const [id, v] of [
     ['crouch', 1],
     ['prone', 2],
@@ -992,9 +1031,9 @@ function drawHud() {
     $(id).hidden = m.descent
     $(id).setAttribute('aria-pressed', String(p.stance === v))
   }
-  $('look').hidden = m.descent
+  $('look').hidden = m.descent || scoped
   $('look').classList.toggle('active', orbitPointer !== null)
-  $('cross').hidden = m.descent || !!m.orbit
+  $('cross').hidden = m.descent || scoped || !!m.orbit
   $('cross').style.transform = 'translate(-50%,-50%) scale(' + (p.flash ? 1.21 : m.zoom ? 0.8 : 1) + ')'
   $('hitmark').style.opacity = clamp((hitTime - t) * 9, 0, 1)
   $('points').style.opacity = clamp((hitTime - t) * 6, 0, 1)
@@ -1041,6 +1080,7 @@ function drawHud() {
       let xy = view.project(a)
       if (!xy) continue
       let [x, y] = xy
+      if (scoped && Math.hypot(x - w * 0.5, y - h * 0.5) > Math.min(w, h) * 0.41) continue
       if (m.online && a.human) {
         ctx.font = '16px Cond'
         ctx.textAlign = 'center'

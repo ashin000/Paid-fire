@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"
     />
     <meta name="theme-color" content="#041520" />
-    <title>Last Shore · Kumari Streets</title>
+    <title>Last Shore · Kumari Frontier</title>
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
     <link rel="preload" href="anton.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="condensed.woff2" as="font" type="font/woff2" crossorigin />
@@ -65,6 +65,23 @@
       <div id="notice" hidden></div>
     </main>
     <div id="hud" hidden>
+      <div id="optic" hidden aria-hidden="true">
+        <div class="lens">
+          <svg viewBox="-180 -180 360 360" fill="none">
+            <circle r="177" stroke="#a2bbc6" stroke-width="1.4" opacity=".5"/>
+            <circle r="162" stroke="#d3e5d6" opacity=".26" stroke-dasharray="1 13.137"/>
+            <path d="M-180 0H-83 M83 0H180 M0 83V180" stroke="#0b1318" stroke-width="5"/>
+            <g stroke="#10181b" stroke-width="1.35">
+              <path d="M-90 0H-6 M6 0H90 M0 -180V-6 M0 6V90"/>
+              <path d="M-72 -6v12 M-54 -3v6 M-36 -6v12 M-18 -3v6 M18 -3v6 M36 -6v12 M54 -3v6 M72 -6v12
+                       M-3 -18h6 M-5 -36h10 M-3 -54h6 M-5 -72h10 M-4 18h8 M-7 36h14 M-10 54h20 M-13 72h26"/>
+            </g>
+            <circle r="3.4" stroke="#39130e" fill="#ff492e" stroke-width="1.4"/>
+            <circle r="1.35" fill="#ffe79a"/>
+          </svg>
+          <span id="scopePower"></span>
+        </div>
+      </div>
       <canvas id="marks"></canvas>
       <div id="danger"></div>
       <button id="mini" aria-label="View district map" title="View map (M)">
@@ -112,8 +129,11 @@
         <div id="move">
           <div id="stick"><b></b></div>
         </div>
+        <button class="action" id="sprint" aria-label="Toggle auto sprint" aria-pressed="false" hidden>
+          <i data-icon="sprint"></i><small>SPRINT</small>
+        </button>
         <button class="action" id="fire" aria-label="Fire"><i data-icon="bullets"></i></button>
-        <button class="action" id="aim" aria-label="Toggle aim"><i data-icon="target"></i></button>
+        <button class="action" id="aim" aria-label="Toggle scope" aria-pressed="false"><i data-icon="target"></i><small id="opticPower"></small></button>
         <button class="action" id="jump" aria-label="Jump or fast drop"><i data-icon="jump"></i></button>
         <button class="action" id="crouch" aria-label="Crouch" aria-pressed="false"><i data-icon="crouch"></i></button>
         <button class="action" id="prone" aria-label="Go prone" aria-pressed="false"><i data-icon="prone"></i></button>

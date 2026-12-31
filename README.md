@@ -1,8 +1,8 @@
-# Last Shore Streets
+# Last Shore Frontier
 
-[Play Last Shore online](https://last-shore.ashinravindran4.workers.dev/) · [Download Android builds](https://github.com/ashin000/Paid-fire/releases)
+[Play Last Shore online](https://last-shore.ashinravindran4.workers.dev/) · [Download Windows and Android builds](https://github.com/ashin000/Paid-fire/releases)
 
-An original third-person battle royale and exploration game for Android and browsers. Pick a solo game or invite friends to a shared match.
+An original third-person battle royale and exploration game for Android, Windows and browsers. Pick a solo game or invite friends to a shared match.
 
 ![Original cover illustration for Last Shore](dist/kumari.png)
 
@@ -18,17 +18,36 @@ npm start
 
 Open [localhost on port 5173](http://localhost:5173) in a browser. The game uses JavaScript modules, so launch it through the server. For static hosting, publish the contents of `dist/` with `index.html` at the web root. There is no build step.
 
+## Windows PC
+
+Download **LastShore-Windows-x64.zip** from [the releases page](https://github.com/ashin000/Paid-fire/releases). Extract everything and open **LastShore.exe**. Keep the runtime and resources beside it. Local modes work offline. Use **F11** or **Alt + Enter** for fullscreen. This is a preview without a custom publisher signature.
+
+On Windows with Node 22, PowerShell 7 and 7-Zip in PATH, run the following in a clean work directory after cloning.
+
+```powershell
+$env:RUNNER_TEMP = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+./desktop/build.ps1
+```
+
+The packaging script verifies the official Electron archive, runs a desktop smoke test and writes the portable ZIP to `build/`. The game uses an isolated local window. There is no local listening port.
+
 ## Android
 
 [Android APK runs](https://github.com/ashin000/Paid-fire/actions/workflows/android.yml) · [Download a published preview](https://github.com/ashin000/Paid-fire/releases)
 
-The **Android APK** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Streets** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
+The **Android and Windows** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Frontier** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
 
-**Last Shore Streets 4.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Ghats, Last Shore Cape, Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Streets preview, which erases that preview’s local progress. The only Android permission is internet access. Both solo modes work offline, including all surface textures.
+**Last Shore Frontier 5.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Streets, Last Shore Ghats, Last Shore Cape, Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Frontier preview, which erases that preview’s local progress. The only Android permission is internet access. Both solo modes work offline, including all surface textures.
 
 ## Vadasery street
 
 Select **Vadasery Bus Stand** in the landing list. A fast drop brings you to the road by the rickshaw rank. Pass the hotel on the left to reach the open lane between the buses. In Free Roam, use the map to travel between sites. Street geometry is original and compressed for play. The panorama shows the sky only. See [material credits](dist/materials-LICENSE.txt).
+
+## Scope and sprint
+
+Right click, press **E** or tap the scope ring to toggle sights. The sidearm, SMG and shotgun have 1.5× optics, the rifle and LMG have 2× optics and the DMR has a 4× optic. Magnification changes the projected field of view. The reticle aligns with the camera ray, while projectiles still start at the muzzle. A low wall can stop a shot. Reloading, healing and changing weapons close the optic.
+
+On mobile, tap **SPRINT** to keep running while steering with the camera. Tap **STOP**, pull back, fire, use a scope or change stance to cancel. Hold **Shift** while moving on a keyboard. Opening menus clears the sprint lock.
 
 ## Character and camera
 
@@ -42,7 +61,7 @@ The character wears a field cap, rolled sleeves, cargo trousers and a canvas pac
 ## Graphics and movement
 
 - **Settings → Graphics → Ultra · HD** enables photographic textures, normal maps, moving shadows, wind in the trees and detailed characters near the camera. All WebGL modes adjust 3D resolution in response to sustained frame times while keeping the controls sharp. The renderer streams surface uploads, limits distant geometry, reuses character rigs and refreshes nearby dynamic shadows at a reduced rate. Choose **Balanced** or **Performance** to reduce GPU load.
-- **Settings → Weather** cycles through daylight, sunset and a monsoon over 150 seconds in **Dynamic** mode. Select **Overcast**, **Sunset** or **Monsoon** for a fixed look. Rain changes the fog, water, surface shine, footstep spray and ambient sound. Taking shelter under a roof quiets the rain. Weather is visual and audible, so players using different settings share the same movement rules.
+- **Settings → Weather** cycles through daylight, sunset and a monsoon over 150 seconds in **Dynamic** mode. Select **Sunny**, **Overcast**, **Sunset** or **Monsoon** for a fixed look. Rain changes the fog, water, surface shine, footstep spray and ambient sound. Taking shelter under a roof quiets the rain. Weather is visual and audible, so players using different settings share the same movement rules.
 - The simulation uses metres and seconds. Jumps use gravity of 9.81 m/s². A parachute uses quadratic drag. Ground slope and surface type affect movement. Nearby characters bend their knees and elbows to position their feet on the slope and their hands on the weapon.
 - Rounds have travel time, drag and gravity. Shots test the path between frames for cover and moving players. Aim ahead of moving targets at distance. The room server calculates damage for online matches.
 - The game has a stylized 3D look. Full lighting and weather effects need a capable WebGL device. The software renderer keeps the game playable with simpler graphics.
@@ -66,7 +85,7 @@ The verified APK is written to `build/LastShore.apk`.
 3. Tap **Create room** and share the invite or six-character code. Invite links open the browser game. In the APK, paste the link or code into the join field.
 4. Once everyone joins, the host taps **Start match**. Online games continue while the menu is open. Use **Back to room** after a round to play again.
 
-Use Streets 4.0 or the current browser game for all players. Older APKs still support solo play. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
+Use Frontier 5.0 or the current browser game for all players. Older APKs still support solo play. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
 
 The room server runs at `last-shore.ashinravindran4.workers.dev`. Each room uses a Cloudflare Durable Object. The server controls movement limits, loot, damage and the storm, and clients interpolate poses. Messages carry call signs and gameplay inputs. The app has no account system or chat.
 

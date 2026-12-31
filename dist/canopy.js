@@ -42,13 +42,13 @@ function leaves(palm) {
   return texture
 }
 const PI = Math.PI
-function crown(palm) {
+function crown(palm, far) {
   const pos = [],
     uv = [],
     colors = [],
     idx = []
   const rand = randomStream(4592)
-  const n = palm ? 16 : 145
+  const n = far ? (palm ? 8 : 15) : palm ? 14 : 52
   for (let i = 0; i < n; i++) {
     const theta = i * 2.39996,
       r = rand() * 0.31
@@ -57,13 +57,13 @@ function crown(palm) {
     const ax = palm ? 0 : r * cos(theta),
       az = palm ? 0 : r * sin(theta)
     const ay = palm ? 0 : -0.31 + up * 0.38
-    const color = new T.Color([0x81af40, 0x658f3b, 0x497437, 0x709336, 0x98b747][i % 5])
-    const count = palm ? 7 : 2
+    const color = new T.Color([0x779459, 0x5f834b, 0x45663e, 0x617c40, 0x8b9f5b][i % 5])
+    const count = far ? (palm ? 2 : 1) : palm ? 5 : 2
     for (let row = 0; row <= count; row++) {
       const f = row / count
       const t = theta + f * 0.14
       const reach = scale * f
-      const w = (palm ? 0.076 : 0.098) * (1 - 0.34 * up)
+      const w = (palm ? 0.082 : 0.137) * (far ? 1.58 : 1) * (1 - 0.34 * up)
       const y =
         ay +
         (palm
@@ -119,7 +119,18 @@ export function canopy(scene) {
    `,
         )
     }
-    const batch = new T.InstancedMesh(crown(palm), mat, specimens.length)
+    // Only upload the instance transforms in range. The low-poly crowns
+    // have no shadow pass, so even on descent work scales with view distance.
+    const levels = [false, true].map((far) => {
+      const batch = new T.InstancedMesh(crown(palm, far), mat, specimens.length)
+      batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      batch.frustumCulled = false
+      batch.castShadow = batch.receiveShadow = !far
+      batch.count = 0
+      scene.add(batch)
+      return batch
+    })
+    const all = new Float32Array(16 * specimens.length)
     const model = new T.Object3D()
     specimens.forEach(({ x, y, z, h, a }, i) => {
       model.position.set(
@@ -130,17 +141,43 @@ export function canopy(scene) {
       model.scale.setScalar(h)
       model.rotation.y = a
       model.updateMatrix()
-      batch.setMatrixAt(i, model.matrix)
+      model.matrix.toArray(all, i * 16)
     })
-    batch.castShadow = batch.receiveShadow = true
-    scene.add(batch)
-    groups.push(batch)
+    groups.push({ levels, all })
   }
-  const simple = scene.getObjectByName('crowns')
-  return (time, high, rain) => {
-    simple.visible = !high
-    for (const g of groups) g.visible = high
+  let lastX = Infinity,
+    lastZ = Infinity,
+    lastYaw = 0,
+    lastRadius
+  return (time, quality, rain, cam) => {
     clock.value = time
     storm.value = rain
+    const radius = quality === 'low' ? 123 : 172
+    const { x, z, yaw } = cam
+    if (radius === lastRadius && (x - lastX) ** 2 + (z - lastZ) ** 2 < 9 && abs(yaw - lastYaw) < 0.16) return
+    lastX = x
+    lastZ = z
+    lastYaw = yaw
+    lastRadius = radius
+    const sx = sin(yaw),
+      sz = -cos(yaw)
+    const detail = quality === 'high' ? 43 : quality === 'low' ? 0 : 27
+    for (const { levels, all } of groups) {
+      for (const mesh of levels) mesh.count = 0
+      for (let i = 0; i < all.length; i += 16) {
+        const dx = all[i + 12] - x,
+          dz = all[i + 14] - z,
+          d = dx * dx + dz * dz
+        if (d > radius * radius || dx * sx + dz * sz < -24) continue
+        const mesh = levels[d < detail * detail ? 0 : 1],
+          offset = 16 * mesh.count++
+        const target = mesh.instanceMatrix.array
+        for (let j = 0; j < 16; j++) target[offset + j] = all[i + j]
+      }
+      for (const mesh of levels) {
+        mesh.visible = mesh.count > 0
+        if (mesh.visible) mesh.instanceMatrix.needsUpdate = true
+      }
+    }
   }
 }

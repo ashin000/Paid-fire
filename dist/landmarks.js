@@ -1,3 +1,4 @@
+import { street } from './street.js'
 import { loadTamil } from './tamil.js'
 import * as T from './three.js'
 import { towns, bays, arches, wings, riverX, lake } from './district.js'
@@ -32,7 +33,7 @@ function lettering(scene, signs) {
   if (typeof document === 'undefined') return
   const canvas = document.createElement('canvas')
   canvas.width = 2048
-  canvas.height = 1024
+  canvas.height = signs.length <= 32 ? 1024 : 2048
   const ctx = canvas.getContext('2d')
   if (!ctx?.fillText) return
   const xyz = [],
@@ -50,9 +51,10 @@ function lettering(scene, signs) {
       ctx.lineWidth = 3
       ctx.strokeRect(left + 5, top + 5, 502, 118)
       ctx.textAlign = 'center'
-      ctx.fillStyle = '#ffffff'
+      ctx.fillStyle = bg === 0xe9e7dc ? '#773131' : '#f4f4ed'
       ctx.font = '43px RouteTamil, "Noto Sans Tamil", sans-serif'
       ctx.fillText(ta, left + 256, top + 51, 486)
+      if (bg === 0xe9e7dc) ctx.fillStyle = '#182f42'
       ctx.font = '50px Cond, sans-serif'
       ctx.fillText(en, left + 256, top + 108, 486)
       if (!build) return
@@ -65,7 +67,7 @@ function lettering(scene, signs) {
         [0, 0],
       ]) {
         xyz.push(x + (a - 0.5) * w * Math.cos(angle), y + (0.5 - b) * h, z - (a - 0.5) * w * Math.sin(angle))
-        uv.push((left + 2 + a * 508) / 2048, 1 - (top + 2 + b * 124) / 1024)
+        uv.push((left + 2 + a * 508) / 2048, 1 - (top + 2 + b * 124) / canvas.height)
       }
     })
     texture.needsUpdate = true
@@ -81,7 +83,7 @@ function lettering(scene, signs) {
 }
 
 function market({ box, pole, sign }) {
-  box(0, -0.075, 0, 26, 0.24, 75, 0x505459)
+  box(0, -0.075, 0, 26, 0.24, 75, 0x656461, 7)
   for (const k of [-1, 1]) {
     box(12.8 * k, 0.085, 0, 1.25, 0.25, 75, stone, 1)
     box(3 * k, 0.05, 0, 0.12, 0.02, 75, chalk)
@@ -93,7 +95,7 @@ function market({ box, pole, sign }) {
       box(k * 18, h / 2, z, 9.5, h, 9.8, c, 1)
       box(k * 17.8, h, z, 10, 0.38, 9.9, chalk)
       for (let u = -1; u <= 1; u++) {
-        box(k * 13.17, 5.35, z + 3 * u, 0.2, 1.87, 2.35, glass)
+        box(k * 13.17, 5.35, z + 3 * u, 0.2, 1.87, 2.35, glass, 8)
         box(k * 13.06, 5.4, z + 3 * u, 0.09, 1.85, 0.1, iron)
         box(k * 13.19, 1.62, z + 3 * u, 0.2, 2.9, 2.7, [green, glass, iron][u + 1])
       }
@@ -146,19 +148,19 @@ function market({ box, pole, sign }) {
   sign(-7.5, 5.24, 6.22, 6.55, 1.64, 'நாகர்கோவில்', '←  NAGERCOIL')
 }
 function station({ b, p, box, pole, sign }) {
-  box(0, -0.087, 0, 45, 0.24, 37, 0x837e75)
-  box(0, 2.71, -14, 43, 5.5, 6, 0xdba16a, 1)
+  box(0, -0.087, 7.75, 45, 0.24, 52.5, 0x736f6b, 7)
+  box(0, 2.71, -14, 43, 5.5, 6, 0xcaaf92, 1)
   box(0, 0.15, -9, 43, 0.38, 5, 0xc0a986, 1)
   box(0, 4.04, -9, 43.5, 0.35, 5.4, 0xffcc6e)
   box(0, 4.4, -6.5, 43.6, 0.55, 0.19, 0x306e83)
   for (let x = -20; x <= 20; x += 4) {
-    box(x, 1.7, -10.94, 3.5, 2.8, 0.24, glass)
+    box(x, 1.7, -10.94, 3.5, 2.8, 0.24, glass, 8)
     box(x, 2, -7.2, 0.3, 3.9, 0.3, chalk)
     box(x, 0.16, -6.4, 2, 0.36, 0.3, iron)
   }
   sign(0, 5.11, -6.3, 17, 2.55, 'வடசேரி பேருந்து நிலையம்', 'VADASERY  •  NAGERCOIL', 0x124e7b)
   bays.forEach((u, i) => {
-    const paint = [0xc74434, 0x218759, 0x346dba, 0x2b8e72, 0xb23749, 0x327fa8][i]
+    const paint = [0xa24136, 0xd4993d, 0xe1ad42, 0xc58c2c, 0xae443d, 0x376685][i]
     for (const k of [-1, 1]) box(u + 2.1 * k, 0.045, -1, 0.09, 0.02, 12, chalk)
     box(u, 0.43, -2, 2.5, 0.36, 10.2, iron)
     box(u, 1.78, -2, 2.7, 2.81, 10.4, paint)
@@ -167,10 +169,10 @@ function station({ b, p, box, pole, sign }) {
     box(u, 1.43, -2, 2.755, 0.29, 10.45, chalk)
     box(u, 1.13, -2, 2.76, 0.1, 10.45, amber)
     for (let z = -6.45; z < 2.7; z += 1.08) {
-      box(u, 2.33, z, 2.78, 1.03, 0.94, 0x34596a)
+      box(u, 2.33, z, 2.78, 1.03, 0.94, 0x34596a, 8)
       box(u, 2.3, z, 2.79, 0.05, 0.93, iron)
     }
-    box(u, 2.03, 3.24, 2.41, 1.09, 0.09, 0x214456)
+    box(u, 2.03, 3.24, 2.41, 1.09, 0.09, 0x214456, 8)
     box(u, 2.02, 3.3, 0.065, 1.1, 0.06, iron)
     box(u, 0.58, 3.23, 2.75, 0.33, 0.15, iron)
     box(u, 0.57, 3.32, 0.56, 0.2, 0.03, amber)
@@ -522,6 +524,7 @@ export function landmarks(scene, at, gl) {
       draw = builder(at, site, signs)
     const water = ['bridge', 'falls', 'dam'].includes(key) ? stream(scene, site, clock) : null
     render(draw, water, random)
+    if (key === 'station' || key === 'market') street(draw, key)
     draw.b.layer = 0
     water?.finish()
   }

@@ -1,5 +1,5 @@
 import { landmarks } from './landmarks.js'
-import { reserved, coastLine, coast } from './district.js'
+import { reserved, coastLine, coast, towns, taxiRanks } from './district.js'
 import { cape } from './cape.js'
 import * as T from './three.js'
 import {
@@ -59,10 +59,10 @@ export class Batch {
         p.push([x + (i * w) / 2, y + (j * h) / 2, z + (k * d) / 2])
     for (let i = 0; i < 4; i++) {
       let k = (i + 1) % 4
-      this.quad(p[i], p[k], p[k + 4], p[i + 4], c, [1, 0.85, 0.6, 0.48][i])
+      this.quad(p[i], p[i + 4], p[k + 4], p[k], c, [0.85, 0.78, 0.83, 0.67][i])
     }
-    this.quad(...p.slice(4), c, 1.12)
-    this.quad(...p.slice(0, 4), c, 0.4)
+    this.quad(p[4], p[7], p[6], p[5], c, 1.12)
+    this.quad(p[0], p[1], p[2], p[3], c, 0.4)
   }
   cyl(x, y, z, rb, rt, h, c, n = 10, dx = 0, dz = 0) {
     for (let j = 0; j < n; j++) {
@@ -101,24 +101,33 @@ export class Batch {
     return new T.Mesh(g, material || new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }))
   }
 }
-function landColor(x, z, h, s) {
+function landColor(x, z, h, s, d) {
   if (s < 0) return 0x199eaf
   if (s < 12 + sin(z * 0.34) + sin(x * 0.27)) return s < 2 ? 0xfff0ca : 0xeac77c
-  const d = roadDist(x, z)
-  if (d < 2.95) return d < 2.1 ? 0xd6aa70 : 0xbd9757
-  if (d < 3.6) return 0xbba74e
+  if (d < 2.95) return d < 2.1 ? 0x797a79 : 0x858381
+  if (d < 3.6) return 0x94856d
   const v =
     0.49 + 0.19 * cos(x * 0.24 + z * 0.1) + 0.19 * sin(z * 0.19 - x * 0.04) + 0.15 * sin(x * 0.1 - z * 0.12)
   if (h > 13) return v < 0.51 ? 0x969e43 : 0xadb24f
   return v < 0.27 ? 0x78a344 : v < 0.54 ? 0x8bb244 : v < 0.78 ? 0x9fba4d : 0xb3bf55
 }
-function terrain(scene) {
+function* terrain(scene) {
+  // Reuse the same samples at seams and for baked slope lighting.
+  const stride = 435,
+    heights = new Float32Array(stride * stride),
+    cells = []
+  for (let j = 0; j < stride; j++) {
+    for (let i = 0; i < stride; i++) heights[j * stride + i] = ground((i - 217) * 2, (j - 217) * 2)
+    if (j % 8 === 7) yield 'Mapping hills'
+  }
   for (let row = -4; row < 4; row++)
     for (let tile = -4; tile < 4; tile++) {
+      yield 'Laying roads'
       const pos = [],
         colors = [],
         coverage = [],
         indices = [],
+        coarse = [],
         n = 54,
         step = 2
       for (let j = 0; j <= n; j++)
@@ -126,20 +135,44 @@ function terrain(scene) {
           let x = (i + n * tile) * step,
             z = (j + n * row) * step,
             s = z > 330 ? shore(x, z) : coast(x, z),
-            h = ground(x, z)
+            key = (z / 2 + 217) * stride + x / 2 + 217,
+            d = roadDist(x, z),
+            h = heights[key]
           if (z > 348 && Math.hypot(Math.abs(x) - 38, z - 395) > 19) h = -2
-          let col = color(landColor(x, z, h, s))
+          let col = color(landColor(x, z, h, s, d))
           let light =
             range(0.93, 1.05) *
             clamp(
-              1 + (ground(x - 1, z) - ground(x + 1, z) + ground(x, z + 1) - ground(x, z - 1)) * 0.24,
+              1 +
+                (heights[key - 1] - heights[key + 1] + heights[key + stride] - heights[key - stride]) * 0.12,
               0.58,
               1.15,
             )
           pos.push(x, h, z)
-          coverage.push(Math.min(15, roadDist(x, z)), s)
+          coverage.push(Math.min(15, d), s)
           colors.push(col.r * light, col.g * light, col.b * light)
           let k = j * (n + 1) + i
+          // Far tiles keep every edge sample so joins with full detail stay sealed.
+          if (i % 3 === 0 && j % 3 === 0 && i < n && j < n && s > -9) {
+            const w = n + 1,
+              bl = k + w * 3,
+              tr = k + 3,
+              br = bl + 3
+            if (i === 0 || j === 0 || i === n - 3 || j === n - 3) {
+              const rim = [
+                k,
+                ...(i === 0 ? [k + w, k + w * 2] : []),
+                bl,
+                ...(j === n - 3 ? [bl + 1, bl + 2] : []),
+                br,
+                ...(i === n - 3 ? [tr + w * 2, tr + w] : []),
+                tr,
+                ...(j === 0 ? [k + 2, k + 1] : []),
+                k,
+              ]
+              for (let r = 1; r < rim.length; r++) coarse.push(k + w + 1, rim[r - 1], rim[r])
+            } else coarse.push(k, bl, tr, tr, bl, br)
+          }
           if (i < n && j < n && s > -5) indices.push(k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2)
         }
       if (!indices.length) continue
@@ -152,7 +185,21 @@ function terrain(scene) {
       floor.name = 'ground'
       floor.userData.fixed = true
       scene.add(floor)
+      cells.push({
+        floor,
+        full: t.index,
+        far: new T.Uint16BufferAttribute(coarse, 1),
+        x: (tile + 0.5) * 108,
+        z: (row + 0.5) * 108,
+      })
     }
+  return (x, z) => {
+    for (const cell of cells) {
+      const d = (x - cell.x) ** 2 + (z - cell.z) ** 2
+      cell.floor.visible = d < 302 * 302
+      cell.floor.geometry.index = d < 123 * 123 ? cell.full : cell.far
+    }
+  }
 }
 // Interpolate the coastal trace per vertex, then add the same small ripples as the physics surface.
 const waterline = coastLine
@@ -162,7 +209,15 @@ const waterline = coastLine
     return 'edge+=' + Number(z - b).toFixed(1) + '*clamp((w.x-(' + a + '.))/' + (x - a) + '.,0.,1.);'
   })
   .join('\n')
-function atmosphere(scene) {
+function atmosphere(scene, gl) {
+  const clouds = { value: null },
+    ready = { value: 0 }
+  if (gl)
+    new T.TextureLoader().load('overcast.jpg', (tex) => {
+      tex.wrapS = T.RepeatWrapping
+      clouds.value = tex
+      ready.value = 1
+    })
   scene.background = new T.Color(0xffeabb)
   scene.fog = new T.FogExp2(0xbce5e0, 0.00525)
   const sky = new T.Mesh(
@@ -172,49 +227,40 @@ function atmosphere(scene) {
       depthWrite: false,
       vertexShader:
         'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      uniforms: { t: { value: 0 }, rain: { value: 0 }, dusk: { value: 0 }, flash: { value: 0 } },
+      uniforms: {
+        clouds,
+        ready,
+        t: { value: 0 },
+        rain: { value: 0 },
+        dusk: { value: 0 },
+        flash: { value: 0 },
+      },
       fragmentShader: `varying vec3 v;
-uniform float t,rain,dusk,flash;
-float hash(vec2 p) {
-  vec3 p3=fract(vec3(p.xyx)*.1031);
-  p3+=dot(p3,p3.yzx+33.33);
-  return fract((p3.x+p3.y)*p3.z);
-}
-float noise(vec2 p){
- vec2 f=fract(p);f=f*f*(3.-2.*f);
- vec2 i=floor(p);
- return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
-}
-float clouds(vec2 uv){
- return noise(uv)*.55+noise(uv*2.17)*.26+noise(uv*4.38)*.13+noise(uv*8.73)*.06;
-}
+uniform float t,rain,dusk,flash,ready;
+uniform sampler2D clouds;
 void main(){
  vec3 d=normalize(v);
- float h=max(0.,d.y);
- vec3 sunDir=normalize(vec3(.42,.38-dusk*.28,-.83));
- float sun=max(0.,dot(d,sunDir));
- vec3 sky=mix(vec3(1.,.89,.71),vec3(.38,.76,.89),smoothstep(.0,.32,h));
- sky=mix(sky,vec3(.076,.36,.68),smoothstep(.19,.93,h));
- sky=mix(sky,mix(vec3(1.,.56,.28),vec3(.12,.18,.39),smoothstep(.005,.61,h)),dusk);
- sky+=vec3(.34,.18,.045)*pow(sun,10.)+vec3(.40,.33,.22)*pow(sun,120.);
- vec2 uv=(d.xz/(.09+h))*2.4+vec2(.009*t,.004*t);
- float cloud=clouds(uv);
- float edge=smoothstep(.45,.66,cloud)*smoothstep(.015,.16,h);
- vec3 mist=mix(vec3(1.,.967,.87),vec3(.70,.78,.85),smoothstep(.53,.8,cloud));
- mist+=vec3(.19,.11,.055)*pow(sun,8.);
- sky=mix(sky,mix(mist,vec3(.91,.55,.42),dusk*.62),edge*.91);
- sky+=vec3(.65,.58,.41)*pow(sun,700.)+vec3(1.)*smoothstep(.9994,.9996,sun);
- sky=mix(sky,mix(vec3(.55,.66,.73),vec3(.095,.16,.26),h*.45+cloud*.69)+flash*.35,rain*.98);
+ float h=clamp(d.y,0.,1.);
+ vec2 uv=vec2(.54+atan(d.z,d.x)*.159155+t*.00028, .025+.62*asin(h));
+ vec3 photo=texture2D(clouds,uv).rgb;
+ vec3 horizon=vec3(.756,.798,.825);
+ vec3 sky=mix(horizon,vec3(.39,.51,.6),h);
+ sky=mix(sky,photo*vec3(.984,1.025,1.073)+vec3(.075,.081,.10),ready*smoothstep(0.,.085,h));
+ float sun=max(0.,dot(d,normalize(vec3(.42,.116,-.83))));
+ sky=mix(sky,sky*mix(vec3(1.2,.79,.54),vec3(.41,.48,.71),smoothstep(.0,.52,h))+
+   vec3(.64,.38,.17)*pow(sun,63.)+smoothstep(.9992,.99965,sun),dusk);
+ sky=mix(sky,sky*vec3(.53,.61,.7)+.065+flash*.35,rain);
  gl_FragColor=vec4(sky,1.);
 }
 `,
     }),
   )
+  sky.name = 'Cloud panorama'
   sky.userData.fixed = true
   sky.renderOrder = -2
   scene.add(sky)
   const sea = new T.Mesh(
-    new T.PlaneGeometry(1750, 1750, 192, 192),
+    new T.PlaneGeometry(1750, 1750, 80, 80),
     new T.ShaderMaterial({
       uniforms: { time: { value: 0 }, dusk: { value: 0 }, rain: { value: 0 } },
       vertexShader: `varying vec3 w;varying float edge;uniform float time,rain;void main(){
@@ -269,6 +315,7 @@ void main(){
   return (time, cam, z, weather = { rain: 0, dusk: 0, flash: 0 }) => {
     for (const k of ['rain', 'dusk', 'flash']) sky.material.uniforms[k].value = weather[k]
     for (const k of ['rain', 'dusk']) sea.material.uniforms[k].value = weather[k]
+    sea.visible = coast(cam.position.x, cam.position.z) < 225
     sky.position.copy(cam.position)
     sky.material.uniforms.t.value = time
     sea.material.uniforms.time.value = time
@@ -280,13 +327,23 @@ void main(){
     }
   }
 }
+// Software rendering and tests can also build synchronously.
 export function scenery(scene, gl = false) {
-  const sky = atmosphere(scene)
-  terrain(scene)
+  const steps = buildScenery(scene, gl)
+  let result
+  do result = steps.next()
+  while (!result.done)
+  return result.value
+}
+export function* buildScenery(scene, gl = false) {
+  const sky = atmosphere(scene, gl)
+  const groundLod = yield* terrain(scene)
+  const fixed = []
+  let budget = 0
   // Group fixed geometry by world tile so a handset only submits visible districts.
   const tiles = new Map()
   function at(x, z) {
-    const key = Math.floor(x / 110) * 32 + Math.floor(z / 110)
+    const key = Math.floor(x / 78) * 32 + Math.floor(z / 78)
     if (!tiles.has(key)) tiles.set(key, new Batch())
     return tiles.get(key)
   }
@@ -303,6 +360,7 @@ export function scenery(scene, gl = false) {
     for (let i = 0; i < 9; i++) sh.tri(mid, point((TAU * i) / 9), point((TAU * (i + 1)) / 9), 0x173346)
   }
   for (let { x, y, z, w, d, palette, walls } of houses) {
+    if (++budget % 20 === 0) yield 'Building towns'
     const b = at(x, z)
     b.layer = 1
     let wall = [0xffe5ae, 0xfffcde, 0x80d3cd, 0xffcc81, 0xf4efcd][palette],
@@ -367,6 +425,7 @@ export function scenery(scene, gl = false) {
     shadow(x - 1, z + 1.35, w * 0.7, d * 0.72)
   }
   for (let { kind, x, y, z, w, d, h, c } of props) {
+    if (++budget % 100 === 0) yield 'Building towns'
     const b = at(x, z)
     b.layer = kind === 'rock' ? 3 : kind === 'crate' ? 4 : kind === 'wall' ? 1 : 0
     shadow(x - 0.6, z + 0.55, w * 0.81, d * 0.78)
@@ -439,6 +498,7 @@ export function scenery(scene, gl = false) {
   shadow(x - 4, z + 3, 9.6, 3, -0.65)
   const basicLeaves = new Batch()
   for (let { x, y, z, a, h, palm } of trees) {
+    if (++budget % 100 === 0) yield 'Planting palms'
     const b = at(x, z)
     shadow(x - 1.42, z + 1.5, h * 0.64, h * 0.28, -0.91)
     b.layer = 5
@@ -447,6 +507,7 @@ export function scenery(scene, gl = false) {
         v = sin(a) * 1.2
       b.cyl(x, y - 0.4, z, 0.39, 0.22, h * 0.59 + 0.4, 0x8b5836, 7, u * 0.22, v * 0.22)
       b.cyl(x + u * 0.22, y + 0.58 * h, z + v * 0.22, 0.23, 0.16, 0.42 * h, 0x9d6d3b, 7, u * 0.78, v * 0.78)
+      if (gl) continue
       b.layer = 6
       for (let i = 0; i < 10; i++) {
         let t = a + (i * TAU) / 10,
@@ -462,30 +523,33 @@ export function scenery(scene, gl = false) {
       }
     } else {
       b.cyl(x, y - 0.4, z, 0.48, 0.28, h * 0.82, 0x68472e, 6)
+      if (gl) continue
       b.layer = 6
       basicLeaves.rock(x, y + h * 0.84, z, h * 0.52, h * 0.54, h * 0.5, 0x529338, a)
       basicLeaves.rock(x + 1, y + h * 0.62, z - 1, h * 0.42, h * 0.35, h * 0.47, 0x76aa35, a)
     }
   }
-  for (let i = 0; i < 4600; i++) {
-    let x = range(-370, 345),
-      z = range(-370, 345)
-    if (reserved(x, z) || shore(x, z) < 14 || roadDist(x, z) < 3.4) continue
-    const y = ground(x, z) - 0.1,
-      h = range(0.25, 0.62),
-      col = i % 7 === 0 ? 0xfbe173 : i % 2 ? 0xb8c83e : 0x73972f
-    for (let j = -1; j <= 1; j++)
-      basicLeaves.tri(
-        [x - 0.13, y, z + j * 0.08],
-        [x + 0.19, y, z - j * 0.08],
-        [x + j * 0.38, y + h - 0.09 * Math.abs(j), z],
-        col,
-      )
+  if (!gl) {
+    for (let i = 0; i < 4600; i++) {
+      let x = range(-370, 345),
+        z = range(-370, 345)
+      if (reserved(x, z) || shore(x, z) < 14 || roadDist(x, z) < 3.4) continue
+      const y = ground(x, z) - 0.1,
+        h = range(0.25, 0.62),
+        col = i % 7 === 0 ? 0xfbe173 : i % 2 ? 0xb8c83e : 0x73972f
+      for (let j = -1; j <= 1; j++)
+        basicLeaves.tri(
+          [x - 0.13, y, z + j * 0.08],
+          [x + 0.19, y, z - j * 0.08],
+          [x + j * 0.38, y + h - 0.09 * Math.abs(j), z],
+          col,
+        )
+    }
+    const crowns = basicLeaves.mesh()
+    crowns.name = 'crowns'
+    crowns.userData.fixed = true
+    scene.add(crowns)
   }
-  const crowns = basicLeaves.mesh()
-  crowns.name = 'crowns'
-  crowns.userData.fixed = true
-  scene.add(crowns)
   b.layer = 3
   for (let i = 0; i < 26; i++) {
     const a = range(0, TAU),
@@ -510,10 +574,27 @@ export function scenery(scene, gl = false) {
     b.tri([x, 7, z], [x, 1.6, z], [x + 3.3, 1.6, z + 1.8], ivory)
     b.tri([x - 0.28, 6.48, z], [x - 0.28, 1.84, z], [x - 2.67, 1.84, z - 1.5], roof)
   }
+  for (const [site, ranks] of Object.entries(taxiRanks)) {
+    for (const [x, z] of ranks) {
+      const X = towns[site].x + x,
+        Z = towns[site].z + z
+      shadow(X, Z, 1.82, 0.89)
+      shadow(X - 0.25, Z, 1.51, 0.655)
+      for (const k of [-1, 1]) shadow(X - 0.944, Z + 0.615 * k, 0.286, 0.164)
+      shadow(X + 1.235, Z, 0.273, 0.167)
+    }
+  }
+  shadow(-31, 52, 8.8, 1.59)
+  shadow(-29, 53.46, 3.33, 0.978)
   const flow = landmarks(scene, at, gl)
   cape(at(0, 395))
   for (const tile of [b, ...tiles.values()]) {
+    if (++budget % 8 === 0) yield 'Finishing streets'
     const mesh = tile.mesh()
+    if (tile !== b && gl) {
+      mesh.geometry.computeBoundingSphere()
+      fixed.push(mesh)
+    }
     mesh.name = 'scenery'
     mesh.userData.fixed = true
     scene.add(mesh)
@@ -533,6 +614,14 @@ export function scenery(scene, gl = false) {
   sunShadows.userData.fixed = true
   scene.add(sunShadows)
   return (time, cam, zone, weather) => {
+    if (gl) {
+      const { x, z } = cam.position
+      groundLod(x, z)
+      for (const mesh of fixed) {
+        const { center, radius } = mesh.geometry.boundingSphere
+        mesh.visible = (x - center.x) ** 2 + (z - center.z) ** 2 < (172 + radius) ** 2
+      }
+    }
     sky(time, cam, zone, weather)
     flow(time)
     wind.forEach((t, i) => (t.rotation.z = time * 0.49 + i * 0.93))

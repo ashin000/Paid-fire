@@ -18,60 +18,96 @@ const textures = [
 ]
 const groups = {
   ground: ['grass', 'grass-normal', 'road', 'road-normal', 'shore'],
-  scenery: ['wall', 'wall-normal', 'roof', 'roof-normal', 'bark', 'wood', 'stone', 'stone-normal'],
+  scenery: [
+    'wall',
+    'wall-normal',
+    'roof',
+    'roof-normal',
+    'bark',
+    'wood',
+    'stone',
+    'stone-normal',
+    'road',
+    'road-normal',
+  ],
   fabric: ['canvas', 'canvas-normal'],
 }
 const key = (s) => 'tex_' + s.replace('-', '_')
 
 // Materials start with the original vertex colors while the scans stream in.
 // Each group becomes visible together so a missing normal never turns a surface black.
-export function scanLibrary(renderer) {
+export function scanLibrary(renderer, clouds) {
   const maps = {},
     ready = {},
     wet = { value: 0 },
     clock = { value: 0 }
   for (const file of textures) maps[file] = { value: null }
   for (const tag in groups) ready[tag] = { value: 0 }
+  const shared = new Map(),
+    uploads = []
   let started = false
   function load() {
     if (started) return
     started = true
     const loader = new T.TextureLoader()
-    const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy())
-    for (const name of textures) {
+    const aniso = Math.min(2, renderer.capabilities.getMaxAnisotropy())
+    let cursor = 0
+    function next() {
+      if (cursor === textures.length) return
+      const name = textures[cursor++]
       loader.load(
         name + '.jpg',
         (tex) => {
           tex.wrapS = tex.wrapT = T.RepeatWrapping
           tex.anisotropy = aniso
           tex.colorSpace = name.endsWith('normal') ? T.NoColorSpace : T.SRGBColorSpace
-          maps[name].value = tex
-          for (const tag in groups) ready[tag].value = groups[tag].every((k) => maps[k].value) ? 1 : 0
+          uploads.push([name, tex])
+          next()
         },
         undefined,
-        () => console.warn('Surface unavailable', name),
+        () => {
+          console.warn('Surface unavailable', name)
+          next()
+        },
       )
     }
+    next()
+    next()
   }
   return {
     load,
+    // Upload at most one mip chain per frame, even on a cached restart.
+    pump() {
+      if (!uploads.length) return
+      const [name, tex] = uploads.shift()
+      renderer.initTexture(tex)
+      maps[name].value = tex
+      for (const tag in groups) ready[tag].value = groups[tag].every((k) => maps[k].value) ? 1 : 0
+    },
     ready,
     wet,
     clock,
     material(mesh, tag) {
+      if (!mesh.geometry.attributes.normal) mesh.geometry.computeVertexNormals()
+      mesh.castShadow = tag !== 'ground'
+      mesh.receiveShadow = true
+      const id = tag + mesh.material.side
+      if (shared.has(id)) return shared.get(id)
       const mat = new T.MeshStandardMaterial({
         vertexColors: true,
         side: mesh.material.side,
         roughness: 0.84,
         metalness: 0,
       })
-      if (!mesh.geometry.attributes.normal) mesh.geometry.computeVertexNormals()
-      mesh.castShadow = tag !== 'ground'
-      mesh.receiveShadow = true
+      shared.set(id, mat)
       mat.shadowSide = T.DoubleSide
       mat.customProgramCacheKey = () => tag
       mat.onBeforeCompile = (shader) => {
-        const vars = groups[tag].map((k) => 'uniform sampler2D ' + key(k) + ';').join('\n')
+        let vars = groups[tag].map((k) => 'uniform sampler2D ' + key(k) + ';').join('\n')
+        if (tag === 'scenery') {
+          shader.uniforms.reflectedSky = clouds
+          vars += '\nuniform sampler2D reflectedSky;'
+        }
         for (const k of groups[tag]) shader.uniforms[key(k)] = maps[k]
         Object.assign(shader.uniforms, { scans: ready[tag], wet, clock })
         const attrs =
@@ -148,12 +184,12 @@ const ground = `
  vec3 rn=texture2D(tex_road_normal,scanUV*.93).xyz*2.-1.;
  scanNormal=mix(gn,rn,max(path,beach));
  scanNormal.xy*=.63;
- vec3 meadow=grass*vec3(.89,1.6,.85)+diffuseColor.rgb*.14;
+ vec3 meadow=grass*vec3(.97,1.20,.92)+diffuseColor.rgb*.14;
  float highland=smoothstep(13.,42.,sPos.y);
  float crag=smoothstep(.3,.82,1.-abs(sNorm.y));
  meadow=mix(meadow,meadow*vec3(.45,.66,.68),highland);
  meadow=mix(meadow,gravel*vec3(.75,.83,.75),crag*.85);
- vec3 track=gravel*vec3(1.17,.92,.70);
+ vec3 track=gravel*vec3(1.96,1.94,1.92);
  vec3 base=mix(mix(meadow,track,path),sand*vec3(2.45,2.27,2.),beach);
  float variation=.9+.13*sin(.41*sPos.x+.14*sPos.z)+edge*.36;
  float puddles=smoothstep(.09,.28,texture2D(tex_road,scanUV*.13).g)*path;
@@ -184,6 +220,24 @@ const scenery = `
   diffuseColor.rgb=mix(texture2D(tex_wood,uv*.74).rgb*1.48,diffuseColor.rgb,.32);
  }else if(kind>=4.5&&kind<5.5){
   diffuseColor.rgb=mix(texture2D(tex_bark,uv*vec2(.48,.56)).rgb*1.6,diffuseColor.rgb,.14);
+ }else if(kind>7.5){
+  // Project the same sky onto glass without rendering another camera.
+  vec3 viewRay=normalize(sPos-cameraPosition);
+  vec3 ray=reflect(viewRay,normalize(sNorm));
+  vec2 lookup=vec2(.54+atan(ray.z,ray.x)*.159155+clock*.00028,.045+.62*asin(clamp(ray.y,0.,1.)));
+  vec3 reflected=texture2D(reflectedSky,lookup).rgb;
+  float grime=texture2D(tex_wall,uv*.42).r;
+  float grazing=1.-abs(dot(viewRay,normalize(sNorm)));
+  float sheen=.038+.11*smoothstep(-.16,.18,ray.y)+.22*grazing*grazing;
+  diffuseColor.rgb=diffuseColor.rgb*.59+reflected*reflected*sheen*(.85+grime*.4);
+  film=.79;
+ }else if(kind>6.5){
+  scanUV=uv*.22;
+  vec3 tar=texture2D(tex_road,scanUV).rgb;
+  float wear=texture2D(tex_wall,uv*.046).g;
+  diffuseColor.rgb=tar*(1.88+wear*.95)+diffuseColor.rgb*.20;
+  scanNormal=texture2D(tex_road_normal,scanUV).xyz*2.-1.;
+  scanNormal.xy*=1.6;
  }else if(kind>5.5){
   diffuseColor.rgb*=vec3(.61,.82,.72);
  }

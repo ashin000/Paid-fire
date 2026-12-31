@@ -2,18 +2,18 @@ import { weapons } from './arsenal.js'
 // Player rig. Each moving part is one indexed mesh, including its straps,
 // seams, fittings and fabric folds. Coordinates are in metres, forward is -Z.
 import * as T from './three.js'
-import { height, clamp, mix, diff, TAU, randomStream } from './island.js'
+import { height, clamp, mix, diff, TAU } from './island.js'
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 const down = V(0, -1, 0)
 const black = 0x101117,
-  graphite = 0x24242b,
+  graphite = 0x363a39,
   shadow = 0x101219,
-  cloth = 0x1b1c23,
-  seam = 0x36383e,
-  skin = 0xc88760,
-  highlight = 0xd59b72,
+  cloth = 0x383f41,
+  seam = 0x575749,
+  skin = 0xb47a56,
+  highlight = 0xc89067,
   skinLow = 0x995d44,
-  gold = 0xffbb45,
+  gold = 0xad8554,
   brass = 0xa56723,
   steel = 0x98a5af,
   ice = 0xe7f4fc,
@@ -130,7 +130,96 @@ class Parts {
     return ob
   }
 }
-// A fitted sleeveless jacket with dropped hood, piped armholes and a split hem.
+// Sewn canvas bag, webbing, pockets and a rolled collar. These are part
+// of the torso mesh and never require another joint or a separate pass.
+function fieldPack(b, accent) {
+  const canvas = 0x65644e,
+    web = 0x47483b,
+    edge = 0x34372d
+  b.form(
+    [
+      [0.449, 0.121, 0.103],
+      [0.479, 0.139, 0.112],
+      [0.533, 0.108, 0.089],
+      [0.535, 0.084, 0.079],
+    ],
+    cloth,
+    0,
+    0,
+    18,
+    0.028,
+  )
+  b.form(
+    [
+      [0.039, 0.065, 0.039],
+      [0.06, 0.132, 0.097],
+      [0.1, 0.147, 0.109],
+      [0.19, 0.152, 0.11],
+      [0.364, 0.145, 0.092],
+      [0.428, 0.129, 0.087],
+      [0.461, 0.089, 0.061],
+      [0.472, 0, 0],
+    ],
+    canvas,
+    0,
+    0.173,
+    18,
+    0.037,
+  )
+  b.form(
+    [
+      [0.086, 0.066, 0.032],
+      [0.112, 0.116, 0.057],
+      [0.236, 0.12, 0.056],
+      [0.278, 0.1, 0.041],
+      [0.286, 0.038, 0.014],
+    ],
+    web,
+    0,
+    0.259,
+    16,
+    0.026,
+  )
+  b.block(0, 0.227, 0.306, 0.195, 0.018, 0.019, edge)
+  b.block(0.066, 0.219, 0.32, 0.012, 0.033, 0.009, steel)
+  b.block(0, 0.358, 0.272, 0.115, 0.054, 0.012, edge)
+  b.block(0, 0.357, 0.279, 0.099, 0.037, 0.008, accent)
+  for (const s of [-1, 1]) {
+    b.tube(
+      [
+        [s * 0.097, 0.205, -0.109, 0.019],
+        [s * 0.12, 0.369, -0.123, 0.036],
+        [s * 0.126, 0.485, -0.079, 0.036],
+        [s * 0.112, 0.51, 0.01, 0.035],
+        [s * 0.104, 0.435, 0.147, 0.037],
+        [s * 0.086, 0.39, 0.246, 0.029],
+      ],
+      web,
+      0.49,
+      8,
+    )
+    b.block(s * 0.124, 0.338, -0.132, 0.054, 0.035, 0.02, edge)
+    b.block(s * 0.094, 0.329, 0.254, 0.023, 0.163, 0.023, web, s * 0.139)
+    b.block(s * 0.092, 0.3, 0.275, 0.037, 0.052, 0.014, edge)
+    b.block(s * 0.092, 0.307, 0.286, 0.026, 0.012, 0.011, 0x8d8e78)
+    b.form(
+      [
+        [0.084, 0.033, 0.031],
+        [0.098, 0.043, 0.066],
+        [0.204, 0.043, 0.065],
+        [0.227, 0.036, 0.057],
+        [0.237, 0, 0],
+      ],
+      canvas,
+      s * 0.14,
+      0.17,
+      12,
+      0.015,
+    )
+    b.block(s * 0.175, 0.183, 0.165, 0.024, 0.032, 0.124, web)
+  }
+  for (const y of [0.13, 0.172]) b.block(0, y, 0.317, 0.184, 0.019, 0.008, canvas)
+}
 function jacket(root, accent) {
   const b = new Parts()
   b.form(
@@ -195,38 +284,8 @@ function jacket(root, accent) {
     0,
     20,
   )
-  // Folded hood bulges over the shoulders and tapers at the back.
-  b.form(
-    [
-      [0.284, 0.024, 0.024, 0.147],
-      [0.311, 0.109, 0.058, 0.148],
-      [0.353, 0.155, 0.071, 0.137],
-      [0.397, 0.18, 0.081, 0.119],
-      [0.454, 0.188, 0.108, 0.078],
-      [0.474, 0.204, 0.123, 0.047],
-      [0.507, 0.172, 0.114, 0.042],
-      [0.529, 0.126, 0.106, 0.028],
-      [0.531, 0.09, 0.083, 0.008],
-    ],
-    graphite,
-    0,
-    0,
-    28,
-    0.053,
-  )
+  fieldPack(b, accent)
   for (const s of [-1, 1]) {
-    b.tube(
-      [
-        [s * 0.06, 0.496, -0.072, 0.016],
-        [s * 0.138, 0.48, -0.052, 0.029],
-        [s * 0.171, 0.46, 0.058, 0.04],
-        [s * 0.135, 0.435, 0.167, 0.038],
-        [s * 0.053, 0.38, 0.203, 0.03],
-        [0, 0.374, 0.2, 0.012],
-      ],
-      0x26272d,
-      0.65,
-    )
     b.tube(
       [
         [s * 0.172, 0.468, 0.047, 0.012],
@@ -366,147 +425,112 @@ function portrait(parent) {
       0.59,
     )
   }
-  const skull = b.mesh(parent)
-  // Chunked, swept locks are tapered and have warm tips. They move on a
-  // second pivot so a turn or a landing produces a lagging silhouette.
-  const h = new Parts(),
-    random = randomStream(307)
-  h.form(
+  // Short hair at the nape, close-fitting cap and a curved, stitched peak.
+  const hair = 0x261e1b,
+    cap = 0x3c403d,
+    piping = 0x595d56
+  b.form(
     [
-      [-0.051, 0.089, 0.095],
-      [0.013, 0.115, 0.128],
-      [0.064, 0.107, 0.123],
-      [0.104, 0.082, 0.098],
-      [0.131, 0.032, 0.052],
-      [0.14, 0, 0],
+      [0.018, 0.043, 0.028, 0.051],
+      [0.044, 0.081, 0.062, 0.042],
+      [0.104, 0.105, 0.094, 0.022],
+      [0.154, 0.102, 0.103, 0.009],
+      [0.19, 0.071, 0.062],
     ],
-    0x2f1b1a,
+    hair,
     0,
     0,
-    28,
-    0.03,
+    20,
+    0.024,
   )
-  for (let i = 0; i < 57; i++) {
-    const t = (TAU * i) / 57,
-      x = sin(t),
-      z = cos(t),
-      bang = z < -0.487,
-      side = z < 0.12
-    const spread = 0.108 + 0.033 * random(),
-      l = (bang ? -0.01 : side ? 0.109 : 0.171) + random() * (bang ? 0.034 : 0.079)
-    const top = random() * 0.027,
-      tilt = (random() - 0.45) * 0.046
-    const color = [0x402621, 0x352120, 0x542d23, 0x2e1b19, 0x422824, 0x5b3222][i % 6]
-    const tip = [0x8a5031, 0x442827, 0x633625, 0x704028][i % 4]
-    const radius = 0.013 + random() * 0.009
-    const end = x * spread * 0.93 + tilt
-    h.tube(
+  b.form(
+    [
+      [0.117, 0.099, 0.115],
+      [0.126, 0.111, 0.13],
+      [0.155, 0.113, 0.132],
+      [0.193, 0.1, 0.12],
+      [0.226, 0.069, 0.084],
+      [0.242, 0.024, 0.031],
+      [0.243, 0, 0],
+    ],
+    cap,
+    0,
+    -0.004,
+    24,
+    0.012,
+  )
+  b.form(
+    [
+      [0.117, 0.108, 0.127],
+      [0.128, 0.113, 0.133],
+      [0.137, 0.113, 0.132],
+    ],
+    0x2b302e,
+    0,
+    -0.004,
+    24,
+  )
+  b.block(0, 0.128, 0.129, 0.102, 0.022, 0.012, piping)
+  b.block(0.032, 0.128, 0.136, 0.023, 0.024, 0.008, brass)
+  for (let i = -5; i <= 5; i++) {
+    const t = i / 5,
+      y = 0.137 - 0.023 * t * t,
+      z = -0.224 + 0.076 * t * t
+    b.tube(
       [
-        [-0.024, 0.111, 0, 0.009],
-        [x * 0.057 - 0.013, 0.127 + top, z * 0.075, 0.023],
-        [x * 0.102, 0.08 + top, z * 0.119, 0.025],
-        [x * spread, 0.027, z * 0.15, radius],
-        [x * spread + tilt * 0.6, bang ? 0.037 : -l * 0.45, z * 0.14, radius * 0.93],
-        [end, bang ? 0.029 : -l * 0.79, z * 0.133 + 0.013, radius * 0.74, tip],
-        [end + tilt * 0.52, bang ? 0.015 - l : -l, z * 0.119 + 0.022, 0.0004, tip],
+        [t * 0.084, y + 0.005, -0.074, 0.012],
+        [t * 0.101, y, z + 0.026, 0.012],
+        [t * 0.099, y - 0.002, z, 0.011],
       ],
-      color,
-      0.74,
-    )
-    if (!bang && i % 9 === 3)
-      h.tube(
-        [
-          [end, -l * 0.71, z * 0.132 + 0.012, radius * 0.98],
-          [end, -l * 0.79, z * 0.132 + 0.013, radius * 0.98],
-        ],
-        brass,
-        0.85,
-      )
-  }
-  for (let i = 0; i < 36; i++) {
-    const t = random() * 4.36 - 2.18,
-      x = sin(t),
-      z = cos(t),
-      v = random() * 0.105
-    h.tube(
-      [
-        [x * 0.051, 0.119, z * 0.061, 0.008],
-        [x * 0.127, 0.047, z * 0.128, 0.009],
-        [x * 0.144, -0.064, z * 0.159, 0.007],
-        [x * 0.14 + 0.008, -0.122 - v * 0.53, z * 0.146 + 0.018, 0.005],
-        [x * 0.139 + 0.019, -0.152 - v, z * 0.135 + 0.031, 0.0001],
-      ],
-      i % 4 ? 0x43261e : 0x975337,
-      0.7,
-      5,
+      cap,
+      0.37,
+      6,
     )
   }
-  const hair = h.mesh(skull)
-  return { skull, hair }
+  for (const s of [-1, 1]) {
+    b.tube(
+      [
+        [s * 0.06, 0.135, 0.107, 0.002],
+        [s * 0.056, 0.201, 0.089, 0.002],
+        [s * 0.036, 0.232, 0.051, 0.002],
+        [0, 0.244, 0, 0.002],
+      ],
+      piping,
+      1,
+      4,
+    )
+    b.tube(
+      [
+        [s * 0.1, 0.134, -0.029, 0.013],
+        [s * 0.098, 0.099, -0.035, 0.008],
+        [s * 0.097, 0.071, -0.038, 0.004],
+      ],
+      hair,
+    )
+    b.tube(
+      [
+        [s * 0.006, 0.088, -0.145, 0.009],
+        [s * 0.039, 0.089, -0.134, 0.024],
+        [s * 0.076, 0.094, -0.107, 0.021],
+        [s * 0.086, 0.098, -0.082, 0.008],
+      ],
+      0x212a2c,
+      0.56,
+      10,
+    )
+    b.tube(
+      [
+        [s * 0.082, 0.094, -0.097, 0.006],
+        [s * 0.102, 0.103, -0.045, 0.005],
+        [s * 0.107, 0.098, 0.003, 0.004],
+      ],
+      graphite,
+    )
+  }
+  b.block(0, 0.094, -0.141, 0.034, 0.007, 0.009, steel)
+  return b.mesh(parent)
 }
 
-// Ivory and amber sail fins, rigidly mounted to a diagonal scabbard.
-function sail(parent, accent) {
-  const b = new Parts(),
-    edge = new Parts()
-  b.block(0, 0, 0, 0.078, 0.493, 0.036, shadow)
-  b.block(0, 0, 0.012, 0.022, 0.55, 0.02, brass)
-  for (const s of [-1, 1]) {
-    const n = s < 0 ? 4 : 3
-    for (let i = 0; i < n; i++) {
-      const y = 0.114 - i * 0.074,
-        length = 0.272 - i * 0.031
-      const col = [0xe7e2d6, 0x899aa9, 0xddd9c9, 0x68737f][i]
-      b.tube(
-        [
-          [0, y - 0.113, 0.018, 0.01],
-          [s * 0.055, y - 0.029, 0.028, 0.031],
-          [s * 0.081, y + 0.038, 0.031, 0.029],
-          [s * 0.115, y + length * 0.62, 0.019, 0.014],
-          [s * (0.103 + 0.03 * i), y + length, 0.01, 0],
-        ],
-        col,
-        0.27,
-        5,
-      )
-      edge.tube(
-        [
-          [s * 0.047, y - 0.046, 0.038, 0.004],
-          [s * 0.099, y + 0.073, 0.04, 0.006],
-          [s * (0.103 + 0.03 * i), y + length, 0.01, 0.0001],
-        ],
-        i === 0 ? ice : accent,
-        0.6,
-      )
-    }
-  }
-  b.block(0, -0.06, 0.047, 0.087, 0.114, 0.025, brass, 0.785)
-  edge.block(0, -0.06, 0.062, 0.049, 0.049, 0.014, ice, 0.785)
-  b.tube(
-    [
-      [0, -0.125, 0, 0.023],
-      [0, -0.283, 0, 0.032],
-      [0, -0.403, 0.02, 0.002],
-    ],
-    steel,
-    0.44,
-    6,
-  )
-  edge.tube(
-    [
-      [0, -0.108, 0.058, 0.012],
-      [0, -0.295, 0.023, 0.006],
-      [0, -0.398, 0.023, 0.001],
-    ],
-    accent,
-  )
-  const mount = b.mesh(parent)
-  const light = edge.mesh(
-    mount,
-    new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95 }),
-  )
-  return { mount, light }
-}
 function outfit(parent, s, accent) {
   const upper = new Parts(),
     lower = new Parts()
@@ -529,45 +553,38 @@ function outfit(parent, s, accent) {
     0,
     22,
   )
-  // Anatomical ridges along the biceps and shoulder cap.
+  // Fabric sits over the shoulder and ends in a double rolled sleeve.
   upper.form(
     [
-      [-0.246, 0, 0],
-      [-0.191, 0.043, 0.034, -0.011],
-      [-0.143, 0.045, 0.043, -0.009],
-      [-0.091, 0.037, 0.023],
-      [-0.065, 0, 0],
+      [-0.204, 0.062, 0.064],
+      [-0.196, 0.076, 0.078],
+      [-0.184, 0.08, 0.087],
+      [-0.163, 0.073, 0.084],
+      [-0.113, 0.082, 0.086],
+      [-0.058, 0.092, 0.097],
+      [0.004, 0.093, 0.095],
+      [0.052, 0.077, 0.082],
+      [0.081, 0.046, 0.049],
+      [0.088, 0, 0],
     ],
-    skin,
-    s * 0.008,
-    -0.034,
-    16,
+    0x535747,
+    0,
+    -0.004,
+    18,
+    0.033,
   )
-  if (s === 1) {
-    upper.form(
-      [
-        [-0.139, 0.068, 0.081, -0.004],
-        [-0.119, 0.069, 0.079],
-      ],
-      0x2c2725,
-    )
-    upper.form(
-      [
-        [-0.158, 0.063, 0.079, -0.008],
-        [-0.153, 0.065, 0.081, -0.008],
-      ],
-      brass,
-    )
-    upper.tube(
-      [
-        [0.077, 0.023, -0.021, 0.008],
-        [0.08, -0.017, 0.003, 0.013],
-        [0.07, -0.052, 0.023, 0.009],
-        [0.068, -0.086, -0.006, 0.003],
-      ],
-      0x593c32,
-    )
-  }
+  upper.form(
+    [
+      [-0.203, 0.073, 0.08],
+      [-0.186, 0.081, 0.089],
+    ],
+    seam,
+    0,
+    -0.004,
+    18,
+  )
+  upper.block(s * 0.088, -0.074, 0, 0.012, 0.083, 0.085, graphite)
+  upper.block(s * 0.096, -0.065, 0, 0.009, 0.012, 0.064, accent)
   lower.form(
     [
       [-0.279, 0.036, 0.034],
@@ -890,10 +907,7 @@ export class Ranger {
     this.root = new T.Group()
     parent.add(this.root)
     this.chest = jacket(this.root, accent)
-    const { skull, hair } = portrait(this.chest)
-    this.head = skull
-    this.hair = hair
-    this.sail = sail(this.chest, accent)
+    this.head = portrait(this.chest)
     this.arms = [-1, 1].map((s) => outfit(this.root, s, accent))
     this.gun = weapon(this.root)
     this.reset()
@@ -921,7 +935,7 @@ export class Ranger {
     const low = clamp(p.low || 0, 0, 1),
       prone = clamp((p.low || 0) - 1, 0, 1),
       crouch = low - prone
-    const airborne = m.descent || p.y - height(p.x, p.z) > 0.065
+    const airborne = m.descent || p.y - height(p.x, p.z, p.y) > 0.065
     const blend = (rate) => (this.last ? 1 - Math.exp(-dt * rate) : 1)
     let velocity = 0,
       vertical = p.vy || 0
@@ -996,19 +1010,6 @@ export class Ranger {
       -yaw * 0.81 - 0.06 * turn,
       -0.029 * sway - 0.016 * turn,
     )
-    this.hair.position.set(0, 0.133, 0.006)
-    this.hair.rotation.set(
-      -0.095 * r + 0.08 * pulse * r + 0.38 * this.impact + 0.072 * fall * air,
-      -turn * 0.076,
-      -0.042 * sway,
-    )
-    this.sail.mount.position.set(
-      -0.029 + 0.006 * sway,
-      0.246 + 0.006 * r * sin(2 * w),
-      0.232 + 0.008 * breath,
-    )
-    this.sail.mount.rotation.set(0.067 * r + 0.08 * this.impact, -0.083, 0.469 + 0.046 * sway + 0.021 * turn)
-    this.sail.light.material.opacity = 0.83 + 0.14 * sin(m.time * 3.13)
     // Low ready to shoulder. Keep the weapon independent from hip rotation,
     // then solve each arm toward its own grip or the ejected magazine.
     const carry = (1 - aim) * (1 - prone),
@@ -1071,7 +1072,7 @@ export class Ranger {
       z = mix(z, 0.817 - 0.1 * sway * sign, prone)
       const fx = p.x + x * c - z * s,
         fz = p.z + x * s + z * c
-      const floor = clamp(height(fx, fz) - p.y, -0.2, 0.2)
+      const floor = clamp(height(fx, fz, p.y) - p.y, -0.2, 0.2)
       const groundY = 0.113 + floor + Math.max(0, lift * r) * (1 - 0.55 * crouch)
       const anky = mix(groundY, m.descent ? 0.212 + 0.068 * lead : 0.146 + (0.18 + 0.082 * lead) * tuck, air)
       const ankle = V(x, mix(anky, 0.207 + floor + 0.044 * Math.max(0, sign * sway), prone), z)
@@ -1080,7 +1081,7 @@ export class Ranger {
       place(part.thigh, joint, knee, 0.445)
       place(part.shin, knee, ankle, 0.436)
       part.boot.position.copy(ankle)
-      const rise = height(fx + s * 0.13, fz - c * 0.13) - height(fx - s * 0.13, fz + c * 0.13)
+      const rise = height(fx + s * 0.13, fz - c * 0.13, p.y) - height(fx - s * 0.13, fz + c * 0.13, p.y)
       part.boot.rotation.set(
         mix(mix(Math.atan2(rise, 0.26) + toe * r, -0.529, air), -1.45, prone),
         -0.11 * sign - prone * sign * 0.73,

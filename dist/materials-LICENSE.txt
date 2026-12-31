@@ -8,8 +8,12 @@ Grass Ground by Charlotte Baglioni
 https://polyhaven.com/a/grass_ground
 grass.jpg, grass-normal.jpg
 
-Sandy Gravel by Charlotte Baglioni
-https://polyhaven.com/a/sandy_gravel
+Overcast Soil Pure Sky by Sergej Majboroda and Jarod Guest
+https://polyhaven.com/a/overcast_soil_puresky
+overcast.jpg (tone-mapped upper hemisphere)
+
+Clean Asphalt by Dimitrios Savva
+https://polyhaven.com/a/clean_asphalt
 road.jpg, road-normal.jpg
 
 Sand 02 by Charlotte Baglioni

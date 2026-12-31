@@ -38,7 +38,7 @@ jobs:
           (cd build && sha256sum LastShore-Web.zip > LastShore-Web.zip.sha256)
       - uses: actions/upload-artifact@v6
         with:
-          name: LastShore-Ghats
+          name: LastShore-Streets
           path: |
             build/LastShore.apk
             build/LastShore.apk.sha256
@@ -55,7 +55,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: LastShore-Ghats
+          name: LastShore-Streets
       - name: Publish Android and web builds
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,5 +63,5 @@ jobs:
           sha256sum -c LastShore.apk.sha256 LastShore-Web.zip.sha256
           gh release create "android-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" LastShore.apk LastShore.apk.sha256 LastShore-Web.zip LastShore-Web.zip.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Last Shore Ghats #$GITHUB_RUN_NUMBER" \
-            --notes "Last Shore Ghats 3.0.0 for Android 8+. Explore 12 drop sites around a compressed Kanyakumari district, including the Mathoor walkway, Marthandam, Vadasery, Padmanabhapuram, Thiruparappu and Pechiparai. Open the map in Free Roam for quick travel. All friends need Ghats or the current browser version for online games. Solo against 49 bots, invite 2–50 people to Royale or Versus, or play Co-op with 2–6 players. Separate app and local saves. Preview builds use temporary signing keys."
+            --title "Last Shore Streets #$GITHUB_RUN_NUMBER" \
+            --notes "Last Shore Streets 4.0.0 for Android 8+. Choose Vadasery Bus Stand for the hotel frontage, Tamil signs and auto stand. This build adds a new field outfit, overcast sky, asphalt and adaptive rendering. Explore 12 drop sites around a compressed Kanyakumari district, including the Mathoor walkway, Marthandam, Vadasery, Padmanabhapuram, Thiruparappu and Pechiparai. Open the map in Free Roam for quick travel. All friends need Streets or the current browser version for online games. Solo against 49 bots, invite 2–50 people to Royale or Versus, or play Co-op with 2–6 players. Separate app and local saves. Preview builds use temporary signing keys."

@@ -1,4 +1,4 @@
-# Last Shore Ghats
+# Last Shore Streets
 
 [Play Last Shore online](https://last-shore.ashinravindran4.workers.dev/) · [Download Android builds](https://github.com/ashin000/Paid-fire/releases)
 
@@ -22,13 +22,17 @@ Open [localhost on port 5173](http://localhost:5173) in a browser. The game uses
 
 [Android APK runs](https://github.com/ashin000/Paid-fire/actions/workflows/android.yml) · [Download a published preview](https://github.com/ashin000/Paid-fire/releases)
 
-The **Android APK** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Ghats** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
+The **Android APK** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Streets** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
 
-**Last Shore Ghats 3.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Cape, Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Ghats preview, which erases that preview’s local progress. The only Android permission is internet access. Both solo modes work offline, including all surface textures.
+**Last Shore Streets 4.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Ghats, Last Shore Cape, Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Streets preview, which erases that preview’s local progress. The only Android permission is internet access. Both solo modes work offline, including all surface textures.
+
+## Vadasery street
+
+Select **Vadasery Bus Stand** in the landing list. A fast drop brings you to the road by the rickshaw rank. Pass the hotel on the left to reach the open lane between the buses. In Free Roam, use the map to travel between sites. Street geometry is original and compressed for play. The panorama shows the sky only. See [material credits](dist/materials-LICENSE.txt).
 
 ## Character and camera
 
-The new character wears a sleeveless hooded jacket, cargo trousers and a set of ivory and amber sail fins. The hair, hood and equipment move with the upper body. The shoulder camera frames the full character when standing. Hold the eye button and drag to inspect any angle without turning the character. Release it to return to the aiming view.
+The character wears a field cap, rolled sleeves, cargo trousers and a canvas pack. The cap and pack share the head and torso meshes. Foot placement accounts for both the walkway and the valley under Mathoor. The shoulder camera frames the full character when standing. Hold the eye button and drag to inspect any angle without turning the character. Release it to return to the aiming view.
 
 - Push the joystick partway for a walk or forward all the way to sprint. The run uses a shorter foot contact phase and a higher heel lift. The arms move between low carry, aiming, recoil and magazine handling.
 - Tap the crouch or prone icon to lower your stance. Tap the active pose again to stand. Jump also returns a lowered player to standing. Movement slows and the camera follows the change in height.
@@ -37,8 +41,8 @@ The new character wears a sleeveless hooded jacket, cargo trousers and a set of 
 
 ## Graphics and movement
 
-- **Settings → Graphics → Ultra · HD** enables photographic textures, normal maps, moving shadows, wind in the trees and detailed characters near the camera. On high-density screens, the 3D render resolution adjusts to sustained frame times while the HUD stays sharp. Choose **Balanced** or **Performance** to reduce GPU load.
-- **Settings → Weather** cycles through daylight, sunset and a monsoon over 150 seconds in **Dynamic** mode. Select **Clear sky**, **Sunset** or **Monsoon** for a fixed look. Rain changes the fog, water, surface shine, footstep spray and ambient sound. Taking shelter under a roof quiets the rain. Weather is visual and audible, so players using different settings share the same movement rules.
+- **Settings → Graphics → Ultra · HD** enables photographic textures, normal maps, moving shadows, wind in the trees and detailed characters near the camera. All WebGL modes adjust 3D resolution in response to sustained frame times while keeping the controls sharp. The renderer streams surface uploads, limits distant geometry, reuses character rigs and refreshes nearby dynamic shadows at a reduced rate. Choose **Balanced** or **Performance** to reduce GPU load.
+- **Settings → Weather** cycles through daylight, sunset and a monsoon over 150 seconds in **Dynamic** mode. Select **Overcast**, **Sunset** or **Monsoon** for a fixed look. Rain changes the fog, water, surface shine, footstep spray and ambient sound. Taking shelter under a roof quiets the rain. Weather is visual and audible, so players using different settings share the same movement rules.
 - The simulation uses metres and seconds. Jumps use gravity of 9.81 m/s². A parachute uses quadratic drag. Ground slope and surface type affect movement. Nearby characters bend their knees and elbows to position their feet on the slope and their hands on the weapon.
 - Rounds have travel time, drag and gravity. Shots test the path between frames for cover and moving players. Aim ahead of moving targets at distance. The room server calculates damage for online matches.
 - The game has a stylized 3D look. Full lighting and weather effects need a capable WebGL device. The software renderer keeps the game playable with simpler graphics.
@@ -62,7 +66,7 @@ The verified APK is written to `build/LastShore.apk`.
 3. Tap **Create room** and share the invite or six-character code. Invite links open the browser game. In the APK, paste the link or code into the join field.
 4. Once everyone joins, the host taps **Start match**. Online games continue while the menu is open. Use **Back to room** after a round to play again.
 
-Use Ghats 3.0 or the current browser game for all players. Older APKs still support solo play. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
+Use Streets 4.0 or the current browser game for all players. Older APKs still support solo play. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
 
 The room server runs at `last-shore.ashinravindran4.workers.dev`. Each room uses a Cloudflare Durable Object. The server controls movement limits, loot, damage and the storm, and clients interpolate poses. Messages carry call signs and gameplay inputs. The app has no account system or chat.
 
@@ -80,7 +84,7 @@ In **Free Roam**, land first and tap the mini-map → **Travel to a landmark**. 
 | Drop | What to explore |
 | --- | --- |
 | Marthandam | Shopfronts and a divided street under the flyover |
-| Vadasery Bus Stand | Six bus bays and bilingual destination boards |
+| Vadasery Bus Stand | Six bus bays, a hotel frontage, parked autos and motorcycles, a transformer and bilingual boards |
 | Padmanabhapuram Palace | Tiled roofs, timber screens and a walk-through courtyard |
 | Mathoor Thotti Palam | Riverbank below the aqueduct |
 | Mathoor Walkway | The upper pedestrian path beside the water channel |

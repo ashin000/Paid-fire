@@ -6,7 +6,7 @@ import { Effects } from './effects.js'
 import { daylight } from './daylight.js'
 import { SoftwareRenderer } from './software.js'
 import * as T from './three.js'
-import { Batch, scenery } from './scenery.js'
+import { Batch, buildScenery } from './scenery.js'
 import { dist, height, TAU, clamp, trace, mix } from './island.js'
 import { items, CAPACITY, weapons } from './arsenal.js'
 const coal = 0x152436,
@@ -171,11 +171,11 @@ function person(parent, id, contact) {
     shadow,
     tip,
     update(a, m, dt, fx) {
-      let fall = !id && m.descent,
-        floor = height(a.x, a.z, a.y)
+      const fall = !id && m.descent
       body.visible = a.alive && !!(id || m.cam.range > 0.96) && (!id || dist(a, m.me) < 135)
       shadow.visible = a.alive && !fall && body.visible
       if (!body.visible) return
+      const floor = height(a.x, a.z, a.y)
       shadow.position.set(a.x, floor + 0.066, a.z)
       body.position.set(a.x, a.y, a.z)
       body.rotation.y = -a.yaw
@@ -294,8 +294,10 @@ function cache(id) {
   const b = new Batch(),
     c = weapons[id].color
   b.box(0, 0.15, 0, 1.18, 0.3, 0.52, black)
-  b.box(0, 0.326, 0, 1.23, 0.064, 0.56, c)
+  b.box(0, 0.326, 0, 1.23, 0.064, 0.56, 0x51584a)
+  b.box(0, 0.245, 0, 0.6, 0.066, 0.54, c)
   for (const k of [-1, 1]) b.box(0.435 * k, 0.175, 0, 0.088, 0.365, 0.573, metal)
+  const gunStart = b.v.length
   // Let the silhouette, scope and magazine identify the weapon before pickup.
   const reach = [0.51, 0.15, 0.32, 0.57, 0.71, 0.62][id]
   b.box(-0.48, 0.81, 0, 0.36, 0.162, 0.125, coal)
@@ -309,6 +311,7 @@ function cache(id) {
     b.box(-0.09, 1.066, 0, 0.31, 0.099, 0.085, black)
     b.box(-0.09, 1, 0, 0.12, 0.084, 0.064, metal)
   }
+  for (let i = gunStart + 1; i < b.v.length; i += 3) b.v[i] -= 0.17
   if (id === 5) {
     for (let i = 0; i < 3; i++)
       b.cyl(0, 0.35, 0, 0.097 - i * 0.028, 0.04, 8 + i * 6, i === 2 ? 0xfff6bd : c, 6)
@@ -316,24 +319,51 @@ function cache(id) {
   return b.mesh()
 }
 export class View {
-  constructor(canvas) {
-    const settings = { antialias: true, alpha: false, powerPreference: 'high-performance' }
+  // Yield between chunks of world construction so the loading screen,
+  // touch input and WebSocket heartbeats can continue on slower handsets.
+  static async create(canvas, onProgress) {
+    const view = new View(canvas, true)
+    const steps = view.build()
+    let deadline = performance.now() + 12
+    for (const stage of steps) {
+      if (view.renderer.isWebGLRenderer && performance.now() >= deadline) {
+        onProgress?.(stage)
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        deadline = performance.now() + 12
+      }
+    }
+    return view
+  }
+  constructor(canvas, deferred = false) {
+    const settings = { antialias: devicePixelRatio < 1.75, alpha: false, powerPreference: 'high-performance' }
     const gl = canvas.getContext('webgl2', settings) || canvas.getContext('webgl', settings)
     this.renderer = gl
       ? new T.WebGLRenderer({ canvas, context: gl, ...settings })
       : new SoftwareRenderer(canvas)
     this.scene = new T.Scene()
     this.camera = new T.PerspectiveCamera(62, 1, 0.048, 575)
-    this.land = scenery(this.scene, !!gl)
+    if (!deferred) {
+      const steps = this.build()
+      while (!steps.next().done) {}
+    }
+  }
+  *build() {
+    const gl = !!this.renderer.isWebGLRenderer
+    this.land = yield* buildScenery(this.scene, gl)
+    yield 'Preparing squad'
     const contact = gl ? shadowRamp() : null
-    this.players = Array.from({ length: CAPACITY }, (_, i) => person(this.scene, i, contact))
+    this.players = []
+    for (let i = 0; i < CAPACITY; i++) {
+      this.players.push(person(this.scene, i, contact))
+      if (i % 10 === 9) yield 'Preparing squad'
+    }
     for (const p of this.players) p.classic = [...p.body.children]
     // Reuse high detail meshes within a limited radius. Faraway actors keep
     // the lighter rig, including during a crowded co-op match.
     this.rigs = gl
       ? [
           new Ranger(this.players[0].body),
-          ...[0x3585ac, 0xb04632, 0x687759, 0xaf733d, 0x5b758a].map((col) => new Ranger(this.scene, col)),
+          ...[0x526e79, 0x8b5b43, 0x626a4a].map((col) => new Ranger(this.scene, col)),
         ]
       : []
     this.players[0].rig = this.rigs[0]
@@ -352,6 +382,7 @@ export class View {
       this.traces.push({ mesh, ttl: 0 })
     }
     this.temp = new T.Vector3()
+    yield 'Lighting streets'
     this.light = daylight(this.scene, this.renderer)
     this.fx = new Effects(this.scene)
     this.climate = new Climate(this.scene, !!gl)
@@ -379,14 +410,17 @@ export class View {
   resize(quality = 'auto', weather = 'dynamic') {
     if (this.renderer.isWebGLRenderer && quality === 'high') {
       const cap = this.renderer.capabilities
-      // The scenery shader needs eight maps and a shadow sampler.
-      if (cap.maxTextures < 9 || (!cap.isWebGL2 && !this.renderer.extensions.has('OES_standard_derivatives')))
+      // The scenery shader needs ten maps, the panorama and a shadow sampler.
+      if (
+        cap.maxTextures < 12 ||
+        (!cap.isWebGL2 && !this.renderer.extensions.has('OES_standard_derivatives'))
+      )
         quality = 'auto'
     }
     this.climate.mode = weather
     this.quality = quality
     this.fx.low = quality === 'low'
-    let cap = quality === 'low' ? 470000 : quality === 'high' ? 2600000 : 1220000
+    let cap = quality === 'low' ? 470000 : quality === 'high' ? 1450000 : 920000
     let w = innerWidth,
       h = innerHeight
     this.maxRatio = Math.min(devicePixelRatio, Math.sqrt(cap / (w * h)))
@@ -398,17 +432,17 @@ export class View {
     this.camera.updateProjectionMatrix()
   }
   adaptResolution(dt) {
-    if (!this.renderer.isWebGLRenderer || this.quality !== 'high' || this.maxRatio <= 1 || !dt) return
-    // Sample over several seconds. Avoid oscillation or resizing after a single
+    if (!this.renderer.isWebGLRenderer || !dt || dt > 0.25) return
+    // Use a stable time window. Avoid oscillation or resizing after a single
     // slow frame while textures compile or the player switches apps.
     this.windowTime += dt
     this.windowFrames++
-    if (this.windowTime < 3) return
+    if (this.windowTime < 1.25) return
     const fps = this.windowFrames / this.windowTime
     this.windowTime = this.windowFrames = 0
     const ratio = clamp(
-      this.pixelRatio * (fps < 29 ? 0.84 : fps > 51 ? 1.09 : 1),
-      Math.max(1, 0.58 * this.maxRatio),
+      this.pixelRatio * (fps < 27 ? 0.8 : fps < 35 ? 0.9 : fps > 53 ? 1.065 : 1),
+      Math.max(Math.min(this.maxRatio, 0.63), 0.55 * this.maxRatio),
       this.maxRatio,
     )
     if (Math.abs(this.pixelRatio - ratio) > 0.02) {
@@ -424,7 +458,7 @@ export class View {
           .slice(1)
           .filter((p) => p.alive && dist(p, m.me) < (this.players[p.id].rig ? 36 : 31))
           .sort((a, b) => dist(a, m.me) - dist(b, m.me))
-          .slice(0, 5)
+          .slice(0, this.rigs.length - 1)
       : []
     for (const rig of this.rigs) {
       if (!rig.owner || near.includes(rig.owner)) continue
@@ -525,7 +559,7 @@ export class View {
     this.climate.update(m, dt, this.quality)
     this.fx.wet = m.weather.rain > 0.4 && !m.weather.sheltered
     this.land(m.time, cam, m.zone, m.weather)
-    this.light(m, this.quality)
+    this.light(m, this.quality, cam)
     this.chute.visible = m.descent
     this.chute.rotation.z = Math.sin(m.time * 1.91) * 0.057
     this.chute.rotation.x = 0.025 * Math.sin(m.time * 2.3)
@@ -552,7 +586,8 @@ export class View {
       child.material = prefab.material
       child.visible = true
       child.position.set(s.x, s.y + 0.084 + Math.max(0, (s.unlock || 0) - m.groundTime) * 7, s.z)
-      child.rotation.y = i * 0.244 + 0.47 * m.time
+      child.rotation.y = i * 0.244
+      child.scale.setScalar(s.air ? 1 : s.kind === 'gun' ? 0.76 : 0.86)
     }
     for (let i = used; i < this.drops.children.length; i++) this.drops.children[i].visible = false
     for (let t of this.traces)

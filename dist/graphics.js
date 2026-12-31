@@ -1,4 +1,4 @@
-import { towns, coast, frontier, lake, riverX, bays, wings } from './district.js'
+import { towns, coast, frontier, lake, riverX, bays, wings, taxiRanks } from './district.js'
 import { relief } from './relief.js'
 import { randomStream, TAU, dist, MAP_EDGE, shore, roads, places, houses, props, clamp } from './island.js'
 const icons = {
@@ -137,27 +137,39 @@ function atlas() {
   base.width = base.height = MAP_EDGE * 2
   const c = base.getContext('2d')
   c.translate(MAP_EDGE, MAP_EDGE)
-  c.fillStyle = '#126781'
-  c.fillRect(-MAP_EDGE, -MAP_EDGE, MAP_EDGE * 2, MAP_EDGE * 2)
+  // One pixel per 2 m sample. Fill a typed array once and scale it in a
+  // single blit instead of parsing a CSS colour for every point on first drop.
+  const reliefMap = document.createElement('canvas')
+  reliefMap.width = reliefMap.height = MAP_EDGE
+  const g = reliefMap.getContext('2d'),
+    image = g.createImageData(MAP_EDGE, MAP_EDGE)
+  let i = 0
   for (let z = -MAP_EDGE; z < MAP_EDGE; z += 2)
     for (let x = -MAP_EDGE; x < MAP_EDGE; x += 2) {
       const s = z < 330 ? coast(x, z) : shore(x, z)
-      if (s < -9) continue
-      const e = relief(x, z),
-        slope = relief(x - 3, z - 3) - e,
-        inside = frontier(x, z) >= 0
-      const base = 43 + 4 * Math.sin(x * 0.08 + z * 0.095) + 2 * Math.cos(z * 0.16) - Math.min(15, e * 0.52)
-      const light = clamp(base - 3 * slope + Math.min(21, e * 0.34), 22, 66)
-      c.fillStyle =
-        s < 0
-          ? '#39a9aa'
-          : s < 10
-            ? '#d6bb75'
-            : !inside
-              ? '#1e4147'
-              : 'hsl(' + Math.round(96 + Math.min(e, 38)) + ',30%,' + Math.round(light) + '%)'
-      c.fillRect(x, z, 2, 2)
+      let color = s < -9 ? 0x126781 : s < 0 ? 0x39a9aa : s < 10 ? 0xd6bb75 : frontier(x, z) < 0 ? 0x1e4147 : 0
+      if (!color) {
+        const e = relief(x, z),
+          slope = relief(x - 3, z - 3) - e
+        const light = clamp(
+          43 + 4 * Math.sin(x * 0.08 + z * 0.095) + 2 * Math.cos(z * 0.16) - 3 * slope - 0.18 * e,
+          22,
+          66,
+        )
+        const a = Math.min(light, 100 - light) * 0.3
+        const channel = (n) => {
+          const k = (n + (96 + Math.min(e, 38)) / 30) % 12
+          return Math.round(2.55 * (light - a * clamp(Math.min(k - 3, 9 - k), -1, 1)))
+        }
+        color = (channel(0) << 16) | (channel(8) << 8) | channel(4)
+      }
+      image.data[i++] = color >> 16
+      image.data[i++] = (color >> 8) & 255
+      image.data[i++] = color & 255
+      image.data[i++] = 255
     }
+  g.putImageData(image, 0, 0)
+  c.drawImage(reliefMap, -MAP_EDGE, -MAP_EDGE, MAP_EDGE * 2, MAP_EDGE * 2)
   c.lineJoin = 'round'
   for (let path of roads) {
     c.beginPath()
@@ -184,6 +196,9 @@ function atlas() {
   c.fillRect(dam.x - 40, dam.z - 2, 80, 4)
   for (const [x, z, w, d] of wings) c.fillRect(palace.x + x - w / 2, palace.z + z - d / 2, w, d)
   c.fillRect(station.x - 21, station.z - 14, 42, 7)
+  c.fillRect(station.x + 2.4, station.z + 5.2, 15.2, 6.8)
+  for (const [site, ranks] of Object.entries(taxiRanks))
+    for (const [x, z] of ranks) c.fillRect(towns[site].x + x - 1.5, towns[site].z + z - 0.7, 3, 1.4)
   for (const u of bays) c.fillRect(station.x + u - 1.5, station.z - 7, 3, 10)
   for (const k of [-1, 1]) c.fillRect(market.x + k * 18 - 5, market.z - 35, 10, 70)
   c.fillStyle = '#61707b'

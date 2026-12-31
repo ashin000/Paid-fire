@@ -354,7 +354,7 @@ function settings() {
   dialog(
     'settings',
     'Settings',
-    '<label>Sound effects<input id="sfx" type="checkbox"></label><label>Aim assist<input id="assist" type="checkbox"></label><label>Look sensitivity<input id="sense" type="range" min="0.35" max="2.2" step="0.05"></label><label>Graphics<select id="quality"><option value="auto">Balanced</option><option value="low">Performance</option><option value="high">Ultra · HD</option></select></label><label>Weather<select id="weather"><option value="dynamic">Dynamic</option><option value="clear">Clear sky</option><option value="sunset">Sunset</option><option value="rain">Monsoon</option></select></label>' +
+    '<label>Sound effects<input id="sfx" type="checkbox"></label><label>Aim assist<input id="assist" type="checkbox"></label><label>Look sensitivity<input id="sense" type="range" min="0.35" max="2.2" step="0.05"></label><label>Graphics<select id="quality"><option value="auto">Balanced</option><option value="low">Performance</option><option value="high">Ultra · HD</option></select></label><label>Weather<select id="weather"><option value="dynamic">Dynamic</option><option value="clear">Overcast</option><option value="sunset">Sunset</option><option value="rain">Monsoon</option></select></label>' +
       btn('done', 'Done', true),
   )
   $('sfx').checked = profile.sound
@@ -551,7 +551,12 @@ async function start(game) {
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
   try {
     if (game instanceof OnlineMatch && game !== friends.game) return
-    if (!view) view = new View($('world'))
+    if (!view) {
+      view = await View.create($('world'), (stage) => {
+        q('#play span').textContent = stage + '…'
+      })
+      if (game instanceof OnlineMatch && game !== friends.game) return
+    }
     view.reset()
     m = game instanceof OnlineMatch ? game : new Match(roam, events, Date.now(), landing)
     if (m.online) roam = false
@@ -582,6 +587,7 @@ async function start(game) {
 }
 click('play', start)
 function resize() {
+  if (contextLost) return
   if (view) view.resize(profile.quality, profile.weather)
   $('marks').width = innerWidth
   $('marks').height = innerHeight
@@ -590,7 +596,29 @@ function resize() {
     drawHud()
   }
 }
-addEventListener('resize', resize)
+// A mobile browser can discard the GPU context while the app is in the
+// background. Keep the match and its inputs separate from the lost renderer.
+let contextLost = false
+$('world').addEventListener('webglcontextlost', (e) => {
+  e.preventDefault()
+  contextLost = true
+  if (m && playing) pause()
+})
+$('world').addEventListener('webglcontextrestored', () => {
+  // Three reinstates its caches in its own listener on the same event.
+  requestAnimationFrame(() => {
+    contextLost = false
+    if (!view) return
+    view.renderer.shadowMap.needsUpdate = true
+    resize()
+    last = performance.now()
+  })
+})
+let pendingResize = 0
+addEventListener('resize', () => {
+  cancelAnimationFrame(pendingResize)
+  pendingResize = requestAnimationFrame(resize)
+})
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && playing) pause()
 })
@@ -1114,11 +1142,11 @@ function loop(stamp) {
     finished()
     return
   }
-  if (!playing) return
+  if (!playing || contextLost) return
   let elapsed = Math.min(0.12, Math.max(0, (stamp - last) / 1000))
   last = stamp
   if (!elapsed) return
-  const n = Math.ceil(elapsed * 60),
+  const n = Math.min(4, Math.ceil(elapsed * 60)),
     delta = elapsed / n
   for (let i = 0; i < n && !m.result; i++) m.tick(delta, input(delta))
   view.draw(m, elapsed)

@@ -88,9 +88,9 @@ export class Climate {
     s.sheltered = !!house && p.y < house.y + 3.6
     m.weather = s
     if (!this.gl) return
-    this.scene.fog.density = 0.00455 + s.rain * 0.0063 + s.dusk * 0.0015
+    this.scene.fog.density = 0.0086 + s.rain * 0.0063 + s.dusk * 0.0015
     this.scene.fog.color
-      .setHex(0xb1d8e3)
+      .setHex(0xc0cbd2)
       .lerp(this.tint.setHex(0xffc18c), s.dusk)
       .lerp(this.tint.setHex(0x92a7b2), s.rain)
     this.muzzle.intensity = quality === 'high' ? p.flash * 55 : 0

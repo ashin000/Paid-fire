@@ -60,7 +60,7 @@ export const landings = [
   ['Muppandal', 'Wind farm', 245, -116],
   ['Colachel', 'Harbour', -315, 40],
   ['Marthandam', 'Flyover market', -284, -99],
-  ['Vadasery Bus Stand', 'Bus bays', -41, 59],
+  ['Vadasery Bus Stand', 'Market road', -34, 69],
   ['Padmanabhapuram Palace', 'Royal courtyard', -146, -10, 0, 0.06],
   ['Mathoor Thotti Palam', 'River valley', -159, -125, 0, 0.102],
   ['Thiruparappu Falls', 'Cascades', -235, -207, 0, 0.018],
@@ -647,7 +647,7 @@ for (let i = 0; i < 230; i++) {
 }
 for (const k of [-1, 1]) {
   for (const dz of [21, 29, 35]) plant(-146 + 12 * k, -48 + dz, true, 9)
-  for (const dz of [7, 16]) plant(-41 + 21 * k, 40 + dz, true, 7)
+  for (const dz of [5, 12]) plant(-41 + 21 * k, 40 + dz, true, 7)
 }
 // Keep the lake's banks forested without planting any trees in its water.
 for (let i = 0; i < 155; i++) {

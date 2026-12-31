@@ -8,6 +8,19 @@ export const towns = {
   falls: { x: -235, z: -239, y: 6, w: 34, d: 29 },
   dam: { x: -146, z: -310, y: 16, w: 51, d: 25 },
 }
+// Coordinates relative to the landmark origin. Rendering and collision use
+// the same parked vehicles and utility supports.
+export const taxiRanks = {
+  station: [
+    [4, 19.6],
+    [-12, 13.5],
+  ],
+  market: [
+    [-10, -13],
+    [10, 22],
+  ],
+}
+export const linePosts = [-21, -7, 14.7, 18.1]
 export const bays = [-17, -12, -7, 7, 12, 17]
 export const arches = Array.from({ length: 28 }, (_, i) => (i - 13.5) * 4)
 export const wings = [
@@ -134,6 +147,12 @@ export function deepWater(x, z) {
 }
 const fields = Object.values(towns)
 export function reserved(x, z, pad = 0) {
+  if (
+    Math.abs(x - towns.station.x) < towns.station.w + pad &&
+    z >= towns.station.z &&
+    z < towns.station.z + 34 + pad
+  )
+    return true
   for (const t of fields) if (Math.abs(x - t.x) < t.w + pad && Math.abs(z - t.z) < t.d + pad) return true
   return z < -333 && x > -196 - pad && x < -96 + pad && z > -385 - pad
 }
@@ -155,7 +174,7 @@ export function sculpt(x, z) {
         (16 + Math.sin(u * 0.25) * 0.73 + Math.sin(v * 0.2) * 0.83 + Math.max(0, h - 15) * 0.12 - h)
       if (reservoir(u, v)) return 13.5
     }
-    const edge = Math.max(Math.abs(u) - t.w, Math.abs(v) - t.d)
+    const edge = Math.max(Math.abs(u) - t.w, Math.abs(v) - (t === towns.station && v > 0 ? 34 : t.d))
     if (edge >= 16) continue
     let floor = t.y
     if (t === towns.bridge) {
@@ -194,6 +213,13 @@ export function buildColliders(add) {
   }
   for (let j = -3; j <= 3; j++) local(market, 0, j * 11, 1.2, 2, -1, 6.3)
   local(market, 0, 0, 10.4, 78, 6.3, 7.2)
+  for (const [site, ranks] of Object.entries(taxiRanks))
+    for (const [u, v] of ranks) local(towns[site], u, v, 3.01, 1.4, -0.1, 1.96)
+  local(station, 10, 8.6, 15.2, 6.8, -1, 4.6)
+  local(station, 12, 13.45, 5.3, 1.52, -0.1, 1.26)
+  for (const u of linePosts) local(station, u, 14.75, 0.24, 0.24, -1, 9)
+  local(station, 16.4, 14.85, 3.1, 0.18, -1, 2.52)
+  local(station, 16.4, 14.75, 3.55, 0.91, 2.84, 4.68)
   for (const u of bays) local(station, u, -2, 2.7, 10.4, -1, 3.3)
   local(station, 0, -14, 43, 6, -1, 5.5)
   local(station, 0, -7.2, 0.3, 0.3, -1, 3.9)

@@ -1,7 +1,8 @@
+import { junction, flyoverVolumes } from './interchange.js'
 import { relief } from './relief.js'
 // Local site coordinates stay shared by the world mesh, navigation and collisions.
 export const towns = {
-  market: { x: -291, z: -137, y: 6, w: 29, d: 39 },
+  market: junction,
   station: { x: -41, z: 40, y: 5.5, w: 23, d: 19 },
   palace: { x: -146, z: -48, y: 6, w: 28, d: 25 },
   bridge: { x: -175, z: -163, y: 21, w: 62, d: 34 },
@@ -16,8 +17,8 @@ export const taxiRanks = {
     [-12, 13.5],
   ],
   market: [
-    [-10, -13],
-    [10, 22],
+    [-36, -9.3],
+    [9.5, 34],
   ],
 }
 export const linePosts = [-21, -7, 14.7, 18.1]
@@ -82,7 +83,8 @@ export const coastLine = [
 ]
 const border = [
   [-432, 0],
-  [-391, -78],
+  [-391, -95],
+  [-372, -145],
   [-342, -154],
   [-345, -200],
   [-299, -260],
@@ -153,6 +155,7 @@ export function reserved(x, z, pad = 0) {
     z < towns.station.z + 34 + pad
   )
     return true
+  if (Math.abs(x - junction.x) < 23 + pad && z >= junction.z && z <= junction.z + 60 + pad) return true
   for (const t of fields) if (Math.abs(x - t.x) < t.w + pad && Math.abs(z - t.z) < t.d + pad) return true
   return z < -333 && x > -196 - pad && x < -96 + pad && z > -385 - pad
 }
@@ -174,7 +177,10 @@ export function sculpt(x, z) {
         (16 + Math.sin(u * 0.25) * 0.73 + Math.sin(v * 0.2) * 0.83 + Math.max(0, h - 15) * 0.12 - h)
       if (reservoir(u, v)) return 13.5
     }
-    const edge = Math.max(Math.abs(u) - t.w, Math.abs(v) - (t === towns.station && v > 0 ? 34 : t.d))
+    let edge = Math.max(Math.abs(u) - t.w, Math.abs(v) - (t === towns.station && v > 0 ? 34 : t.d))
+    if (t === junction && v >= 0) edge = Math.min(edge, Math.max(Math.abs(u) - 23, v - 60))
+    // The aqueduct is north of the highway. Keep the northern approach at valley height.
+    if (t === junction && v < -23) edge = Math.max(edge, -v - 23)
     if (edge >= 16) continue
     let floor = t.y
     if (t === towns.bridge) {
@@ -191,6 +197,9 @@ export function sculpt(x, z) {
       floor -= 9 * smooth((v - 1) / 12) * smooth((48 - Math.abs(u)) / 14) * smooth((Math.abs(u - 6) - 4) / 5)
     h += smooth(1 - edge / 16) * (floor - h)
   }
+  const u = x - junction.x,
+    v = z - junction.z
+  if ((Math.abs(u) <= 66 && Math.abs(v) < 19) || (Math.abs(u) < 21 && v >= 0 && v <= 57)) return junction.y
   return h
 }
 // Feet above the deck land on the pedestrian walkway. Lower actors pass underneath.
@@ -199,20 +208,17 @@ export function onDeck(x, z, feet) {
   return Math.abs(x - t.x) <= 56 && Math.abs(z - t.z) <= 2.55 && feet >= t.y - 0.65
 }
 export function buildColliders(add) {
-  const { market, station, palace, bridge, falls, dam } = towns
+  const { station, palace, bridge, falls, dam } = towns
   function local(t, u, v, w, d, low, high) {
     add(t.x + u, t.z + v, w, d, t.y + low, t.y + high)
   }
   for (const k of [-1, 1]) {
-    for (let j = -3; j <= 3; j++) local(market, k * 18, j * 10, 9.5, 9.8, -1, 7 + (j & 1) * 2)
-    local(market, k * 11, 6, 0.32, 0.32, -1, 7)
     for (let x = 4; x <= 20; x += 4) local(station, k * x, -7.2, 0.3, 0.3, -1, 3.9)
     for (let u = 2; u <= 18; u += 4) local(palace, k * u, 14, 0.3, 0.3, -1, 3.55)
     local(palace, k * 12, 16, 18, 1, -1, 3.6)
     local(palace, k * 22, 12, 1, 8, -1, 3.6)
   }
-  for (let j = -3; j <= 3; j++) local(market, 0, j * 11, 1.2, 2, -1, 6.3)
-  local(market, 0, 0, 10.4, 78, 6.3, 7.2)
+  flyoverVolumes(add)
   for (const [site, ranks] of Object.entries(taxiRanks))
     for (const [u, v] of ranks) local(towns[site], u, v, 3.01, 1.4, -0.1, 1.96)
   local(station, 10, 8.6, 15.2, 6.8, -1, 4.6)

@@ -548,9 +548,9 @@ export class View {
     if (v.z >= 1 || v.z <= -1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return null
     return [(0.5 + v.x * 0.5) * innerWidth, (0.5 - 0.5 * v.y) * innerHeight]
   }
-  draw(m, dt) {
+  draw(m, dt, aerial = null) {
     const cam = this.camera,
-      c = m.cam
+      c = aerial || m.cam
     this.fx.update(dt)
     const bob =
       this.renderer.isWebGLRenderer && !m.descent && !m.zoom ? m.me.run * 0.022 * Math.cos(m.me.walk * 2) : 0
@@ -576,6 +576,10 @@ export class View {
         this.fx.bank,
         'YXZ',
       )
+    }
+    if (aerial) {
+      cam.position.set(c.x, c.y, c.z)
+      cam.rotation.set(c.pitch, -c.yaw, 0, 'YXZ')
     }
     cam.fov = c.fov
     cam.updateProjectionMatrix()

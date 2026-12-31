@@ -73,9 +73,9 @@ const starts = [
   [-219, -221],
   [-185, -134],
   [-146, -34],
-  [-321, 0],
+  [-255, 79],
   [-278, 53],
-  [-284, -124],
+  [-278, -111],
   [-123, 134],
   [-154, 230],
   [-78, 182],
@@ -159,7 +159,7 @@ export class Match {
     this.swapAt = 0
     Object.assign(this, {
       angle: site.angle,
-      pitch: -0.31,
+      pitch: site.name === 'Marthandam' ? -0.86 : -0.42,
       zoom: false,
       assist: true,
       heal: 0,

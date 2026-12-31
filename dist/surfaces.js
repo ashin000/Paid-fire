@@ -1,4 +1,41 @@
 import * as T from './three.js'
+import { roads, trunk } from './roads.js'
+import { MAP_EDGE } from './island.js'
+
+// A single local atlas avoids interpolating a distance field across 2 m terrain
+// triangles. Red = road bed, green = gravel shoulder, blue = road paint.
+function roadMask(renderer) {
+  const c = document.createElement('canvas')
+  c.width = c.height = Math.min(
+    renderer.capabilities.maxTextureSize,
+    matchMedia('(pointer:fine)').matches ? 3072 : 2048,
+  )
+  const ctx = c.getContext('2d', { alpha: false })
+  const scale = c.width / (2 * MAP_EDGE)
+  ctx.setTransform(scale, 0, 0, scale, c.width / 2, c.height / 2)
+  ctx.lineJoin = ctx.lineCap = 'round'
+  function stroke(path, width, col, dash = []) {
+    ctx.beginPath()
+    for (const [x, z] of path) ctx.lineTo(x, z)
+    ctx.strokeStyle = col
+    ctx.lineWidth = width
+    ctx.setLineDash(dash)
+    ctx.stroke()
+  }
+  for (const path of roads) stroke(path, path === trunk ? 10.1 : 7.78, '#006400')
+  for (const path of roads) stroke(path, path === trunk ? 8.84 : 6.97, '#00ed00')
+  for (const path of roads) stroke(path, path === trunk ? 8.05 : 6.32, '#ffffef')
+  for (const path of roads) stroke(path, path === trunk ? 7.58 : 5.92, '#ffff00')
+  for (const path of roads) stroke(path, path === trunk ? 7.12 : 5.43, '#e7e700')
+  // Erase edge paint through crossings and add separate centre dashes.
+  for (const path of roads) stroke(path, path === trunk ? 6.8 : 5.01, '#ffff00')
+  for (const path of roads)
+    stroke(path, path === trunk ? 0.32 : 0.245, '#ffffff', path === trunk ? [3.57, 3.14] : [1.81, 3.6])
+  const map = new T.CanvasTexture(c)
+  map.flipY = false
+  map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+  return map
+}
 const textures = [
   'grass',
   'grass-normal',
@@ -50,10 +87,12 @@ export function scanLibrary(renderer, clouds) {
   for (const tag in groups) ready[tag] = { value: 0 }
   const shared = new Map(),
     uploads = []
+  const asphalt = { value: null }
   let started = false
   function load() {
     if (started) return
     started = true
+    asphalt.value = roadMask(renderer)
     const loader = new T.TextureLoader()
     const aniso = Math.min(2, renderer.capabilities.getMaxAnisotropy())
     let cursor = 0
@@ -109,6 +148,10 @@ export function scanLibrary(renderer, clouds) {
       mat.customProgramCacheKey = () => tag
       mat.onBeforeCompile = (shader) => {
         let vars = groups[tag].map((k) => 'uniform sampler2D ' + key(k) + ';').join('\n')
+        if (tag === 'ground') {
+          shader.uniforms.roadAtlas = asphalt
+          vars += '\nuniform sampler2D roadAtlas;'
+        }
         if (tag === 'scenery') {
           shader.uniforms.reflectedSky = clouds
           vars += '\nuniform sampler2D reflectedSky;'
@@ -184,8 +227,9 @@ const ground = `
  vec2 world=sPos.xz;
  float edge=texture2D(tex_grass,scanUV*.23).g;
  float patchiness=texture2D(tex_highland,world*.023).r;
- float path=1.-smoothstep(2.45,3.34,sCoverage.x+(edge-.19)*.92);
- float verge=1.-smoothstep(3.2,5.9,sCoverage.x+1.9*patchiness);
+ vec3 stripe=texture2D(roadAtlas,world/${(2 * MAP_EDGE).toFixed(1)}+.5).rgb;
+ float path=smoothstep(.09,.94,stripe.r+(edge-.15)*.44);
+ float verge=max(stripe.g,1.-smoothstep(3.52,6.2,sCoverage.x+1.65*patchiness));
  float beach=1.-smoothstep(7.6,16.,sCoverage.y+2.9*patchiness);
  vec3 grass=texture2D(tex_grass,scanUV).rgb;
  vec3 gravel=texture2D(tex_road,scanUV*.93).rgb;
@@ -202,11 +246,13 @@ const ground = `
  vec3 meadow=mix(grass*vec3(.83,1.18,.73),turf*vec3(2.10,2.83,1.97),.52+highland*.24);
  meadow=mix(meadow,texture2D(tex_highland,world*.064).rgb*vec3(1.,1.29,.86),.64*arid+.24*highland);
  meadow=mix(meadow,footpath*vec3(.82,.86,.74),max(crag,verge*.75));
- vec3 track=gravel*vec3(1.88,1.9,1.93);
+ float tarStain=texture2D(tex_road,world*.046).r;
+ vec3 track=gravel*vec3(1.03,1.08,1.19)*(.86+2.4*tarStain);
  // Faded paint follows the geometry of every curved road.
- float line=1.-smoothstep(.03,.122+fwidth(sCoverage.x),abs(sCoverage.x-2.33));
- track=mix(track,vec3(.56,.534,.432),line*clamp(.23+footpath.r,0.,.74)*(1.-smoothstep(10.,44.,length(vViewPosition))));
- vec3 base=mix(mix(meadow,track,path),sand*vec3(2.15,2.06,1.88),beach);
+ float paint=mix(smoothstep(.225,.54,stripe.b),clamp(stripe.b*1.35,0.,1.),smoothstep(13.,32.,length(vViewPosition)));
+ float line=paint*(1.-smoothstep(32.,108.,length(vViewPosition)));
+ track=mix(track,vec3(.68,.662,.555),line*clamp(.61+footpath.r-tarStain,.3,.93));
+ vec3 base=mix(mix(meadow,track,path),sand*vec3(2.15,2.06,1.88),beach*(1.-path));
  vec2 court=abs(world-vec2(-146.,-42.));
  float walk=1.-smoothstep(2.28,2.71,abs(world.x+146.));
  float square=1.-smoothstep(0.,.42,max(court.x-20.,court.y-10.));
@@ -227,7 +273,9 @@ const scenery = `
  scanUV=uv*.26;
  if(kind>.5&&kind<1.5){
   vec3 plaster=texture2D(tex_wall,scanUV).rgb;
-  diffuseColor.rgb*=.42+2.35*plaster;
+  float stain=texture2D(tex_wall,uv*vec2(.129,.064)).g;
+ float runoff=texture2D(tex_wall,uv*vec2(.72,.081)).r;
+ diffuseColor.rgb*=(.31+2.46*plaster)*clamp(.62+.7*stain+.56*runoff,.52,1.19);
   scanNormal=texture2D(tex_wall_normal,scanUV).xyz*2.-1.;
  }else if(kind>=1.5&&kind<2.5){
   scanUV=sPos.xz*.208;
@@ -241,6 +289,13 @@ const scenery = `
   diffuseColor.rgb=mix(texture2D(tex_wood,uv*.74).rgb*1.48,diffuseColor.rgb,.32);
  }else if(kind>=4.5&&kind<5.5){
   diffuseColor.rgb=mix(texture2D(tex_bark,uv*vec2(.48,.56)).rgb*1.6,diffuseColor.rgb,.14);
+ }else if(kind>10.5){
+   scanUV=uv*.29;
+   vec3 tar=texture2D(tex_road,scanUV).rgb;
+   float wear=texture2D(tex_wall,uv*.062).r;
+   diffuseColor.rgb=tar*vec3(.64,.72,.84)*(.93+.75*wear)+.009;
+   scanNormal=texture2D(tex_road_normal,scanUV).xyz*2.-1.;
+   scanNormal.xy*=1.33;
  }else if(kind>9.5){
    scanUV=uv*.32;
    vec3 pebble=texture2D(tex_paving,scanUV).rgb;

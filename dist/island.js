@@ -1,3 +1,6 @@
+import { junction, flyoverFloor } from './interchange.js'
+import { roads, stops } from './roads.js'
+export { roads }
 import { towns, coast, frontier, deepWater, reserved, sculpt, buildColliders, onDeck } from './district.js'
 import { eyeHeight, centerHeight } from './pose.js'
 // World coordinates are metres, north is -Z. A single height field feeds movement and rendering.
@@ -38,28 +41,50 @@ export const places = [
   ['Vattakottai', 185, 196],
   ['Chinnamuttom', 112, 247],
   ['Sanguthurai', -155, 229],
-  ['Suchindram', -71, 146],
-  ['Nagercoil', 6, 2],
-  ['Colachel', -321, 14],
+  ['Suchindram', -16, 146],
+  ['Nagercoil', -19, 93],
+  ['Colachel', -256, 82],
   ['Muppandal', 245, -153],
-  ['Aralvaimozhi', 104, -212],
-  ['Marthandam', -291, -137],
+  ['Aralvaimozhi', 129, -134],
+  ['Marthandam', junction.x, junction.z],
+  ['Kuzhithurai', -367, -124],
+  ['Thiruvattar', -257, -150],
+  ['Kulasekharam', -191, -214],
   ['Padmanabhapuram Palace', -146, -48],
   ['Vadasery Bus Stand', -41, 40],
   ['Mathoor Thotti Palam', -175, -163],
   ['Thiruparappu Falls', -235, -239],
   ['Pechiparai Dam', -146, -310],
   ['Marunthuvazh', 36, 130],
-  ['Thuckalay', -207, -66],
+  ['Thuckalay', -178, -26],
   ['Beacon Hill', 26, -106],
 ].map(([name, x, z]) => ({ name, x, z }))
+for (const i of [1, 2, 4, 5, 6, 10]) places.push(stops[i])
+// Place labels follow the actual site, including gates, approaches and the
+// full length of the aqueduct. A nearby village centre may be closer on the map.
+export function placeAt(p) {
+  const dx = (t) => Math.abs(p.x - t.x)
+  const dz = (t) => p.z - t.z
+  const { bridge, station, palace } = towns
+  if (dx(bridge) <= 56 && Math.abs(dz(bridge)) <= 9) return 'Mathoor Thotti Palam'
+  if (dx(station) <= station.w && dz(station) >= -station.d && dz(station) <= 34) return 'Vadasery Bus Stand'
+  if (
+    (dx(palace) <= palace.w && Math.abs(dz(palace)) <= palace.d) ||
+    (dx(palace) < 6 && dz(palace) >= 0 && dz(palace) <= 43)
+  )
+    return 'Padmanabhapuram Palace'
+  if (flyoverFloor(p.x, p.z) !== null) return 'Marthandam'
+  const place = places.reduce((a, b) => (dist(a, p) < dist(b, p) ? a : b))
+  return dist(p, place) < 54 ? place.name : 'Kanyakumari'
+}
+
 export const landings = [
   ['Cape Comorin', 'Sea bridge', 0, 303, Math.PI],
-  ['Nagercoil', 'City streets', -8, 52],
+  ['Nagercoil', 'City streets', -19, 93],
   ['Vattakottai', 'Fort gates', 185, 232],
   ['Muppandal', 'Wind farm', 245, -116],
-  ['Colachel', 'Harbour', -315, 40],
-  ['Marthandam', 'Flyover market', -284, -99],
+  ['Colachel', 'Harbour', -256, 65, Math.PI],
+  ['Marthandam', 'Flyover junction', junction.x + 26, junction.z + 1.5, -Math.PI / 2, -0.078],
   ['Vadasery Bus Stand', 'Market road', -34, 69],
   ['Padmanabhapuram Palace', 'Royal courtyard', -146, -10, 0, 0.06],
   ['Mathoor Thotti Palam', 'River valley', -159, -125, 0, 0.102],
@@ -78,190 +103,11 @@ function raw(x, z) {
   const edge = coast(x, z)
   if (edge < -4) return -2
   const h = sculpt(x, z)
+  const beach = edge < 10 ? edge * 0.155 : mix(1.55, h, Math.min(1, (edge - 10) * 0.047))
   if (z > 330 && Math.abs(x) < 7)
-    return mix(h, 2.1, clamp((z - 330) / 11, 0, 1) * clamp((7 - Math.abs(x)) / 3, 0, 1))
-  return edge < 10 ? edge * 0.155 : mix(1.55, h, Math.min(1, (edge - 10) * 0.047))
+    return mix(beach, 2.1, clamp((z - 330) / 11, 0, 1) * clamp((7 - Math.abs(x)) / 3, 0, 1))
+  return beach
 }
-export const roads = [
-  [
-    [-34, 136],
-    [-71, 143],
-    [-94, 188],
-    [-155, 229],
-    [-164, 185],
-    [-202, 153],
-    [-227, 116],
-    [-263, 87],
-    [-302, 45],
-    [-315, 14],
-    [-291, -74],
-    [-284, -137],
-  ],
-  [
-    [-94, 188],
-    [-47, 235],
-    [0, 271],
-    [0, 351],
-  ],
-  [
-    [0, 293],
-    [73, 264],
-    [112, 244],
-    [185, 217],
-    [185, 183],
-    [145, 127],
-    [83, 53],
-  ],
-  [
-    [63, 79],
-    [56, 165],
-    [112, 244],
-  ],
-  [
-    [136, -5],
-    [198, 62],
-    [270, 12],
-    [245, -175],
-    [151, -219],
-    [104, -212],
-    [26, -109],
-  ],
-  [
-    [-315, 14],
-    [-234, 12],
-    [-145, 5],
-    [-103, 1],
-  ],
-  // Market to Thuckalay, the palace and the bus terminal.
-  [
-    [-336, -94],
-    [-298, -96],
-    [-298, -175],
-    [-284, -175],
-    [-284, -96],
-    [-237, -91],
-    [-207, -66],
-    [-182, -24],
-    [-146, -21],
-    [-112, 1],
-    [-82, 30],
-    [-61, 54],
-    [-41, 54],
-    [-8, 52],
-  ],
-  [
-    [-146, -21],
-    [-146, -37],
-  ],
-  [
-    [-41, 54],
-    [-41, 38],
-  ],
-  [
-    [-284, -175],
-    [-259, -176],
-    [-240, -163],
-    [-231, -163],
-  ],
-  [
-    [-119, -163],
-    [-107, -146],
-    [-109, -87],
-    [-103, 1],
-  ],
-  [
-    [-240, -163],
-    [-235, -211],
-    [-235, -220],
-  ],
-  [
-    [-235, -211],
-    [-191, -214],
-    [-180, -270],
-    [-141, -283],
-    [-141, -303],
-  ],
-  [
-    [-284, -170],
-    [-279, -216],
-    [-274, -256],
-    [-242, -279],
-    [-180, -270],
-  ],
-  [
-    [-180, -270],
-    [-83, -244],
-    [12, -227],
-    [104, -212],
-  ],
-  [
-    [-237, -91],
-    [-229, -128],
-    [-240, -163],
-  ],
-  [
-    [-109, -87],
-    [-56, -101],
-    [26, -109],
-    [129, -134],
-    [245, -148],
-  ],
-  [
-    [-47, 235],
-    [56, 165],
-  ],
-  [
-    [270, 12],
-    [290, 98],
-    [185, 183],
-  ],
-
-  [
-    [-34, 136],
-    [-21, 113],
-    [-19, 88],
-    [-10, 70],
-    [-8, 43],
-    [0, 23],
-    [0, -47],
-    [14, -70],
-    [25, -88],
-    [26, -109],
-  ],
-  [
-    [-145, 5],
-    [-112, 1],
-    [-82, 1],
-    [-57, -13],
-    [-41, -20],
-    [48, -20],
-    [66, -27],
-    [105, -27],
-    [136, -5],
-  ],
-  [
-    [-103, 1],
-    [-84, 37],
-    [-73, 59],
-    [-40, 87],
-    [-19, 95],
-    [30, 95],
-    [63, 79],
-    [83, 53],
-    [84, 21],
-    [91, -27],
-  ],
-  [
-    [-102, 1],
-    [-91, -36],
-    [-61, -53],
-    [-32, -60],
-    [14, -70],
-    [52, -74],
-    [70, -49],
-    [90, -27],
-  ],
-]
 // Only nearby road segments affect traction or surface material.
 const segments = new Map()
 for (const path of roads)
@@ -325,9 +171,9 @@ for (const [cx, cz] of [
   [0, 303],
   [0, 255],
   [-155, 216],
-  [-85, 170],
-  [-315, 4],
-  [-216, -83],
+  [-24, 148],
+  [-256, 65],
+  [-199, -78],
   [-335, -127],
   [-247, -67],
   [-254, 3],
@@ -374,8 +220,8 @@ for (const [cx, cz] of [
 function building(x, z, i) {
   const town =
     (Math.abs(x) < 66 && Math.abs(z) < 64) ||
-    Math.hypot(x + 207, z + 66) < 50 ||
-    Math.hypot(x + 71, z - 146) < 42
+    Math.hypot(x + 178, z + 26) < 50 ||
+    Math.hypot(x + 16, z - 146) < 42
   const coastTown = z > 218 || x < -286
   if (town) return i % 5 === 1 ? 'terrace' : 'shop'
   if (coastTown) return i % 3 === 1 ? 'tiled' : 'lodge'
@@ -411,7 +257,7 @@ export function inside(x, z, pad = 0.45) {
 }
 export function height(x, z, feet = Infinity) {
   if (onDeck(x, z, feet)) return towns.bridge.y
-  return groundHeight(x, z)
+  return flyoverFloor(x, z, feet) ?? groundHeight(x, z)
 }
 export function groundHeight(x, z) {
   const o = inside(x, z, 5)
@@ -423,8 +269,8 @@ export const solids = [],
   props = [],
   trees = [],
   supplies = []
-function solid(x, z, w, d, lo, hi) {
-  let o = { x, z, l: x - w / 2, r: x + w / 2, t: z - d / 2, b: z + d / 2, lo, hi }
+function solid(x, z, w, d, lo, hi, deck = false) {
+  let o = { deck, x, z, l: x - w / 2, r: x + w / 2, t: z - d / 2, b: z + d / 2, lo, hi }
   solids.push(o)
   for (let i = grid(o.l); i <= grid(o.r); i++)
     for (let j = grid(o.t); j <= grid(o.b); j++) bucket(cells, i, j, o)
@@ -463,7 +309,13 @@ export function blocked(x, z, r = 0.43, y = height(x, z)) {
       z - r,
       x + r,
       z + r,
-      (o) => o.hi > y + 0.15 && o.lo < y + 1.9 && x + r > o.l && x - r < o.r && z + r > o.t && z - r < o.b,
+      (o) =>
+        o.hi > y + (o.deck ? 0.58 : 0.15) &&
+        o.lo < y + 1.9 &&
+        x + r > o.l &&
+        x - r < o.r &&
+        z + r > o.t &&
+        z - r < o.b,
     )
   )
 }
@@ -553,26 +405,26 @@ for (let [x, z] of [
   [111, -39],
   [117, 21],
   [92, 57],
-  [-56, -101],
+  [-57, -101],
   [-74, -88],
 ])
   prop('turbine', x, z, 1.8, 1.8, 23)
 for (let [x, z] of [
   [122, 259],
   [110, 264],
-  [103, 253],
-  [-345, 14],
-  [-336, -8],
-  [-341, -16],
-  [-302, 13],
-  [-128, -12],
+  [111, 254],
+  [-268, 55],
+  [-267, 100],
+  [-251, 97],
+  [-246, 63],
+  [-135, -6],
   [-127, -19],
   [-118, -21],
-  [-96, 10],
-  [-95, 15],
-  [-88, -10],
-  [-88, -15],
-  [-68, -4],
+  [-94, 6],
+  [-89, 15],
+  [-84, -5],
+  [-83, -9],
+  [-69, 5],
   [44, -37],
   [51, -43],
   [59, -33],
@@ -597,7 +449,12 @@ for (let i = 0; i < 174; i++) {
   let h = pick(houses),
     x = h.x + pick([-1, 1]) * (h.w / 2 + range(2, 6)),
     z = h.z + range(-7, 7)
-  if (!landings.some((t) => Math.hypot(x - t.x, z - t.z) < 9) && !blocked(x, z, 1.5) && roadDist(x, z) > 2.4)
+  if (
+    !landings.some((t) => Math.hypot(x - t.x, z - t.z) < 9) &&
+    !blocked(x, z, 1.5) &&
+    roadDist(x, z) > 4.4 &&
+    !reserved(x, z, 1.5)
+  )
     prop('crate', x, z, 1.75, 1.75, 1.52)
 }
 for (let i = 0; i < 608; i++) {
@@ -616,6 +473,7 @@ for (let i = 0; i < 608; i++) {
 }
 for (const x of [-8, 8])
   for (let z = 278; z <= 341; z += 12) {
+    if (roadDist(x, z) < 3.4) continue
     trees.push({ x, z, y: height(x, z), palm: true, h: 8 + rand() * 2, a: rand() * TAU })
     solid(x, z, 0.68, 0.68, -2, height(x, z) + 4.2)
   }
@@ -659,6 +517,25 @@ for (let i = 0; i < 230; i++) {
   else if (i < 182) plant(-175 + side * (28 + grove() * 13), -156 + grove() * 27, true, 8)
   else plant(-146 + side * (31 + grove() * 21), -317 - grove() * 42, false, 7)
 }
+// Coconut palms along the rear yards and the service-road corners.
+for (const k of [-1, 1]) {
+  for (const [x, z] of [
+    [22.6, 19.5],
+    [25, 24],
+    [30, 26],
+    [48, 27],
+    [55, 26],
+    [62, 20],
+    [24, 35],
+    [26, 48],
+    [20, 57],
+    [4, -25],
+    [30, -25],
+    [47, -27],
+    [60, -24],
+  ])
+    plant(junction.x + k * x, junction.z + z, true, 9.2)
+}
 for (const k of [-1, 1]) {
   for (const dz of [21, 29, 35]) plant(-146 + 12 * k, -48 + dz, true, 9)
   for (const dz of [5, 12]) plant(-41 + 21 * k, 40 + dz, true, 7)
@@ -669,6 +546,11 @@ for (let i = 0; i < 155; i++) {
     z = -317 - grove() * 79
   if (!deepWater(x, z) && groundHeight(x, z) > 15.9) plant(x, z, grove() < 0.12, 5)
 }
+// Dense tree cover behind the junction rather than trunks through the overpass.
+for (let i = 0; i < 55; i++) {
+  const u = (i % 2 ? 1 : -1) * (23 + grove() * 37)
+  plant(junction.x + u, junction.z + 25 + grove() * 21, grove() < 0.64, 7)
+}
 for (const { x, z, angle } of landings) {
   supplies.push({
     x: x + 1.5 * cos(angle) + sin(angle) * 6,
@@ -678,7 +560,7 @@ for (const { x, z, angle } of landings) {
   })
 }
 for (const [x, z] of [
-  [-284, -157],
+  [junction.x - 14, junction.z + 1],
   [-41, 36],
   [-146, -48],
   [-175, -164],
@@ -690,7 +572,7 @@ for (const [x, z] of [
   [185, 196],
   [112, 244],
   [245, -175],
-  [-315, 14],
+  [-256, 82],
   [-155, 229],
 ]) {
   supplies.push({ ...openPoint(x, z), kind: 'gun', rare: true })
@@ -721,16 +603,16 @@ export const streetCover = [
   [179, 206, 4.38, 1.95, 2.05, 'truck', 0],
   [236, -126, 4.38, 1.95, 2.05, 'truck', 3],
   [255, -130, 4.1, 2.24, 2.93, 'kiosk', 1],
-  [-324, 18, 4.1, 2.24, 2.93, 'kiosk', 4],
-  [-303, 18, 4.38, 1.95, 2.05, 'truck', 1],
+  [-267, 77, 4.1, 2.24, 2.93, 'kiosk', 4],
+  [-245, 80, 4.38, 1.95, 2.05, 'truck', 1],
   [-152, -28, 3.02, 1.4, 1.96, 'taxi', 0],
   [-138, -20, 4.1, 2.24, 2.93, 'kiosk', 2],
   [97, 229, 4.38, 1.95, 2.05, 'truck', 2],
   [118, 237, 4.1, 2.24, 2.93, 'kiosk', 4],
   [-148, 215, 4.1, 2.24, 2.93, 'kiosk', 0],
-  [-149, 203, 4.38, 1.95, 2.05, 'truck', 1],
-  [-65, 136, 3.02, 1.4, 1.96, 'taxi', 0],
-  [-77, 120, 4.1, 2.24, 2.93, 'kiosk', 1],
+  [-143, 208, 4.38, 1.95, 2.05, 'truck', 1],
+  [-24, 136, 3.02, 1.4, 1.96, 'taxi', 0],
+  [-9, 134, 4.1, 2.24, 2.93, 'kiosk', 1],
   [89, -238, 4.38, 1.95, 2.05, 'truck', 3],
   [-213, -76, 4.1, 2.24, 2.93, 'kiosk', 3],
   [-201, -92, 3.02, 1.4, 1.96, 'taxi', 0],

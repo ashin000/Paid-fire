@@ -528,7 +528,13 @@ export function* buildScenery(scene, gl = false) {
         v = sin(a) * 1.2
       b.cyl(x, y - 0.4, z, 0.39, 0.22, h * 0.59 + 0.4, 0x8b5836, 7, u * 0.22, v * 0.22)
       b.cyl(x + u * 0.22, y + 0.58 * h, z + v * 0.22, 0.23, 0.16, 0.42 * h, 0x9d6d3b, 7, u * 0.78, v * 0.78)
-      if (gl) continue
+      if (gl) {
+        if (h > 8.45) {
+          b.layer = 0
+          b.cyl(x + u * 0.94, y + h - 0.37, z + v * 0.94, 0.22, 0.37, 0.36, 0x5a6a31, 6)
+        }
+        continue
+      }
       b.layer = 6
       for (let i = 0; i < 10; i++) {
         let t = a + (i * TAU) / 10,

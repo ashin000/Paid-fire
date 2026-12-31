@@ -1,3 +1,5 @@
+import { marketBus } from './interchange.js'
+import { market } from './marthandam.js'
 import { publicSpaces } from './neighborhoods.js'
 import { street } from './street.js'
 import { loadTamil } from './tamil.js'
@@ -92,83 +94,8 @@ function lettering(scene, signs) {
   scene.add(mesh)
 }
 
-function market({ box, pole, sign }) {
-  box(0, -0.075, 0, 26, 0.24, 75, 0x656461, 7)
-  for (const k of [-1, 1]) {
-    box(12.8 * k, 0.085, 0, 1.25, 0.25, 75, stone, 1)
-    box(3 * k, 0.05, 0, 0.12, 0.02, 75, chalk)
-    for (let i = -17; i <= 17; i++) box(8.8 * k, 0.058, 2.1 * i, 0.09, 0.02, 1.3, chalk)
-    for (let j = -3; j <= 3; j++) {
-      const z = j * 10,
-        h = 7 + (j & 1) * 2
-      const c = [0xe8ab73, 0x94d4cd, 0xfaf1c5, 0xbabbd8, 0xf19576, 0x88b4cd, 0xf0d487][j + 3]
-      box(k * 18, h / 2, z, 9.5, h, 9.8, c, 1)
-      box(k * 17.8, h, z, 10, 0.38, 9.9, chalk)
-      for (let u = -1; u <= 1; u++) {
-        box(k * 13.17, 5.35, z + 3 * u, 0.2, 1.87, 2.35, glass, 8)
-        box(k * 13.06, 5.4, z + 3 * u, 0.09, 1.85, 0.1, iron)
-        box(k * 13.19, 1.62, z + 3 * u, 0.2, 2.9, 2.7, [green, glass, iron][u + 1])
-      }
-      box(k * 12.8, 3.32, z, 1.35, 0.21, 9.8, c)
-      box(k * 13.05, 3.89, z, 0.3, 1.05, 9.8, 0x8b2d25)
-      box(k * 12.8, 4.51, z, 1.35, 0.14, 9.8, chalk)
-      // Cloth sunshades, rolled shutters and steel fittings sit just above head height.
-      for (let n = 0; n < 10; n++) {
-        const shade = n % 2 ? 0xebd8b7 : [0x984732, 0x33786a, 0x365479][(j + 3) % 3]
-        box(k * 12.33, 3.108, z - 4.36 + n * 0.97, 1.92, 0.088, 0.975, shade)
-        box(k * 11.39, 3.016, z - 4.36 + n * 0.97, 0.11, 0.24, 0.975, shade)
-      }
-      for (const u of [-3, 0, 3]) {
-        box(k * 13.01, 1.46, z + u, 0.116, 2.61, 2.6, 0x787d73, 4)
-        box(k * 12.93, 0.25, z + u, 0.072, 0.135, 2.6, iron)
-        box(k * 12.89, 0.42, z + u, 0.113, 0.16, 0.29, stone)
-      }
-      const [ta, en] = [
-        ['குமரி', 'KUMARI SILKS'],
-        ['சந்தை', 'FRESH MARKET'],
-        ['தேநீர்', 'TEA STALL'],
-        ['மலர்', 'MALAR STORES'],
-      ][(j + 3) % 4]
-      sign(
-        k * 12.85,
-        3.86,
-        z,
-        8.8,
-        1.05,
-        ta,
-        en,
-        [0x8e3525, green, 0x176092][(j + 3) % 3],
-        (-k * Math.PI) / 2,
-      )
-    }
-  }
-  for (let j = -3; j <= 3; j++) {
-    const z = j * 11
-    box(0, 3.15, z, 1.2, 6.3, 2, 0x93a799, 1)
-    box(0, 5.95, z, 8.4, 0.54, 2, 0x849d9a)
-    box(0, 0.4, z, 1.55, 0.82, 2.28, iron)
-    box(0, 0.71, z, 1.58, 0.18, 2.3, amber)
-  }
-  box(0, 7, 0, 10.4, 0.4, 78, stone)
-  for (const k of [-1, 1]) {
-    for (const x of [1.9, 4.65]) {
-      box(k * x, 6.6, 0, 0.32, 0.61, 78, 0x276785)
-      box(k * x, 6.3, 0, 0.58, 0.08, 78, 0x295473)
-    }
-    box(k * 5, 7.45, 0, 0.4, 0.65, 78, 0xe2ded1)
-    for (let j = -18; j <= 18; j++) box(k * 5.22, 7.5, j * 2.08, 0.05, 0.48, 1, iron)
-    for (let j = -3; j <= 3; j++) {
-      pole(k * 5, 7.8, 11 * j, 0.06, 3.2, iron)
-      box(k * 4.35, 11, 11 * j, 1.45, 0.1, 0.14, iron)
-      box(k * 3.7, 10.93, 11 * j, 0.64, 0.08, 0.31, chalk)
-    }
-    pole(k * 11, 0.12, 6, 0.16, 6.18, iron)
-  }
-  box(0, 6.02, 6, 0.1 + 22, 0.28, 0.31, iron)
-  sign(7.5, 5.24, 6.22, 6.55, 1.64, 'மார்த்தாண்டம்', 'MARTHANDAM  ↑')
-  sign(-7.5, 5.24, 6.22, 6.55, 1.64, 'நாகர்கோவில்', '←  NAGERCOIL')
-}
-function station({ b, p, box, pole, sign }) {
+function station(draw) {
+  const { box, sign } = draw
   box(0, -0.087, 7.75, 45, 0.24, 52.5, 0x736f6b, 7)
   box(0, 2.71, -14, 43, 5.5, 6, 0xcaaf92, 1)
   box(0, 0.15, -9, 43, 0.38, 5, 0xc0a986, 1)
@@ -181,42 +108,45 @@ function station({ b, p, box, pole, sign }) {
   }
   sign(0, 5.11, -6.3, 17, 2.55, 'வடசேரி பேருந்து நிலையம்', 'VADASERY  •  NAGERCOIL', 0x124e7b)
   bays.forEach((u, i) => {
-    const paint = [0xa24136, 0xd4993d, 0xe1ad42, 0xc58c2c, 0xae443d, 0x376685][i]
     for (const k of [-1, 1]) box(u + 2.1 * k, 0.045, -1, 0.09, 0.02, 12, chalk)
-    box(u, 0.43, -2, 2.5, 0.36, 10.2, iron)
-    box(u, 1.78, -2, 2.7, 2.81, 10.4, paint)
-    box(u, 3.22, -2, 2.77, 0.2, 10.5, 0xe6e3d8)
-    box(u, 2.28, -2, 2.74, 1.29, 10.43, 0x102933)
-    box(u, 1.43, -2, 2.755, 0.29, 10.45, chalk)
-    box(u, 1.13, -2, 2.76, 0.1, 10.45, amber)
-    for (let z = -6.45; z < 2.7; z += 1.08) {
-      box(u, 2.33, z, 2.78, 1.03, 0.94, 0x34596a, 8)
-      box(u, 2.3, z, 2.79, 0.05, 0.93, iron)
-    }
-    box(u, 2.03, 3.24, 2.41, 1.09, 0.09, 0x214456, 8)
-    box(u, 2.02, 3.3, 0.065, 1.1, 0.06, iron)
-    box(u, 0.58, 3.23, 2.75, 0.33, 0.15, iron)
-    box(u, 0.57, 3.32, 0.56, 0.2, 0.03, amber)
-    for (let j = 0; j < 4; j++) box(u, 0.85 + j * 0.096, 3.25, 1.39, 0.049, 0.05, dark)
-    for (const k of [-1, 1]) {
-      box(u + k * 1.02, 1, 3.29, 0.45, 0.23, 0.09, 0xfffbd4)
-      box(u + k * 1.39, 2.54, 3, 0.45, 0.045, 0.04, iron)
-      box(u + k * 1.54, 2.39, 3, 0.14, 0.39, 0.16, iron)
-      for (const z of [-5, 1.44]) {
-        b.rock(...p(u + 1.28 * k, 0.54, z), 0.28, 0.57, 0.59, 0x202124)
-        b.rock(...p(u + 1.51 * k, 0.54, z), 0.06, 0.29, 0.29, stone)
-      }
-    }
-    const [ta, en] = [
-      ['குளச்சல்', 'COLACHEL'],
-      ['மார்த்தாண்டம்', 'MARTHANDAM'],
-      ['கன்னியாகுமரி', 'KANYAKUMARI'],
-      ['தக்கலை', 'THUCKALAY'],
-      ['பேச்சிப்பாறை', 'PECHIPARAI'],
-      ['நெல்லை', 'NELLAI'],
-    ][i]
-    sign(u, 2.89, 3.31, 2.34, 0.52, ta, en, 0x14242b)
+    drawBus(draw, u, i)
   })
+}
+function drawBus({ b, p, box, sign }, u, i, roof = 0xe6e3d8) {
+  const paint = [0xa24136, 0xd4993d, 0xe1ad42, 0xc58c2c, 0xae443d, 0x376685][i]
+  box(u, 0.43, -2, 2.5, 0.36, 10.2, iron)
+  box(u, 1.78, -2, 2.7, 2.81, 10.4, paint)
+  box(u, 3.22, -2, 2.77, 0.2, 10.5, roof)
+  box(u, 2.28, -2, 2.74, 1.29, 10.43, 0x102933)
+  box(u, 1.43, -2, 2.755, 0.29, 10.45, chalk)
+  box(u, 1.13, -2, 2.76, 0.1, 10.45, amber)
+  for (let z = -6.45; z < 2.7; z += 1.08) {
+    box(u, 2.33, z, 2.78, 1.03, 0.94, 0x34596a, 8)
+    box(u, 2.3, z, 2.79, 0.05, 0.93, iron)
+  }
+  box(u, 2.03, 3.24, 2.41, 1.09, 0.09, 0x214456, 8)
+  box(u, 2.02, 3.3, 0.065, 1.1, 0.06, iron)
+  box(u, 0.58, 3.23, 2.75, 0.33, 0.15, iron)
+  box(u, 0.57, 3.32, 0.56, 0.2, 0.03, amber)
+  for (let j = 0; j < 4; j++) box(u, 0.85 + j * 0.096, 3.25, 1.39, 0.049, 0.05, dark)
+  for (const k of [-1, 1]) {
+    box(u + k * 1.02, 1, 3.29, 0.45, 0.23, 0.09, 0xfffbd4)
+    box(u + k * 1.39, 2.54, 3, 0.45, 0.045, 0.04, iron)
+    box(u + k * 1.54, 2.39, 3, 0.14, 0.39, 0.16, iron)
+    for (const z of [-5, 1.44]) {
+      b.rock(...p(u + 1.28 * k, 0.54, z), 0.28, 0.57, 0.59, 0x202124)
+      b.rock(...p(u + 1.51 * k, 0.54, z), 0.06, 0.29, 0.29, stone)
+    }
+  }
+  const [ta, en] = [
+    ['குளச்சல்', 'COLACHEL'],
+    ['மார்த்தாண்டம்', 'MARTHANDAM'],
+    ['கன்னியாகுமரி', 'KANYAKUMARI'],
+    ['தக்கலை', 'THUCKALAY'],
+    ['பேச்சிப்பாறை', 'PECHIPARAI'],
+    ['நெல்லை', 'NELLAI'],
+  ][i]
+  sign(u, 2.89, 3.31, 2.34, 0.52, ta, en, 0x14242b)
 }
 function palace({ b, p, box, pole, quad, sign }) {
   const tile = 0xb8522d
@@ -584,6 +514,10 @@ export function* landmarks(scene, at, gl, shadow) {
       draw = builder(at, site, signs)
     const water = ['bridge', 'falls', 'dam'].includes(key) ? stream(scene, site, clock) : null
     render(draw, water, random)
+    if (key === 'market') {
+      const garage = { x: site.x + marketBus.x, y: site.y + 0.08, z: site.z + marketBus.z + 2 }
+      drawBus(builder(at, garage, signs), 0, 2, 0xf7bd37)
+    }
     if (key === 'station' || key === 'market') street(draw, key)
     draw.b.layer = 0
     water?.finish()

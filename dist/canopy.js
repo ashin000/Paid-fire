@@ -18,11 +18,11 @@ function leaves(palm) {
       const spread = pow(Math.max(0, sin(PI * root)), 0.64)
       let tone, opaque
       if (palm) {
-        const t = root * 31 + (u > 0 ? 0.28 : 0)
+        const t = root * 39 + (u > 0 ? 0.28 : 0)
         const f = t - Math.floor(t),
           size = 0.74 + 0.22 * sin(Math.floor(t) * 8.1)
         const spine = a < 0.03 * (1 - v) + 0.004
-        opaque = spine || (root > 0 && a < spread * size && f < 0.998 - 0.48 * a)
+        opaque = spine || (root > 0 && a < spread * size && f < 0.94 - 0.54 * a)
         tone = spine ? 1.16 : 0.72 + 0.25 * sin(f * PI) + 0.13 * sin(22 * Math.floor(t)) + 0.09 * rand()
       } else {
         const blade = Math.max(0, sin(PI * v)) ** 0.73
@@ -48,22 +48,22 @@ function crown(palm, far) {
     colors = [],
     idx = []
   const rand = randomStream(4592)
-  const n = far ? (palm ? 8 : 15) : palm ? 14 : 52
+  const n = far ? (palm ? 10 : 15) : palm ? 18 : 52
   for (let i = 0; i < n; i++) {
     const theta = i * 2.39996,
       r = rand() * 0.31
-    const up = palm ? i / n : rand()
-    const scale = palm ? 0.53 - up * 0.29 + rand() * 0.064 : 0.174 + rand() * 0.19
+    const up = palm ? Math.min(1, i / n + sin(i * 4.74) * 0.088) : rand()
+    const scale = palm ? 0.56 - up * 0.28 + rand() * 0.064 : 0.174 + rand() * 0.19
     const ax = palm ? 0 : r * cos(theta),
       az = palm ? 0 : r * sin(theta)
     const ay = palm ? 0 : -0.31 + up * 0.38
-    const color = new T.Color([0x779459, 0x5f834b, 0x45663e, 0x617c40, 0x8b9f5b][i % 5])
+    const color = new T.Color([0x779251, 0x526a34, 0x356047, 0x547434, 0x7d9045][i % 5])
     const count = far ? (palm ? 2 : 1) : palm ? 5 : 2
     for (let row = 0; row <= count; row++) {
       const f = row / count
       const t = theta + f * 0.14
       const reach = scale * f
-      const w = (palm ? 0.082 : 0.137) * (far ? 1.58 : 1) * (1 - 0.34 * up)
+      const w = (palm ? 0.101 : 0.137) * (far ? 1.58 : 1) * (1 - 0.34 * up)
       const y =
         ay +
         (palm
@@ -102,7 +102,7 @@ export function canopy(scene) {
       map: leaves(palm),
       side: T.DoubleSide,
       vertexColors: true,
-      alphaTest: 0.37,
+      alphaTest: 0.34,
     })
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, { breeze: clock, storm })

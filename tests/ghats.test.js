@@ -57,17 +57,18 @@ test('Mathoor has separate, traversable levels and a deck that stops projectiles
 test('All entrances are reachable and buses, walls, the reservoir and the flyover supports block movement', () => {
   assert(walk(-146, -16, 0, -1, 34).z < -48)
   assert(walk(-41, 59, 0, -1, 19).z < 42)
-  assert(walk(-284, -99, 0, -1, 68).z < -165)
+  // The old north-south slab is now an east-west deck over Market Road.
+  assert(walk(towns.market.x + 14, towns.market.z - 9, 0, -1, 28).z < towns.market.z - 32)
   assert(walk(-141, -288, 0, -1, 20).z < -306)
   assert(walk(-235, -207, 0, -1, 24).z < -229)
   for (const [x, z] of [
-    [-291, -137],
+    [towns.market.x + 7, towns.market.z],
     [-34, 38],
     [-129, -47],
     [-235, -239],
     [-141, -320],
   ])
-    assert(blocked(x, z), [x, z].join())
+    assert(blocked(x, z, 0.4, groundHeight(x, z)), [x, z].join())
 })
 test('Loot is reachable and props do not intersect house interiors', () => {
   for (const s of supplies) assert(!blocked(s.x, s.z), JSON.stringify(s))

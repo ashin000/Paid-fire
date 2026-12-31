@@ -29,7 +29,7 @@ let html=read('index.html').replace(/\s*<link rel="preload" href="[a-z]+[.]woff2
 html=html.replace('<meta charset="utf-8" />',`<meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src wss://last-shore.ashinravindran4.workers.dev; frame-src 'none'; object-src 'none'; base-uri 'none'">`)
 fs.writeFileSync(dst+'index.html',html)
-let js=read('app.js').replace(/let touch = .*?\n/, 'let touch = true\n')
+let js=read('app.js')
 js+=`
 window.lastShorePause=()=>{if(playing)pause()}
 window.lastShoreBack=()=>{
@@ -40,4 +40,4 @@ window.lastShoreBack=()=>{
  return false
 }
 `
-esbuild.buildSync({stdin:{contents:js,sourcefile:'app.js',resolveDir:require('node:path').resolve(src),loader:'js'},bundle:true,platform:'browser',format:'iife',legalComments:'inline',target:['chrome80'],minify:true,outfile:dst+'game.js',banner:{js:`if(!Array.prototype.at) Object.defineProperty(Array.prototype,'at',{value:function(i){i=Math.trunc(i)||0;return this[i<0?this.length+i:i]},writable:true,configurable:true});`}})
+esbuild.buildSync({define:{ANDROID_BUILD:'true'},stdin:{contents:js,sourcefile:'app.js',resolveDir:require('node:path').resolve(src),loader:'js'},bundle:true,platform:'browser',format:'iife',legalComments:'inline',target:['chrome80'],minify:true,outfile:dst+'game.js',banner:{js:`if(!Array.prototype.at) Object.defineProperty(Array.prototype,'at',{value:function(i){i=Math.trunc(i)||0;return this[i<0?this.length+i:i]},writable:true,configurable:true});`}})

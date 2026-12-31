@@ -1810,3 +1810,68 @@ body {
     bottom: calc(var(--top) + 3.25 * var(--btn) + 6.4vh);
   }
 }
+
+#mapGuide .viewTools {
+  display: flex;
+  gap: 6px;
+  margin: 1.1vh 0;
+}
+#panel #mapGuide .viewTools button {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  min-height: 33px;
+  height: min(10vh, 46px);
+  padding: 2px 5px;
+  font: clamp(15px, 4.6vh, 21px) Cond;
+  text-transform: uppercase;
+  color: #ffe6ab;
+  background: #162f41;
+  border: 1px solid #648492;
+  border-radius: 5px;
+}
+#mapGuide .viewTools button:active {
+  background: #205563;
+}
+#mapGuide #routeChoice {
+  display: block;
+  width: 100%;
+  height: clamp(35px, 10vh, 50px);
+  font: clamp(16px, 4.4vh, 22px) Cond;
+  background: #133143;
+  color: white;
+  border: 1px solid #6a8a94;
+  border-radius: 4px;
+  padding: 0 8px;
+}
+#modal.aerial {
+  background: transparent;
+  backdrop-filter: none;
+  align-items: end;
+  pointer-events: none;
+  padding: 0;
+}
+#modal.aerial section {
+  margin: 0 auto max(13px, 4vh);
+  pointer-events: auto;
+  width: max-content;
+  max-width: 95vw;
+  padding: 7px;
+  border-radius: 7px;
+  background: #0b1b24eb;
+}
+#modal.aerial .modalHead {
+  display: none;
+}
+#modal.aerial #panel {
+  display: flex;
+  gap: 5px;
+}
+#modal.aerial #panel button {
+  height: clamp(36px, 10vh, 51px);
+  margin: 0;
+  width: auto;
+  min-width: 65px;
+  font: clamp(15px, 2.2vw, 20px) Cond;
+  padding: 2px 14px;
+}

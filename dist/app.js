@@ -1,7 +1,9 @@
+import { junction } from './interchange.js'
+import { stops } from './roads.js'
 import { weapons, MAX_HP, MAX_ARMOR } from './arsenal.js'
 import { ORIGIN, Friends, OnlineMatch, roomCode } from './online.js'
-import { $, icon, embers, map, compass } from './graphics.js'
-import { dist, places, clamp, face, diff, landings, MAP_EDGE, openPoint, shore } from './island.js'
+import { $, icon, embers, map, compass, routeMap, routeStop } from './graphics.js'
+import { dist, placeAt, clamp, face, diff, landings, MAP_EDGE, openPoint, shore } from './island.js'
 import { Match } from './match.js'
 import { View } from './view.js'
 
@@ -91,6 +93,7 @@ let m = null,
   last = 0,
   noticeTimer
 let touch =
+  (typeof ANDROID_BUILD !== 'undefined' && ANDROID_BUILD) ||
   matchMedia('(pointer:coarse)').matches ||
   (navigator.maxTouchPoints > 0 && !matchMedia('(pointer:fine)').matches)
 function notice(text) {
@@ -158,6 +161,8 @@ function dialog(id, title, html) {
   playing = false
   page = id
   $('modal').classList.toggle('tactical', id === 'map')
+  $('modal').classList.toggle('aerial', id === 'aerial')
+  if (m) $('hud').hidden = id === 'aerial'
   $('modal').classList.toggle('sites', id === 'landingMenu')
   $('modal').classList.toggle('social', id === 'room' || id === 'friends')
   clearInput()
@@ -169,6 +174,7 @@ function dialog(id, title, html) {
   q('#modal section').scrollTop = 0
 }
 function closeDialog() {
+  if (page === 'aerial' || page === 'route') return mapDialog()
   if (page === 'room' || page === 'friends') friends.close()
   if (m?.result) return
   if (page === 'pause' || page === 'map' || (page === 'landingMenu' && m?.roam)) return resume()
@@ -447,6 +453,80 @@ function pause() {
   click('leave', lobby)
 }
 click('pause', pause)
+function roadGuide() {
+  dialog(
+    'map',
+    'Coastal route',
+    '<canvas width="1024" height="1024" id="bigmap"></canvas><div id="mapGuide"><p>Marthandam to Kanniyakumari</p>' +
+      '<select id="routeChoice" aria-label="Highway stop">' +
+      stops.map((s, i) => '<option value="' + i + '">' + (i + 1) + ' · ' + s.name + '</option>').join('') +
+      '</select><p id="roadDistance"></p>' +
+      btn('pinRoad', 'Mark stop', true) +
+      btn('done', 'Back to map') +
+      '</div>',
+  )
+  page = 'route'
+  const choice = $('routeChoice'),
+    full = $('bigmap')
+  const pin = m.pin || m.me
+  choice.value = String(stops.indexOf(stops.reduce((a, b) => (dist(a, pin) < dist(b, pin) ? a : b))))
+  function redraw() {
+    const target = stops[+choice.value]
+    routeMap(full, target)
+    set($('roadDistance'), Math.round(dist(m.me, target)) + ' m away · game distance')
+  }
+  full.onclick = (e) => {
+    const r = full.getBoundingClientRect()
+    const hit = routeStop((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)
+    if (hit) {
+      choice.value = String(stops.indexOf(hit))
+      redraw()
+    }
+  }
+  choice.onchange = redraw
+  redraw()
+  click('pinRoad', () => {
+    const t = stops[+choice.value]
+    m.pin = { x: t.x, z: t.z }
+    resume()
+  })
+  click('done', mapDialog)
+}
+let photoView = 0
+function aerial() {
+  if (!m?.roam || m.online || !m.active) return
+  dialog(
+    'aerial',
+    'Aerial view',
+    btn('angle', 'Change angle') + btn('toMap', 'Map') + btn('done', 'Resume', true),
+  )
+  photoView = 0
+  click('angle', () => {
+    photoView = (photoView + 1) % 4
+  })
+  click('toMap', mapDialog)
+  click('done', resume)
+}
+function aerialFrame() {
+  const p = m.me,
+    fly = dist(p, junction) < 63
+  const focus = fly ? junction : p
+  const u = focus.x,
+    v = focus.z + (fly ? 3 : 0)
+  const yaw = photoView === 0 ? Math.PI : 1.31 + ((photoView - 1) * Math.PI * 2) / 3
+  const top = photoView === 0,
+    d = top ? 0 : 43
+  // Free Roam is paused. This camera never changes a shot, position or the server state.
+  const framing = clamp((1.7 * innerHeight) / innerWidth, 1, 1.9)
+  view.draw(m, 0, {
+    x: u - Math.sin(yaw) * d,
+    y: focus.y + (top ? 78 * framing : 39 * framing),
+    z: v + Math.cos(yaw) * d,
+    yaw,
+    pitch: top ? -1.569 : -Math.atan2(34 * framing, d),
+    fov: top ? 57 : 54,
+  })
+}
 function mapDialog() {
   if (!m || m.result) return
   dialog(
@@ -456,6 +536,9 @@ function mapDialog() {
       '<div class="mapkey"><span>Weapons</span><span>Airdrops</span></div>' +
       (roam ? '' : '<p>Stay in the white ring. The dashed ring is the next zone.</p>') +
       '<p id="routeTip"></p>' +
+      '<div class="viewTools"><button id="highway">Road guide</button>' +
+      (m.roam && !m.online && m.active ? '<button id="airView">Aerial view</button>' : '') +
+      '</div>' +
       (roam
         ? ''
         : '<p class="challenge">Find 2 new guns · ' + Math.min(2, discoveries()) + '/2 · +60 XP</p>') +
@@ -464,6 +547,8 @@ function mapDialog() {
       '</div>',
   )
   if ($('travel')) click('travel', () => chooseSite(true))
+  click('highway', roadGuide)
+  if ($('airView')) click('airView', aerial)
   const full = $('bigmap')
   function redraw() {
     map(full, m, true)
@@ -538,6 +623,7 @@ function lobby(keepRoom = false) {
   if (document.pointerLockElement) document.exitPointerLock?.()
 }
 function resume() {
+  $('hud').hidden = false
   page = ''
   $('modal').hidden = true
   playing = true
@@ -973,8 +1059,7 @@ function drawHud() {
     lootHud(p)
     map($('radar'), m)
     lastMap = t
-    let place = places.reduce((a, b) => (dist(a, p) < dist(b, p) ? a : b))
-    set($('place'), dist(p, place) < 54 ? place.name : 'Kanyakumari')
+    set($('place'), placeAt(p))
     if (z) {
       $('zone').classList.toggle('warn', m.out)
       set(
@@ -1180,6 +1265,13 @@ function loop(stamp) {
   }
   if (m.online && m.result && page !== 'result') {
     finished()
+    return
+  }
+  if (page === 'aerial' && !contextLost) {
+    if (stamp - last >= 85) {
+      aerialFrame()
+      last = stamp
+    }
     return
   }
   if (!playing || contextLost) return

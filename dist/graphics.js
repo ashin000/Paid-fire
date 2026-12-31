@@ -1,3 +1,5 @@
+import { carriageways, shops, church } from './interchange.js'
+import { trunk, stops } from './roads.js'
 import { towns, coast, frontier, lake, riverX, bays, wings, taxiRanks } from './district.js'
 import { relief } from './relief.js'
 import {
@@ -116,7 +118,8 @@ function title() {
   letters.drawImage(mask, 0, 0)
   $('logo').classList.add('ready')
 }
-document.fonts.load('420px Anton').then(title)
+// A failed font request should leave the text title usable, including offline.
+document.fonts.load('420px Anton').then(title, () => {})
 const sparks = Array.from({ length: 46 }, () => ({
   x: random(),
   y: random(),
@@ -187,8 +190,8 @@ function atlas() {
   for (let path of roads) {
     c.beginPath()
     path.forEach(([x, z], i) => (i ? c.lineTo(x, z) : c.moveTo(x, z)))
-    c.strokeStyle = '#cfb481'
-    c.lineWidth = 4
+    c.strokeStyle = path === trunk ? '#f6c153' : '#cfb481'
+    c.lineWidth = path === trunk ? 6.4 : 4
     c.stroke()
   }
   // Keep the reservoir shape and deck location in step with the 3D models.
@@ -213,9 +216,21 @@ function atlas() {
   for (const [site, ranks] of Object.entries(taxiRanks))
     for (const [x, z] of ranks) c.fillRect(towns[site].x + x - 1.5, towns[site].z + z - 0.7, 3, 1.4)
   for (const u of bays) c.fillRect(station.x + u - 1.5, station.z - 7, 3, 10)
-  for (const k of [-1, 1]) c.fillRect(market.x + k * 18 - 5, market.z - 35, 10, 70)
-  c.fillStyle = '#61707b'
-  c.fillRect(market.x - 5, market.z - 39, 10, 78)
+  for (const [x, z, w, d] of [...shops, church]) c.fillRect(market.x + x - w / 2, market.z + z - d / 2, w, d)
+  for (const path of carriageways) {
+    c.beginPath()
+    for (const [a] of path) c.lineTo(market.x + a[0], market.z + a[2])
+    for (let i = path.length - 1; i >= 0; i--) {
+      const b = path[i][1]
+      c.lineTo(market.x + b[0], market.z + b[2])
+    }
+    c.closePath()
+    c.fillStyle = '#475363'
+    c.fill()
+    c.strokeStyle = '#e5e6df'
+    c.lineWidth = 1.5
+    c.stroke()
+  }
   for (let h of [...houses, ...streetCover, ...props]) {
     if (['rock', 'crate', 'wall'].includes(h.kind)) continue
     c.fillStyle = h.kind ? '#547282' : '#f4d7ad'
@@ -305,15 +320,16 @@ export function map(canvas, m, big = false) {
     c.fillStyle = 'white'
     c.textAlign = 'center'
     const offset = {
-      Marthandam: [-41, 15],
-      Thuckalay: [-74, 0],
+      Marthandam: [-18, 16],
+      Kuzhithurai: [8, -28],
+      Thuckalay: [-54, 22],
       'Mathoor Thotti Palam': [32, -10],
       'Thiruparappu Falls': [-12, -5],
       'Pechiparai Dam': [0, 11],
       'Padmanabhapuram Palace': [26, 7],
-      Nagercoil: [8, 5],
-      'Vadasery Bus Stand': [-8, 22],
-      Suchindram: [-45, 0],
+      Nagercoil: [3, 13],
+      'Vadasery Bus Stand': [9, 7],
+      Suchindram: [-49, 9],
       Marunthuvazh: [33, 0],
       'Rock Memorial': [91, 3],
       'Kural Rock': [-83, 3],
@@ -321,6 +337,18 @@ export function map(canvas, m, big = false) {
       Vattakottai: [17, -9],
     }
     for (const t of places) {
+      if (
+        [
+          'Thiruvattar',
+          'Kuzhithurai',
+          'Swamiyarmadam',
+          'Azhagiyamandapam',
+          'Villukuri',
+          'Parvathipuram',
+          'Chunkankadai',
+        ].includes(t.name)
+      )
+        continue
       const [dx, dz] = offset[t.name] || [0, 0]
       const x = t.x + dx,
         z = t.z + dz - 9
@@ -406,4 +434,86 @@ export function compass(a) {
   c.lineTo(381, 1)
   c.lineTo(370, 19)
   c.fill()
+}
+
+// The route card is a zoomed view of the same cached north-up map, with
+// the minor loot icons suppressed so labels remain legible on a phone.
+const card = { x: -128, z: 96, size: 516 }
+export function routeStop(u, v) {
+  const x = card.x + (u - 0.5) * card.size,
+    z = card.z + (v - 0.5) * card.size
+  const nearest = stops.reduce((a, b) => (dist(a, { x, z }) < dist(b, { x, z }) ? a : b))
+  return dist(nearest, { x, z }) < 21 ? nearest : null
+}
+export function routeMap(canvas, selected) {
+  if (!base) atlas()
+  const c = canvas.getContext('2d'),
+    w = canvas.width
+  c.save()
+  c.translate(w / 2, w / 2)
+  c.scale(w / card.size, w / card.size)
+  c.translate(-card.x, -card.z)
+  c.drawImage(base, -MAP_EDGE, -MAP_EDGE, MAP_EDGE * 2, MAP_EDGE * 2)
+  c.fillStyle = '#071c2b7d'
+  c.fillRect(-MAP_EDGE, -MAP_EDGE, MAP_EDGE * 2, MAP_EDGE * 2)
+  c.beginPath()
+  let start = false
+  for (const [x, z] of trunk) {
+    if (x === stops[0].x) start = true
+    if (start) c.lineTo(x, z)
+    if (z === stops.at(-1).z) break
+  }
+  c.lineJoin = c.lineCap = 'round'
+  c.lineWidth = 9
+  c.strokeStyle = '#112739'
+  c.stroke()
+  c.strokeStyle = '#ffbc43'
+  c.lineWidth = 4.45
+  c.stroke()
+  const labels = [
+    [-6, -21],
+    [18, -34],
+    [45, -7],
+    [48, -18],
+    [47, -7],
+    [-29, -2],
+    [47, -16],
+    [32, -7],
+    [-34, 11],
+    [25, 4],
+    [-32, 4],
+    [-36, 7],
+  ]
+  for (const [i, t] of stops.entries()) {
+    const [dx, dz] = labels[i]
+    const lit = selected === t,
+      color = lit ? '#63fff3' : '#ffd47c'
+    const x = t.x + dx,
+      z = t.z + dz
+    c.beginPath()
+    c.moveTo(t.x, t.z)
+    c.lineTo(x, z)
+    c.lineWidth = 1.1
+    c.strokeStyle = color
+    c.stroke()
+    c.beginPath()
+    c.arc(t.x, t.z, lit ? 11 : 8.7, 0, TAU)
+    c.fillStyle = color
+    c.fill()
+    c.strokeStyle = '#132533'
+    c.lineWidth = 1.6
+    c.stroke()
+    c.textAlign = 'center'
+    c.font = 'bold 12px Cond'
+    c.fillStyle = '#14202b'
+    c.fillText(i + 1, t.x, t.z + 4.1)
+    c.textAlign = i === 0 ? 'center' : dx < 0 ? 'right' : 'left'
+    c.font = '17px Cond'
+    c.strokeStyle = '#071822'
+    c.lineWidth = 4.6
+    c.strokeText(t.name, x, z + 5)
+    c.fillStyle = lit ? '#78ffea' : 'white'
+    c.fillText(t.name, x, z + 5)
+  }
+  c.restore()
 }

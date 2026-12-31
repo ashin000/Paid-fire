@@ -1,3 +1,5 @@
+import { traffic, drive, carAt } from './traffic.js'
+import { hillStops } from './roads.js'
 import {
   arm,
   makeLoot,
@@ -121,6 +123,7 @@ function actor(x, z, id) {
 export class Match {
   constructor(roam, events = () => {}, seed = Date.now(), landing = 0, sharedLoot = null) {
     this.roam = roam
+    this.traffic = roam ? traffic() : null
     this.events = events
     this.rand = randomStream(seed)
     this.projectiles = []
@@ -176,8 +179,8 @@ export class Match {
     this.cam = { range: 7, fov: 64 }
     this.camera(0, true)
   }
-  travel(index) {
-    const site = landings[index]
+  travel(index, hills = false) {
+    const site = (hills ? hillStops : landings)[index]
     if (!this.roam || this.online || !site || !this.active) return false
     const { x, z, angle, pitch } = site
     Object.assign(this.me, {
@@ -196,6 +199,7 @@ export class Match {
     this.angle = angle
     this.zoom = false
     this.pitch = pitch
+    if (this.traffic && carAt(this.traffic, this.me)) this.traffic = traffic()
     this.pin = null
     this.camera(0, true)
     this.notify(site.name)
@@ -545,7 +549,16 @@ export class Match {
       }
       return
     }
-    const mag = move(p, (a * u + b * s) * speed, (a * s - b * u) * speed, dt)
+    const lastX = p.x,
+      lastZ = p.z,
+      lastY = p.y
+    let mag = move(p, (a * u + b * s) * speed, (a * s - b * u) * speed, dt)
+    if (this.traffic && carAt(this.traffic, p) && !carAt(this.traffic, { x: lastX, y: lastY, z: lastZ })) {
+      p.x = lastX
+      p.z = lastZ
+      p.y = lastY
+      p.vx = p.vz = p.stepX = p.stepY = p.stepZ = mag = 0
+    }
     p.run = mix(p.run, clamp(mag / Math.max(0.0001, dt * 6.2), 0, 1), 1 - Math.exp(-dt * 16))
     p.walk += mag * (speed > 8 ? 1.81 : 2.08 + 1.24 * crouching(p) + 1.64 * crawling(p))
     for (let s of this.loot)
@@ -639,6 +652,7 @@ export class Match {
       p.flash = Math.max(0, p.flash - dt)
       p.noise = Math.max(0, p.noise - dt)
     }
+    if (this.traffic && !this.descent) drive(this.traffic, this.me, dt)
     this.control(dt, input)
     this.camera(dt)
     if (this.descent) return

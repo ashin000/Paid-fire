@@ -1,3 +1,4 @@
+import { motorPool } from './motor.js'
 import { crawling, crouching, bodyHeight } from './pose.js'
 import { GRAVITY } from './physics.js'
 import { Climate } from './weather.js'
@@ -398,6 +399,7 @@ export class View {
     }
     this.temp = new T.Vector3()
     yield 'Lighting streets'
+    this.motors = motorPool(this.scene)
     this.light = daylight(this.scene, this.renderer)
     this.fx = new Effects(this.scene)
     this.climate = new Climate(this.scene, !!gl)
@@ -588,6 +590,7 @@ export class View {
     this.climate.update(m, dt, this.quality)
     this.fx.wet = m.weather.rain > 0.4 && !m.weather.sheltered
     this.land(m.time, cam, m.zone, m.weather)
+    this.motors(m, cam)
     this.light(m, this.quality, cam)
     this.chute.visible = m.descent
     this.chute.rotation.z = Math.sin(m.time * 1.91) * 0.057

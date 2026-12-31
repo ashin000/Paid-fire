@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Last Shore Junction</string>
+    <string name="app_name">Last Shore Highlands</string>
     <color name="night">#071723</color>
     <color name="gold">#FFCE28</color>
     <style name="GameTheme" parent="@android:style/Theme.Material.NoActionBar">

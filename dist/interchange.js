@@ -6,16 +6,32 @@ export const span = 62,
   rise = 6.4
 const roadLevel = 0.096
 const bound = (n) => Math.min(1, Math.max(0, n))
-export const bend = (u) => Math.sign(u) * 5 * bound((Math.abs(u) - 25) / 37) ** 2
+export const bend = (u) => Math.sign(u) * 5 * bound((Math.abs(u) - 31) / 31) ** 2
 function elevation(s) {
   const t = bound(s)
   return roadLevel + (rise - roadLevel) * t * t * (3 - 2 * t)
 }
-export const mainLevel = (u) => elevation((span - Math.abs(u)) / 33)
-export const sideLevel = (v) => elevation((spur - v) / 31)
-export function forkWidth(v) {
-  const t = bound((v - 5) / 20) ** (1 / 1.46)
-  return [Math.max(0, 19 - v), 4.8 + 20 * (1 - t) ** 1.46]
+export const mainLevel = (u) => elevation((span - Math.abs(u)) / 31)
+// The two ramp mouths have different radii. The gore sits to the east
+// of the centreline, with a shallow S bend back into Market Road.
+export const mouth = [-30, 27],
+  gore = [-16.5, 16.5],
+  split = 27.5
+export const sideLevel = (v) => elevation((spur - v) / 27.5)
+export const axis = (v) =>
+  2.8 * (1 - bound((v - split) / (spur - split)) ** 2 * (3 - 2 * bound((v - split) / (spur - split))))
+export function forkEdges(v, k) {
+  const side = k === 1 ? 1 : 0
+  const t = bound((v - 5) / (split - 5))
+  const a = axis(v) + (gore[side] - 2.8) * (1 - t) ** 1.19
+  // Width compensates for the angle of the lane through the curve.
+  const b =
+    a +
+    k *
+      (4.8 +
+        (Math.abs(mouth[side] - gore[side]) - 4.8) * (1 - t ** 0.43) ** 1.55 +
+        1.76 * Math.sin(Math.PI * t) * (1 - t))
+  return [a, b]
 }
 export function flyoverFloor(x, z, feet = Infinity) {
   const u = x - junction.x,
@@ -24,8 +40,9 @@ export function flyoverFloor(x, z, feet = Infinity) {
   let height
   if (Math.abs(v - bend(u)) <= 5) height = mainLevel(u)
   else if (v >= 5) {
-    const [a, b] = forkWidth(v)
-    if (Math.abs(u) < a || Math.abs(u) > b) return null
+    const k = u >= axis(v) ? 1 : -1
+    const [a, b] = forkEdges(v, k)
+    if (k * (u - a) < -1e-8 || k * (u - b) > 1e-8) return null
     height = sideLevel(v)
   } else return null
   const top = height + junction.y
@@ -37,24 +54,25 @@ for (let i = -span * 2; i <= span * 2; i++) {
   const u = i / 2,
     y = mainLevel(u),
     z = bend(u)
-  carriageways[0].push([[u, y, z - 5], [u, y, z + 5], true, Math.abs(u + 0.25) > 24.8])
+  carriageways[0].push([[u, y, z - 5], [u, y, z + 5], true, u + 0.25 < mouth[0] || u + 0.25 > mouth[1]])
 }
 for (const k of [-1, 1]) {
   const path = []
-  for (let i = 0; i < 100; i++) {
-    const v = 5 + i / 5,
-      y = sideLevel(v),
-      [a, b] = forkWidth(v)
-    path.push([[k * a, y, v], [k * b, y, v], v < 19, true])
+  for (let v = 5; v <= spur; v += v < split ? 0.25 : 0.5) {
+    const y = sideLevel(v),
+      [a, b] = forkEdges(v, k)
+    path.push([[a, y, v], [b, y, v], v < split, true])
   }
-  for (let v = 25; v <= spur; v += 0.5)
-    path.push([[0, sideLevel(v), v], [k * 4.8, sideLevel(v), v], false, true])
   carriageways.push(path)
 }
 export const piers = []
 for (const u of [-40, -29, -18, -7, 7, 18, 29, 40]) piers.push([u, bend(u), 1.66, 1.28, mainLevel(u)])
-for (const k of [-1, 1]) piers.push([k * 11, 11.6, 1.32, 1.32, rise])
-for (const v of [23, 34]) piers.push([0, v, 1.28, 1.6, sideLevel(v)])
+for (const k of [-1, 1])
+  for (const v of [9.5, 19]) {
+    const [a, b] = forkEdges(v, k)
+    piers.push([(a + b) / 2, v, 1.38, 1.38, rise])
+  }
+for (const v of [29, 39]) piers.push([axis(v), v, 1.38, 1.6, sideLevel(v)])
 export const shops = []
 for (const k of [-1, 1]) {
   for (let i = -5; i <= 5; i++) {
@@ -72,8 +90,10 @@ for (const k of [-1, 1]) {
   for (let i = 0; i < 3; i++)
     shops.push([k * (15.4 + i * 0.65), 29 + i * 10.2, 9.2, 9.8, 7.6 + ((i + 3 * k + 5) % 3) * 2.9, 'market'])
 }
+// Recessed businesses around the slip roads, leaving both sightlines clear.
+shops.push([-22.7, 17.95, 9.2, 8.8, 8.3, 'highway'], [22.48, 18.8, 9.14, 8.8, 10.3, 'highway'])
 export const church = [-21, -18.3, 10.9, 13.4, 10.6]
-export const marketBus = { x: -3.25, z: 10.85 }
+export const marketBus = { x: 4.5, z: 12.15 }
 export function flyoverVolumes(add) {
   const { x, z, y } = junction
   for (const [u, v, w, d, h] of [...piers, ...shops, church])
@@ -116,5 +136,5 @@ export function flyoverVolumes(add) {
     }
   }
   // Inner edge of the triangular opening.
-  add(x, z + 5, 28, 0.32, y + rise - 0.1, y + rise + 0.86)
+  add(x, z + 5, gore[1] - gore[0], 0.32, y + rise - 0.1, y + rise + 0.86)
 }

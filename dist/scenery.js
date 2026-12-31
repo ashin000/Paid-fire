@@ -1,3 +1,4 @@
+import { hillRoads } from './highlands.js'
 import { landmarks } from './landmarks.js'
 import { reserved, coastLine, coast, towns, taxiRanks } from './district.js'
 import { cape } from './cape.js'
@@ -158,20 +159,33 @@ function* terrain(scene) {
               bl = k + w * 3,
               tr = k + 3,
               br = bl + 3
-            if (i === 0 || j === 0 || i === n - 3 || j === n - 3) {
-              const rim = [
-                k,
-                ...(i === 0 ? [k + w, k + w * 2] : []),
-                bl,
-                ...(j === n - 3 ? [bl + 1, bl + 2] : []),
-                br,
-                ...(i === n - 3 ? [tr + w * 2, tr + w] : []),
-                tr,
-                ...(j === 0 ? [k + 2, k + 1] : []),
-                k,
-              ]
-              for (let r = 1; r < rim.length; r++) coarse.push(k + w + 1, rim[r - 1], rim[r])
-            } else coarse.push(k, bl, tr, tr, bl, br)
+            if (d < 11) {
+              for (let r = 0; r < 3; r++)
+                for (let q = 0; q < 3; q++) {
+                  const a = k + r * w + q
+                  coarse.push(a, a + w, a + 1, a + 1, a + w, a + w + 1)
+                }
+            } else {
+              // Stitch to every sample on a fine neighbour's shared edge.
+              const left = i === 0 || roadDist(x - 6, z) < 11,
+                bottom = j === n - 3 || roadDist(x, z + 6) < 11,
+                right = i === n - 3 || roadDist(x + 6, z) < 11,
+                top = j === 0 || roadDist(x, z - 6) < 11
+              if (left || bottom || right || top) {
+                const rim = [
+                  k,
+                  ...(left ? [k + w, k + w * 2] : []),
+                  bl,
+                  ...(bottom ? [bl + 1, bl + 2] : []),
+                  br,
+                  ...(right ? [tr + w * 2, tr + w] : []),
+                  tr,
+                  ...(top ? [k + 2, k + 1] : []),
+                  k,
+                ]
+                for (let r = 1; r < rim.length; r++) coarse.push(k + w + 1, rim[r - 1], rim[r])
+              } else coarse.push(k, bl, tr, tr, bl, br)
+            }
           }
           if (i < n && j < n && s > -5) indices.push(k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2)
         }
@@ -613,6 +627,7 @@ export function* buildScenery(scene, gl = false) {
   }
   shadow(-31, 52, 8.8, 1.59)
   shadow(-29, 53.46, 3.33, 0.978)
+  yield* hillRoads(at)
   const flow = yield* landmarks(scene, at, gl, shadow)
   cape(at(0, 395))
   for (const tile of [b, ...tiles.values()]) {

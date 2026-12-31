@@ -1,5 +1,6 @@
+import { roadSurface } from './roadbed.js'
 import { junction, flyoverFloor } from './interchange.js'
-import { roads, stops } from './roads.js'
+import { roads, stops, climbs, hillStops } from './roads.js'
 export { roads }
 import { towns, coast, frontier, deepWater, reserved, sculpt, buildColliders, onDeck } from './district.js'
 import { eyeHeight, centerHeight } from './pose.js'
@@ -74,6 +75,7 @@ export function placeAt(p) {
   )
     return 'Padmanabhapuram Palace'
   if (flyoverFloor(p.x, p.z) !== null) return 'Marthandam'
+  for (const t of hillStops) if (dist(p, t) < 12) return t.name
   const place = places.reduce((a, b) => (dist(a, p) < dist(b, p) ? a : b))
   return dist(p, place) < 54 ? place.name : 'Kanyakumari'
 }
@@ -93,7 +95,7 @@ export const landings = [
   ['Mathoor Walkway', 'On the bridge', -225, -164, Math.PI / 2, -0.09],
 ].map(([name, detail, x, z, angle = 0, pitch = -0.082]) => ({ name, detail, x, z, angle, pitch }))
 
-function raw(x, z) {
+function natural(x, z) {
   if (z >= 330) {
     const depth = shore(x, z)
     // Smooth the approach to the jetty. The deck itself is drawn separately.
@@ -108,6 +110,13 @@ function raw(x, z) {
     return mix(beach, 2.1, clamp((z - 330) / 11, 0, 1) * clamp((7 - Math.abs(x)) / 3, 0, 1))
   return beach
 }
+function raw(x, z) {
+  if (Math.abs(x - junction.x) < 65 && Math.abs(z - junction.z) < 19) return junction.y
+  // Preserve the flat footprint under hard-surfaced landmarks.
+  if (Math.abs(x + 41) <= 23 && z > 25 && z < 75) return 5.5
+  if (Math.abs(x + 175) >= 54 && Math.abs(x + 175) <= 59 && Math.abs(z + 163) <= 3.4) return 21
+  return roadSurface(x, z, natural(x, z))
+}
 // Only nearby road segments affect traction or surface material.
 const segments = new Map()
 for (const path of roads)
@@ -116,16 +125,17 @@ for (const path of roads)
       [x, z] = path[i],
       dx = x - a,
       dz = z - b
-    const segment = { a, b, dx, dz, inv: 1 / (dx * dx + dz * dz) }
+    const segment = { path, a, b, dx, dz, inv: 1 / (dx * dx + dz * dz) }
     for (let u = Math.floor((Math.min(a, x) - 12) / 32); u <= Math.floor((Math.max(a, x) + 12) / 32); u++)
       for (let v = Math.floor((Math.min(b, z) - 12) / 32); v <= Math.floor((Math.max(b, z) + 12) / 32); v++)
         bucket(segments, u, v, segment)
   }
-export function roadDist(x, z) {
+export function roadDist(x, z, skip = null) {
   let min = 144
   const near = segments.get(Math.floor(x / 32) * 256 + Math.floor(z / 32))
   if (near)
-    for (const { a, b, dx, dz, inv } of near) {
+    for (const { path, a, b, dx, dz, inv } of near) {
+      if (path === skip) continue
       const t = clamp(((x - a) * dx + (z - b) * dz) * inv, 0, 1)
       min = Math.min(min, (x - a - t * dx) ** 2 + (z - b - t * dz) ** 2)
     }
@@ -175,6 +185,9 @@ for (const [cx, cz] of [
   [-256, 65],
   [-199, -78],
   [-335, -127],
+  [-349, -115],
+  [-349, -93],
+  [-277, -54],
   [-247, -67],
   [-254, 3],
   [-299, -53],
@@ -228,7 +241,7 @@ function building(x, z, i) {
   return i % 4 === 0 ? 'terrace' : 'tiled'
 }
 export const houses = layout
-  .filter(([x, z]) => !reserved(x, z, 9))
+  .filter(([x, z, w, d]) => !reserved(x, z, 9) && roadDist(x, z) >= Math.hypot(w, d) * 0.5 + 3.7)
   .map(([x, z, w, d], i) => ({
     x,
     z,
@@ -261,9 +274,9 @@ export function height(x, z, feet = Infinity) {
 }
 export function groundHeight(x, z) {
   const o = inside(x, z, 5)
-  if (!o) return raw(x, z)
+  if (!o || roadDist(x, z) < 3.2) return raw(x, z)
   let f = Math.max(Math.abs(x - o.x) - o.w / 2, Math.abs(z - o.z) - o.d / 2)
-  return f <= 1 ? o.y : mix(o.y, raw(x, z), (f - 1) / 4)
+  return f <= 1 ? o.y : mix(raw(x, z), o.y, Math.min((5 - f) / 4, (roadDist(x, z) - 3.2) / 2.6))
 }
 export const solids = [],
   props = [],
@@ -274,6 +287,38 @@ function solid(x, z, w, d, lo, hi, deck = false) {
   solids.push(o)
   for (let i = grid(o.l); i <= grid(o.r); i++)
     for (let j = grid(o.t); j <= grid(o.b); j++) bucket(cells, i, j, o)
+}
+// Keep barriers outside the usable lane, with breaks at road junctions.
+export const hillEdges = []
+for (const { path, points } of climbs) {
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i]
+    if (a.d < 6 || b.remaining < 6 || roadDist(a.x, a.z, path) < 8 || reserved(a.x, a.z, 3)) continue
+    for (const k of [-1, 1]) {
+      const outer = (p) => [p.x + p.nx * 4.35 * k, p.z + p.nz * 4.35 * k]
+      const [x, z] = outer(a),
+        [u, v] = outer(b),
+        y = groundHeight(x, z),
+        h = groundHeight(u, v)
+      if (roadDist(x, z, path) < 5 || inside(x, z, 1.5)) continue
+      const drop = y - groundHeight(x + a.nx * 6 * k, z + a.nz * 6 * k)
+      const guard = drop > 1.35
+      // Split diagonal rails so their box corners stay out of the lane.
+      if (guard)
+        for (const t of [0.25, 0.75])
+          solid(
+            x + (u - x) * t,
+            z + (v - z) * t,
+            Math.abs(x - u) * 0.5 + 0.12,
+            Math.abs(z - v) * 0.5 + 0.12,
+            Math.min(y, h),
+            Math.max(y, h) + 0.81,
+          )
+      if (guard || i % 7 === 0)
+        hillEdges.push({ x, z, y, u, v, h, k, guard, post: i % (guard ? 3 : 7) === 0, nx: a.nx, nz: a.nz })
+    }
+  }
 }
 // Landmark footprints block both movement and bullets.
 buildColliders(solid)
@@ -387,7 +432,13 @@ for (let house of houses) {
 }
 solid(26, -106, 5.8, 5.8, 0, height(26, -106) + 26)
 function prop(kind, x, z, w, d, h, c = 0) {
-  if (reserved(x, z, Math.max(w, d) / 2 + 1) || shore(x, z) < 1) return
+  if (
+    reserved(x, z, Math.max(w, d) / 2 + 1) ||
+    shore(x, z) < 1 ||
+    roadDist(x, z) < 3.5 + Math.hypot(w, d) * 0.5 ||
+    houses.some((h) => Math.abs(x - h.x) < (w + h.w) / 2 && Math.abs(z - h.z) < (d + h.d) / 2)
+  )
+    return
   let y = height(x, z)
   props.push({ kind, x, y, z, w, d, h, c })
   solid(x, z, w, d, y - 1.1, y + h)
@@ -484,7 +535,7 @@ for (let i = 0; i < 2950; i++) {
     shore(x, z) < 2 ||
     reserved(x, z, 1.6) ||
     inside(x, z, 2.5) ||
-    roadDist(x, z) < 3.8 ||
+    roadDist(x, z) < 5.65 ||
     blocked(x, z, 1.9) ||
     landings.some((t) => Math.hypot(t.x - x, t.z - z) < 8) ||
     Math.hypot(x + 8, z - 44) < 9
@@ -501,7 +552,7 @@ function plant(x, z, palm, scale) {
     blocked(x, z, 0.9) ||
     deepWater(x, z) ||
     inside(x, z, 2) ||
-    roadDist(x, z) < 3 ||
+    roadDist(x, z) < 5.25 ||
     landings.some((t) => Math.hypot(t.x - x, t.z - z) < 8)
   )
     return
@@ -539,6 +590,12 @@ for (const k of [-1, 1]) {
 for (const k of [-1, 1]) {
   for (const dz of [21, 29, 35]) plant(-146 + 12 * k, -48 + dz, true, 9)
   for (const dz of [5, 12]) plant(-41 + 21 * k, 40 + dz, true, 7)
+}
+// Fill the far side of the town with layered palm crowns.
+for (let i = 0; i < 83; i++) {
+  const x = -376 + grove() * 107,
+    z = -149 + grove() * 87
+  if (!reserved(x, z, 1.8)) plant(x, z, grove() > 0.27, 8 + grove() * 5)
 }
 // Keep the lake's banks forested without planting any trees in its water.
 for (let i = 0; i < 155; i++) {
@@ -596,19 +653,19 @@ export const streetCover = [
   [-11, 313, 4.1, 2.24, 2.93, 'kiosk', 0],
   [9, 317, 4.38, 1.95, 2.05, 'truck', 1],
   [-14, 38, 4.38, 1.95, 2.05, 'truck', 2],
-  [-2, 42, 4.1, 2.24, 2.93, 'kiosk', 1],
+  [4, 42, 4.1, 2.24, 2.93, 'kiosk', 1],
   [-14, 26, 4.1, 2.24, 2.93, 'kiosk', 3],
-  [3, 26, 3.02, 1.4, 1.96, 'taxi', 0],
+  [6, 26, 3.02, 1.4, 1.96, 'taxi', 0],
   [195, 222, 4.1, 2.24, 2.93, 'kiosk', 2],
   [179, 206, 4.38, 1.95, 2.05, 'truck', 0],
   [236, -126, 4.38, 1.95, 2.05, 'truck', 3],
   [255, -130, 4.1, 2.24, 2.93, 'kiosk', 1],
   [-267, 77, 4.1, 2.24, 2.93, 'kiosk', 4],
-  [-245, 80, 4.38, 1.95, 2.05, 'truck', 1],
+  [-244, 85, 4.38, 1.95, 2.05, 'truck', 1],
   [-152, -28, 3.02, 1.4, 1.96, 'taxi', 0],
-  [-138, -20, 4.1, 2.24, 2.93, 'kiosk', 2],
-  [97, 229, 4.38, 1.95, 2.05, 'truck', 2],
-  [118, 237, 4.1, 2.24, 2.93, 'kiosk', 4],
+  [-130, -27, 4.1, 2.24, 2.93, 'kiosk', 2],
+  [93, 229, 4.38, 1.95, 2.05, 'truck', 2],
+  [119, 231, 4.1, 2.24, 2.93, 'kiosk', 4],
   [-148, 215, 4.1, 2.24, 2.93, 'kiosk', 0],
   [-143, 208, 4.38, 1.95, 2.05, 'truck', 1],
   [-24, 136, 3.02, 1.4, 1.96, 'taxi', 0],

@@ -1823,7 +1823,7 @@ body {
   min-height: 33px;
   height: min(10vh, 46px);
   padding: 2px 5px;
-  font: clamp(15px, 4.6vh, 21px) Cond;
+  font: clamp(13px, 3.8vh, 17px) Cond;
   text-transform: uppercase;
   color: #ffe6ab;
   background: #162f41;
@@ -1847,12 +1847,12 @@ body {
 #modal.aerial {
   background: transparent;
   backdrop-filter: none;
-  align-items: end;
+  align-items: start;
   pointer-events: none;
   padding: 0;
 }
 #modal.aerial section {
-  margin: 0 auto max(13px, 4vh);
+  margin: max(10px, 3vh) 3vw auto auto;
   pointer-events: auto;
   width: max-content;
   max-width: 95vw;
@@ -1874,4 +1874,10 @@ body {
   min-width: 65px;
   font: clamp(15px, 2.2vw, 20px) Cond;
   padding: 2px 14px;
+}
+
+#mapGuide:has(#visitHill) button {
+  height: clamp(32px, 9.2vh, 44px);
+  min-height: 30px;
+  margin: 4px 0 0;
 }

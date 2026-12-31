@@ -1,4 +1,4 @@
-import { junction, bend, span, spur } from './interchange.js'
+import { junction, bend, span, spur, axis, split } from './interchange.js'
 
 // Survey-inspired order in a compressed, north-up play space. Named coordinates
 // also anchor the in-game itinerary. Never request online tiles during a match.
@@ -22,6 +22,11 @@ export const stops = [
 const points = stops.map(({ x, z }) => [x, z])
 // Clip tight corners with tangent quadratic sections. At split points retain
 // exact junctions so that both the road mask and map stay connected.
+// Mountain waypoints carry a third coordinate, the designed road elevation.
+// Round both the alignment and height together using tangent quadratics.
+export function mountain(path) {
+  return path[0].length === 3
+}
 function smooth(path, lock = []) {
   const line = [path[0]]
   for (let i = 1; i < path.length - 1; i++) {
@@ -32,18 +37,24 @@ function smooth(path, lock = []) {
     }
     const [a, b] = path[i - 1],
       [c, d] = path[i + 1]
-    const r = Math.min(7, 0.32 * Math.hypot(x - a, z - b), 0.32 * Math.hypot(x - c, z - d))
+    const limit = mountain(path) ? 0.46 : 0.32
+    const r = Math.min(
+      mountain(path) ? 23 : 7,
+      limit * Math.hypot(x - a, z - b),
+      limit * Math.hypot(x - c, z - d),
+    )
     if (r < 1) {
       line.push(path[i])
       continue
     }
     const l = r / Math.hypot(x - a, z - b),
       h = r / Math.hypot(x - c, z - d)
-    for (let n = 0; n <= 5; n++) {
-      const t = n / 5,
+    const cuts = mountain(path) ? Math.max(6, Math.ceil(r * 0.78)) : 5
+    for (let n = 0; n <= cuts; n++) {
+      const t = n / cuts,
         m = (1 - t) ** 2 * l,
         p = t * t * h
-      line.push([x + (a - x) * m + (c - x) * p, z + (b - z) * m + (d - z) * p])
+      line.push(path[i].map((y, j) => y + (path[i - 1][j] - y) * m + (path[i + 1][j] - y) * p))
     }
   }
   line.push(path.at(-1))
@@ -91,10 +102,10 @@ export const trunk = smooth(
   ],
   points,
 )
-export const marketArm = [
-  [junction.x, junction.z + 20],
-  [junction.x, junction.z + spur],
-]
+export const marketArm = Array.from({ length: 12 }, (_, i) => {
+  const v = split + 1.5 + (26 * i) / 11
+  return [junction.x + axis(v), junction.z + v]
+})
 export const roads = [
   trunk,
   smooth([
@@ -135,19 +146,31 @@ export const roads = [
     [83, 53],
   ]),
   smooth([
-    [63, 79],
-    [56, 165],
-    [112, 244],
+    [63, 79, 5],
+    [55, 110, 8],
+    [53, 145, 12],
+    [55, 167, 11],
+    [82, 200, 6],
+    [112, 244, 3.8],
   ]),
   smooth([
-    [136, -5],
-    [198, 62],
-    [270, 12],
-    [245, -149],
-    [245, -175],
-    [151, -219],
-    [104, -212],
-    [26, -118],
+    [136, -5, 9],
+    [198, 62, 6],
+    [270, 12, 5.5],
+    [245, -149, 9],
+    [245, -175, 10],
+    [208, -196, 13],
+    [173, -210, 17],
+    [150, -231, 21],
+    [126, -242, 26],
+    [104, -229, 30],
+    [104, -212, 33],
+    [85, -197, 30],
+    [60, -192, 26],
+    [48, -178, 23],
+    [68, -163, 19],
+    [56, -142, 15],
+    [26, -118, 12],
   ]),
   smooth([[-256, 82], [-227, 61], [-211, 18], [-189, -2], points[3]]),
   smooth([[-217, -104], [-225, -67], [-224, -32], [-211, 18], [-161, 32], [-127, 33], [-110, 31], points[5]]),
@@ -159,54 +182,76 @@ export const roads = [
     [-41, 63],
     [-41, 38],
   ],
-  // Northern spur to Thiruvattar, the aqueduct, falls and reservoir.
+  // The two bridge abutments are 21 m above datum. The western approach
+  // winds uphill before it joins the deck. The falls are down in the valley.
   smooth([
-    [-273, -118],
-    [-273, -144],
-    [-257, -150],
-    [-240, -163],
-    [-231, -163],
+    [-276, -118, 6],
+    [-276, -136, 6],
+    [-302, -149, 11],
+    [-304, -168, 14.3],
+    [-277, -177, 18],
+    [-250, -163, 21],
+    [-240, -163, 21],
+    [-231, -163, 21],
   ]),
   smooth([
-    [-119, -163],
-    [-107, -146],
-    [-109, -87],
-    [-117, -59],
-    [-118, -31],
-    [-116, 1],
+    [-119, -163, 21],
+    [-108, -163, 21],
+    [-103, -144, 20],
+    [-109, -87, 14],
+    [-118, -48, 8],
+    [-116, 1, 6],
   ]),
   smooth([
-    [-240, -163],
-    [-235, -211],
-    [-235, -220],
+    [-246, -163, 21],
+    [-241, -180, 18.2],
+    [-263, -195, 13],
+    [-258, -209, 10.4],
+    [-235, -211, 6.6],
+    [-235, -220, 6],
   ]),
   smooth([
-    [-235, -211],
-    [-191, -214],
-    [-180, -270],
-    [-141, -283],
-    [-141, -303],
+    [-235, -211, 6.6],
+    [-191, -214, 7],
+    [-180, -270, 11],
+    [-140, -282, 15.5],
+    [-140, -303, 16],
   ]),
   smooth([
-    [-273, -144],
-    [-275, -187],
-    [-279, -216],
-    [-274, -256],
-    [-242, -279],
-    [-180, -270],
+    [-277, -175, 18],
+    [-282, -216, 12],
+    [-274, -256, 10],
+    [-242, -279, 11],
+    [-180, -270, 11],
+  ]),
+  // Ridge road. Follow the contours, leaving a cut bank above the road
+  // and a clear view down the valley on the other side of each bend.
+  smooth([
+    [-180, -270, 11],
+    [-142, -251, 10],
+    [-104, -263, 14],
+    [-75, -238, 12],
+    [-42, -243, 15],
+    [-10, -261, 20],
+    [14, -250, 24],
+    [3, -225, 27],
+    [28, -214, 30],
+    [58, -235, 33],
+    [81, -217, 34],
+    [104, -212, 33],
   ]),
   smooth([
-    [-180, -270],
-    [-83, -244],
-    [12, -227],
-    [104, -212],
-  ]),
-  smooth([
-    [-109, -87],
-    [-56, -111],
-    [26, -118],
-    [129, -134],
-    [245, -148],
+    [-109, -87, 14],
+    [-84, -99, 14],
+    [-53, -111, 9],
+    [-25, -116, 8],
+    [26, -118, 12],
+    [85, -127, 9],
+    [111, -141, 12],
+    [134, -126, 16],
+    [169, -136, 15],
+    [196, -142, 11],
+    [245, -148, 9],
   ]),
   smooth([
     [270, 12],
@@ -215,27 +260,28 @@ export const roads = [
     [185, 165],
   ]),
   smooth([
-    [-18, 64],
-    [-8, 52],
-    [-8, 43],
-    [0, 23],
-    [0, -46],
-    [-2, -57],
-    [14, -70],
-    [18, -88],
-    [18, -107],
-    [26, -118],
+    [-18, 64, 5.5],
+    [-8, 52, 5],
+    [-8, 43, 5],
+    [0, 23, 5],
+    [0, -46, 5.9],
+    [-2, -57, 5.9],
+    [14, -70, 8],
+    [18, -88, 10],
+    [16, -107, 12],
+    [26, -118, 12],
   ]),
   smooth([
-    [-116, 1],
-    [-103, 1],
-    [-82, 1],
-    [-57, -13],
-    [-41, -20],
-    [48, -20],
-    [66, -27],
-    [105, -27],
-    [136, -5],
+    [-116, 1, 6],
+    [-103, 1, 6],
+    [-91, 1, 7],
+    [-73, -3, 9],
+    [-57, -13, 7],
+    [-41, -20, 5.5],
+    [48, -20, 5.5],
+    [66, -27, 6],
+    [105, -27, 6],
+    [136, -5, 9],
   ]),
   smooth([
     [-103, 1],
@@ -250,14 +296,58 @@ export const roads = [
     [91, -27],
   ]),
   smooth([
-    [-91, 1],
-    [-93, -29],
-    [-61, -53],
-    [-32, -60],
-    [14, -70],
-    [52, -74],
-    [70, -49],
-    [90, -27],
+    [-91, 1, 7],
+    [-93, -29, 9],
+    [-79, -48, 12],
+    [-61, -57, 10],
+    [-32, -60, 6],
+    [14, -70, 8],
+    [42, -83, 12],
+    [66, -61, 10],
+    [90, -27, 6],
   ]),
   [[-367, -124], [-358, -120], highway[0]],
 ]
+
+// Resample by arc length. The same normals define paint, crash barriers,
+// camera stops and the width checked by the movement tests.
+function stations(path) {
+  const distances = [0]
+  let total = 0
+  for (let i = 1; i < path.length; i++) {
+    total += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1])
+    distances.push(total)
+  }
+  let at = 1
+  const steps = Math.ceil(total / 1.3),
+    points = []
+  for (let n = 0; n <= steps; n++) {
+    const d = total * (n / steps)
+    while (at < path.length - 1 && distances[at] < d) at++
+    const t = (d - distances[at - 1]) / (distances[at] - distances[at - 1])
+    const [x, z] = path[at].map((f, j) => f * t + path[at - 1][j] * (1 - t))
+    points.push({ x, z, d, remaining: total - d })
+  }
+  for (const [i, p] of points.entries()) {
+    const a = points[Math.max(0, i - 1)],
+      b = points[Math.min(steps, i + 1)]
+    const r = Math.hypot(b.x - a.x, b.z - a.z)
+    p.nx = (a.z - b.z) / r
+    p.nz = (b.x - a.x) / r
+  }
+  return points
+}
+export const climbs = roads.filter(mountain).map((path) => ({ path, points: stations(path) }))
+export const hillStops = [
+  ['Western Ghats', -10, -261, 7],
+  ['Ridge bends', 104, -212, 1],
+  ['Pechiparai approach', -178, -268, 5],
+  ['Mathoor climb', -302, -149, 2],
+  ['Thiruparappu road', -241, -181, 4],
+].map(([name, x, z, routeIndex]) => {
+  const route = climbs[routeIndex].points
+  const ds = (p) => (p.x - x) ** 2 + (p.z - z) ** 2
+  const p = route.reduce((a, b) => (ds(a) < ds(b) ? a : b))
+  const t = route[Math.min(route.length - 1, route.indexOf(p) + 7)]
+  return { name, x: p.x, z: p.z, angle: Math.atan2(t.x - p.x, p.z - t.z), pitch: -0.15 }
+})

@@ -1,5 +1,5 @@
 import { carriageways, shops, church } from './interchange.js'
-import { trunk, stops } from './roads.js'
+import { trunk, stops, hillStops, climbs, mountain } from './roads.js'
 import { towns, coast, frontier, lake, riverX, bays, wings, taxiRanks } from './district.js'
 import { relief } from './relief.js'
 import {
@@ -190,8 +190,8 @@ function atlas() {
   for (let path of roads) {
     c.beginPath()
     path.forEach(([x, z], i) => (i ? c.lineTo(x, z) : c.moveTo(x, z)))
-    c.strokeStyle = path === trunk ? '#f6c153' : '#cfb481'
-    c.lineWidth = path === trunk ? 6.4 : 4
+    c.strokeStyle = path === trunk ? '#f6c153' : mountain(path) ? '#e5e4c3' : '#cfb481'
+    c.lineWidth = path === trunk ? 6.4 : mountain(path) ? 5.4 : 4
     c.stroke()
   }
   // Keep the reservoir shape and deck location in step with the 3D models.
@@ -438,14 +438,19 @@ export function compass(a) {
 
 // The route card is a zoomed view of the same cached north-up map, with
 // the minor loot icons suppressed so labels remain legible on a phone.
-const card = { x: -128, z: 96, size: 516 }
-export function routeStop(u, v) {
+const coastalCard = { x: -128, z: 96, size: 516 }
+const hillCard = { x: -72, z: -141, size: 551 }
+export function routeStop(u, v, hills = false) {
+  const card = hills ? hillCard : coastalCard
   const x = card.x + (u - 0.5) * card.size,
     z = card.z + (v - 0.5) * card.size
-  const nearest = stops.reduce((a, b) => (dist(a, { x, z }) < dist(b, { x, z }) ? a : b))
+  const nearest = (hills ? hillStops : stops).reduce((a, b) =>
+    dist(a, { x, z }) < dist(b, { x, z }) ? a : b,
+  )
   return dist(nearest, { x, z }) < 21 ? nearest : null
 }
-export function routeMap(canvas, selected) {
+export function routeMap(canvas, selected, hills = false) {
+  const card = hills ? hillCard : coastalCard
   if (!base) atlas()
   const c = canvas.getContext('2d'),
     w = canvas.width
@@ -458,11 +463,17 @@ export function routeMap(canvas, selected) {
   c.fillRect(-MAP_EDGE, -MAP_EDGE, MAP_EDGE * 2, MAP_EDGE * 2)
   c.beginPath()
   let start = false
-  for (const [x, z] of trunk) {
-    if (x === stops[0].x) start = true
-    if (start) c.lineTo(x, z)
-    if (z === stops.at(-1).z) break
-  }
+  if (hills) {
+    for (const { path } of climbs) {
+      c.moveTo(path[0][0], path[0][1])
+      for (const [x, z] of path) c.lineTo(x, z)
+    }
+  } else
+    for (const [x, z] of trunk) {
+      if (x === stops[0].x) start = true
+      if (start) c.lineTo(x, z)
+      if (z === stops.at(-1).z) break
+    }
   c.lineJoin = c.lineCap = 'round'
   c.lineWidth = 9
   c.strokeStyle = '#112739'
@@ -470,21 +481,29 @@ export function routeMap(canvas, selected) {
   c.strokeStyle = '#ffbc43'
   c.lineWidth = 4.45
   c.stroke()
-  const labels = [
-    [-6, -21],
-    [18, -34],
-    [45, -7],
-    [48, -18],
-    [47, -7],
-    [-29, -2],
-    [47, -16],
-    [32, -7],
-    [-34, 11],
-    [25, 4],
-    [-32, 4],
-    [-36, 7],
-  ]
-  for (const [i, t] of stops.entries()) {
+  const labels = hills
+    ? [
+        [2, -34],
+        [-29, 28],
+        [23, -32],
+        [20, 43],
+        [22, -27],
+      ]
+    : [
+        [-6, -21],
+        [18, -34],
+        [45, -7],
+        [48, -18],
+        [47, -7],
+        [-29, -2],
+        [47, -16],
+        [32, -7],
+        [-34, 11],
+        [25, 4],
+        [-32, 4],
+        [-36, 7],
+      ]
+  for (const [i, t] of (hills ? hillStops : stops).entries()) {
     const [dx, dz] = labels[i]
     const lit = selected === t,
       color = lit ? '#63fff3' : '#ffd47c'

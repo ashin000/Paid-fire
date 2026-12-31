@@ -1,4 +1,4 @@
-# Last Shore Junction
+# Last Shore Highlands
 
 [Play Last Shore online](https://last-shore.ashinravindran4.workers.dev/) · [Download Windows and Android builds](https://github.com/ashin000/Paid-fire/releases)
 
@@ -35,13 +35,19 @@ The packaging script verifies the official Electron archive, runs a desktop smok
 
 [Android APK runs](https://github.com/ashin000/Paid-fire/actions/workflows/android.yml) · [Download a published preview](https://github.com/ashin000/Paid-fire/releases)
 
-The **Android and Windows** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Junction** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
+The **Android and Windows** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Highlands** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
 
-**Last Shore Junction 6.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Frontier, Last Shore Streets, Last Shore Ghats, Last Shore Cape, Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Junction preview, which erases that preview’s local progress. The only Android permission is internet access. Both solo modes work offline, including all surface textures.
+**Last Shore Highlands 7.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Junction, Last Shore Frontier, Last Shore Streets, Last Shore Ghats, Last Shore Cape, Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Highlands preview, which erases that preview’s local progress. The only Android permission is internet access. Both solo modes work offline, including all surface textures.
+
+## Hill roads
+
+Open the minimap or press **M**, then choose **Hill roads**. In **Free Roam**, pick **Western Ghats**, **Ridge bends**, **Pechiparai approach**, **Mathoor climb** or **Thiruparappu road** and tap **Travel here**. **Mark stop** sets a waypoint in any mode. White edge paint and reflective posts follow the graded surface. Steel rails mark exposed drops. At Mathoor the full-width approaches narrow to the pedestrian aqueduct.
+
+The game uses a compressed terrain model. Elevation profiles, bends, junctions and buildings are designed for this game. Distances and grades differ from the real roads.
 
 ## Marthandam flyover and coastal route
 
-Select **Marthandam**, choose **Free Roam** and drop onto the flyover. Use the minimap or **M** and choose **Aerial view** to see the triangular junction from above. **Change angle** switches between overhead and three oblique views. The camera pauses local exploration and is disabled in competitive and online play. Walk down the ramps to pass under the highway at street level.
+Select **Marthandam**, choose **Free Roam** and drop onto the flyover. Use the minimap or **M** and choose **Aerial view** to see the triangular junction from above. **Change angle** switches between overhead and three oblique views. The camera pauses local exploration and is disabled in competitive and online play. Walk down the ramps to pass under the highway at street level. Look through the triangular opening for the bus bay, then switch the angle to look along the shops and church. Traffic runs in Free Roam only. Vehicles slow for players on the deck and cannot be driven.
 
 In the map, choose **Road guide**, tap a stop or select one in the list, then choose **Mark stop**. Follow the gold highway through Marthandam, Swamiyarmadam, Azhagiyamandapam, Thuckalay, Villukuri, Chunkankadai, Parvathipuram, Vadasery Bus Stand, Nagercoil, Suchindram, Kottaram and Kanniyakumari. Distances are in game metres. Towns and side streets are compressed and buildings are modeled for play. The game does not use online map tiles or track your location.
 
@@ -91,7 +97,7 @@ The verified APK is written to `build/LastShore.apk`.
 3. Tap **Create room** and share the invite or six-character code. Invite links open the browser game. In the APK, paste the link or code into the join field.
 4. Once everyone joins, the host taps **Start match**. Online games continue while the menu is open. Use **Back to room** after a round to play again.
 
-Use Junction 6.0 or the current browser game for all players. Older APKs still support solo play. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
+Use Highlands 7.0 or the current browser game for all players. Older APKs still support solo play. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
 
 The room server runs at `last-shore.ashinravindran4.workers.dev`. Each room uses a Cloudflare Durable Object. The server controls movement limits, loot, damage and the storm, and clients interpolate poses. Messages carry call signs and gameplay inputs. The app has no account system or chat.
 

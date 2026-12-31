@@ -1,4 +1,17 @@
-import { carriageways, mainLevel, bend, rise, piers, shops, church } from './interchange.js'
+import {
+  carriageways,
+  mainLevel,
+  bend,
+  rise,
+  piers,
+  axis,
+  sideLevel,
+  forkEdges,
+  gore,
+  split,
+  shops,
+  church,
+} from './interchange.js'
 const steel = 0x43494a,
   white = 0xf1ebdb,
   rail = 0x242825,
@@ -22,21 +35,21 @@ function spanMesh({ b, quad, box, pole, p, sign }) {
     const dx = c[0] - a[0],
       dz = c[2] - a[2],
       length = Math.hypot(dx, dz)
-    const u = (0.156 * dz) / length,
-      v = (-0.156 * dx) / length
+    const u = (0.205 * dz) / length,
+      v = (-0.205 * dx) / length
     const edge = (q, s, h) => [q[0] + s * u, q[1] + h, q[2] + s * v]
     b.layer = 0
     let start = 0
     while (start < length - 1e-6) {
-      const stripe = Math.floor((phase + start + 1e-6) / 1.16)
-      const end = Math.min(length, (stripe + 1) * 1.16 - phase)
+      const stripe = Math.floor((phase + start + 1e-6) / 0.82)
+      const end = Math.min(length, (stripe + 1) * 0.82 - phase)
       const from = lerp(a, c, start / length),
         to = lerp(a, c, end / length)
       const paint = stripe % 2 === 0 ? white : rail
       for (const k of [-1, 1]) {
         const bottom = edge(from, k, 0.012),
           top = edge(from, k, 0.856)
-        const skew = 0.24
+        const skew = 0.405
         top[0] += (skew * dx) / length
         top[2] += (skew * dz) / length
         const other = edge(to, k, 0.856)
@@ -44,7 +57,8 @@ function spanMesh({ b, quad, box, pole, p, sign }) {
         other[2] += (skew * dz) / length
         quad(bottom, top, other, edge(to, k, 0.012), paint, k === 1 ? 0.95 : 0.74)
       }
-      quad(edge(from, 1, 0.86), edge(to, 1, 0.86), edge(to, -1, 0.86), edge(from, -1, 0.86), 0xded8c8)
+      quad(edge(from, 1, 0.86), edge(to, 1, 0.86), edge(to, -1, 0.86), edge(from, -1, 0.86), paint)
+      quad(edge(from, 1, 0.87), edge(to, 1, 0.87), edge(to, 0.67, 0.87), edge(from, 0.67, 0.87), white)
       start = end
     }
     return phase + length
@@ -78,7 +92,10 @@ function spanMesh({ b, quad, box, pole, p, sign }) {
       }
     }
   }
-  barrier([-14, rise, 5], [14, rise, 5], 0)
+  barrier([gore[0], rise, 5], [gore[1], rise, 5], 0)
+  box(0, rise + 0.022, 4.56, 33, 0.02, 0.135, white)
+  // Close the vertical face of the open triangular well.
+  quad([-16.5, rise - 0.75, 5], [16.5, rise - 0.75, 5], [16.5, rise, 5], [-16.5, rise, 5], blue)
   const top = (u, v, y = 0.025) => [u, mainLevel(u) + y, bend(u) + v]
   // Reflectors, dashed centre marking, stop bars and hatched merge areas.
   for (let u = -61; u < 61; u += 0.5) {
@@ -92,7 +109,7 @@ function spanMesh({ b, quad, box, pole, p, sign }) {
   }
   for (const k of [-1, 1]) {
     for (let i = 0; i < 6; i++)
-      box(k * (26 + i * 0.53), rise + 0.026, -0.02, i === 0 ? 0.29 : 0.13, 0.018, 8.95, 0xc4c1b3)
+      box(k * (30.9 - i * 0.42), rise + 0.034, -0.02, i === 0 ? 0.31 : 0.16, 0.018, 8.95, 0xc4c1b3)
     for (const u of [8, 19]) {
       const x = u * k,
         z = bend(x) + k * 2.29
@@ -108,7 +125,7 @@ function spanMesh({ b, quad, box, pole, p, sign }) {
       )
     }
     for (let u = -48; u <= 48; u += 16) {
-      if (k > 0 && Math.abs(u) < 25) continue
+      if (k > 0 && Math.abs(u) < 31) continue
       const y = mainLevel(u),
         z = bend(u) + k * 5
       b.layer = 0
@@ -124,27 +141,26 @@ function spanMesh({ b, quad, box, pole, p, sign }) {
     box(x, h - 1.113, z, side ? 5.8 : 2, 0.75, side ? 2 : 8.7, 0x9e9d95, 1)
     for (const y of [0.23, 0.64]) box(x, y, z, w + 0.09, 0.36, d + 0.12, y < 0.5 ? rail : 0xe5bb57)
   }
-  for (let i = 0; i < 4; i++) box(0, rise + 0.033, 22.3 + i * 0.42, 8.71, 0.017, 0.126, white)
-  for (let v = 25; v < 53; v += 4)
-    for (let i = 0; i < 4; i++) {
-      const j = 1 + (v - 25) * 2 + i
-      const [a] = carriageways[1][99 + j],
-        [d] = carriageways[1][100 + j]
-      if (d)
-        quad(
-          offset(a, 0.026),
-          offset(d, 0.026),
-          [0.11, d[1] + 0.026, d[2]],
-          [0.11, a[1] + 0.026, a[2]],
-          white,
-        )
+  // Side-road centre follows the bend rather than the world axis.
+  for (let v = split + 0.25; v < 54.75; v += 0.25) {
+    const q = (v, u) => [axis(v) + u, sideLevel(v) + 0.032, v]
+    if ((v - 0.5) % 4 < 2) quad(q(v, -0.07), q(v, 0.07), q(v + 0.25, 0.07), q(v + 0.25, -0.07), white)
+    if (v % 4 === 0) box(axis(v), sideLevel(v) + 0.05, v, 0.2, 0.07, 0.15, brass)
+  }
+  // Broken give-way line across the two side entries.
+  for (const k of [-1, 1]) {
+    for (let i = 0; i < 6; i++) box(k * (17.6 + i * 1.53), rise + 0.033, 4.78, 0.91, 0.027, 0.155, white)
+    for (const v of [15, 22, 30, 40]) {
+      const [a, c] = forkEdges(v, k)
+      box(c - k * 0.34, sideLevel(v) + 0.59, v, 0.095, 0.16, 0.19, 0xffb51d)
     }
+  }
   // Steel gantry on the approach, with destination boards facing traffic.
-  for (const s of [-1, 1]) pole(-28, rise + 0.83, 5 * s, 0.092, 4.54, steel)
-  box(-28, rise + 5.32, 0, 0.23, 0.2, 10.24, steel)
-  sign(-28.145, rise + 4.8, -2.21, 4.24, 1.23, 'நாகர்கோவில்', 'NAGERCOIL ↑', 0x205b42, -Math.PI / 2)
-  sign(-28.145, rise + 4.8, 2.23, 4.24, 1.23, 'சந்தை சாலை', 'MARKET RD →', 0x205b42, -Math.PI / 2)
-  sign(-27.86, rise + 4.8, 0, 7.26, 1.43, 'குழித்துறை', 'KUZHITHURAI ↑', 0x205b42, Math.PI / 2)
+  for (const s of [-1, 1]) pole(-31, rise + 0.83, 5 * s, 0.092, 4.54, steel)
+  box(-31, rise + 5.32, 0, 0.23, 0.2, 10.24, steel)
+  sign(-31.145, rise + 4.8, -2.21, 4.24, 1.23, 'நாகர்கோவில்', 'NAGERCOIL ↑', 0x205b42, -Math.PI / 2)
+  sign(-31.145, rise + 4.8, 2.23, 4.24, 1.23, 'சந்தை சாலை', 'MARKET RD →', 0x205b42, -Math.PI / 2)
+  sign(-30.86, rise + 4.8, 0, 7.26, 1.43, 'குழித்துறை', 'KUZHITHURAI ↑', 0x205b42, Math.PI / 2)
 }
 function cathedral({ b, box, pole, p, sign }) {
   const [x, z, w, d, h] = church
@@ -153,6 +169,27 @@ function cathedral({ b, box, pole, p, sign }) {
     smoke = 0x484436
   box(x, h * 0.5, z, w, h, d, bone, 1)
   box(x, 10.59, z, w + 0.36, 0.35, d + 0.38, 0x755b48, 2)
+  // The pitched nave remains visible behind the bell tower.
+  for (const side of [-1, 1]) {
+    const peak = p(x, 15.45, z - 7)
+    b.layer = 1
+    if (side === 1) b.tri(peak, p(x - w / 2, 10.5, z - 7), p(x + w / 2, 10.5, z - 7), bone)
+    b.layer = 2
+    b.quad(
+      peak,
+      p(x, 15.45, z + 4),
+      p(x + side * (w / 2 + 0.28), 10.58, z + 4),
+      p(x + side * (w / 2 + 0.28), 10.58, z - 7),
+      smoke,
+    )
+    for (let i = -3; i <= 2; i++) {
+      const u = x + side * 5.48,
+        v = z + 1.73 * i
+      box(u, 6.96, v, 0.13, 3.26, 0.92, 0x374044, 8)
+      box(u + side * 0.06, 6.62, v, 0.08, 3.83, 0.107, ochre)
+      box(u, 4.01, v + 0.8, 0.53, 8.45, 0.31, bone, 1)
+    }
+  }
   const front = z + 4.6
   box(x, 9, front, 3.94, 18, 4.11, bone, 1)
   for (let i = 0; i < 4; i++) {
@@ -299,21 +336,76 @@ export function market(draw) {
         )
       }
   }
-  box(14, 0.015, -15, 8.5, 0.078, 30, 0x494b49, 7)
-  // The opening looks down onto a low paved island at street level.
-  b.layer = 3
-  b.tri(p(-13.8, 0.085, 5.26), p(0, 0.085, 18.85), p(13.8, 0.085, 5.26), 0xa78e6b)
-  b.layer = 0
-  for (const dir of [-1, 1]) {
-    quad([dir * 13.8, 0.11, 5.26], [dir * 13.45, 0.11, 5.26], [0, 0.11, 18.5], [0, 0.11, 18.85], white)
-    for (let i = 0; i < 6; i++) {
-      const u = dir * (9.55 - i * 1.2),
-        v = 6.8 + i * 1.25
-      b.cyl(...p(u, 0.09, v), 0.74, 0.51, 0.38, i % 2 === 1 ? 0x708041 : 0x556535, 7)
+  box(11, 0.015, -15, 8.5, 0.078, 30, 0x494b49, 7)
+  // Pave the market apron around the depot and both off-ramps.
+  for (const k of [-1, 1]) {
+    b.layer = 10
+    quad([k * 10, 0.062, 10.8], [k * 28, 0.062, 10.8], [k * 28, 0.062, 25], [k * 10, 0.062, 25], 0x967f6b)
+  }
+  // Fill the curved, off-centre well at street level, not on the deck.
+  for (let v = 5; v < split; v += 0.5) {
+    const point = (k, v, inset, y) => [forkEdges(v, k)[0] - k * inset, y, v]
+    b.layer = 0
+    quad(
+      point(-1, v, 0, 0.087),
+      point(1, v, 0, 0.087),
+      point(1, v + 0.5, 0, 0.087),
+      point(-1, v + 0.5, 0, 0.087),
+      v < 8 ? 0x85694f : 0x9e8159,
+    )
+    for (const k of [-1, 1])
+      quad(
+        point(k, v, 0, 0.14),
+        point(k, v, 0.25, 0.14),
+        point(k, v + 0.5, 0.25, 0.14),
+        point(k, v + 0.5, 0, 0.14),
+        white,
+      )
+  }
+  box(0, 0.094, 5.38, 32.1, 0.052, 0.22, white)
+  for (let i = 0; i < 3; i++) box(-5.7 + i * 2.3, 0.108, 10.9, 0.114, 0.022, 7.5, 0xc4bd99)
+  // Painted facias and corrugated roof sheets in the side-street blocks.
+  for (const [i, [x, z, w, d, h]] of shops.entries()) {
+    if (i % 3 !== 1) {
+      const col = [0x418e96, 0xb45b38, 0x526a68, 0x71a49e, 0x667985][i % 5]
+      box(x + 1.8, h + 0.97, z + 0.2, 4.56, 0.22, 7.94, col)
+      for (let j = 0; j < 9; j++) box(x - 0.32 + j * 0.53, h + 1.1, z + 0.2, 0.066, 0.055, 7.89, 0x94a7a1)
     }
   }
-  box(0, 0.093, 5.4, 27.3, 0.052, 0.2, white)
   shopRow(draw)
   cathedral(draw)
+  // Crossarms, insulators and three slack power lines on the service road.
+  for (const k of [-1, 1]) {
+    const z = (u) => k * 10.55 + bend(u)
+    for (let u = -54; u <= 54; u += 18) {
+      if ((k === 1 && Math.abs(u) < 31) || (k < 0 && u === -18)) continue
+      draw.pole(u, 0, z(u), 0.091, 10.7, steel)
+      box(u, 10.4, z(u), 0.13, 0.114, 2.21, steel)
+      for (const t of [-0.85, 0, 0.85]) draw.pole(u, 10.4, z(u) + t, 0.055, 0.41, white)
+    }
+    for (const [start, end] of k > 0
+      ? [
+          [-54, -36],
+          [36, 54],
+        ]
+      : [
+          [-54, -36],
+          [-36, 0],
+          [0, 18],
+          [18, 36],
+          [36, 54],
+        ]) {
+      for (const q of [-0.85, 0, 0.85])
+        for (let i = 0; i < 6; i++) {
+          const wire = (n, d) => [
+            start + ((end - start) * n) / 6,
+            10.81 - 0.91 * Math.sin((n * Math.PI) / 6) + d,
+            z(start) + ((z(end) - z(start)) * n) / 6 + q,
+          ]
+          b.layer = 0
+          quad(wire(i, 0), wire(i, 0.038), wire(i + 1, 0.038), wire(i + 1, 0), 0x343c40)
+        }
+    }
+  }
   spanMesh(draw)
 }

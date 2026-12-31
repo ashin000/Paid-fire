@@ -1,5 +1,5 @@
 import { junction } from './interchange.js'
-import { stops } from './roads.js'
+import { stops as coastalStops, hillStops } from './roads.js'
 import { weapons, MAX_HP, MAX_ARMOR } from './arsenal.js'
 import { ORIGIN, Friends, OnlineMatch, roomCode } from './online.js'
 import { $, icon, embers, map, compass, routeMap, routeStop } from './graphics.js'
@@ -453,15 +453,21 @@ function pause() {
   click('leave', lobby)
 }
 click('pause', pause)
-function roadGuide() {
+function roadGuide(hills = false) {
+  const stops = hills ? hillStops : coastalStops
+  const visit = hills && m.roam && !m.online && m.active
   dialog(
     'map',
-    'Coastal route',
-    '<canvas width="1024" height="1024" id="bigmap"></canvas><div id="mapGuide"><p>Marthandam to Kanniyakumari</p>' +
-      '<select id="routeChoice" aria-label="Highway stop">' +
+    hills ? 'Hill roads' : 'Coastal route',
+    '<canvas width="1024" height="1024" id="bigmap"></canvas><div id="mapGuide"><p>' +
+      (hills ? 'Select a mountain viewpoint' : 'Marthandam to Kanniyakumari') +
+      '</p>' +
+      '<select id="routeChoice" aria-label="Route stop">' +
       stops.map((s, i) => '<option value="' + i + '">' + (i + 1) + ' · ' + s.name + '</option>').join('') +
       '</select><p id="roadDistance"></p>' +
-      btn('pinRoad', 'Mark stop', true) +
+      (visit
+        ? btn('visitHill', 'Travel here', true) + btn('pinRoad', 'Mark stop')
+        : btn('pinRoad', 'Mark stop', true)) +
       btn('done', 'Back to map') +
       '</div>',
   )
@@ -470,14 +476,21 @@ function roadGuide() {
     full = $('bigmap')
   const pin = m.pin || m.me
   choice.value = String(stops.indexOf(stops.reduce((a, b) => (dist(a, pin) < dist(b, pin) ? a : b))))
+  if (visit) {
+    choice.value = '0'
+    click('visitHill', () => {
+      if (m.travel(+choice.value, true)) view.reset()
+      resume()
+    })
+  }
   function redraw() {
     const target = stops[+choice.value]
-    routeMap(full, target)
+    routeMap(full, target, hills)
     set($('roadDistance'), Math.round(dist(m.me, target)) + ' m away · game distance')
   }
   full.onclick = (e) => {
     const r = full.getBoundingClientRect()
-    const hit = routeStop((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)
+    const hit = routeStop((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, hills)
     if (hit) {
       choice.value = String(stops.indexOf(hit))
       redraw()
@@ -512,19 +525,30 @@ function aerialFrame() {
     fly = dist(p, junction) < 63
   const focus = fly ? junction : p
   const u = focus.x,
-    v = focus.z + (fly ? 3 : 0)
+    v = focus.z + (fly ? 14.8 : 0)
   const yaw = photoView === 0 ? Math.PI : 1.31 + ((photoView - 1) * Math.PI * 2) / 3
   const top = photoView === 0,
     d = top ? 0 : 43
   // Free Roam is paused. This camera never changes a shot, position or the server state.
   const framing = clamp((1.7 * innerHeight) / innerWidth, 1, 1.9)
+  if (fly && photoView === 1) {
+    view.draw(m, 0, {
+      x: focus.x + 61,
+      y: focus.y + 29.5,
+      z: focus.z + 5,
+      yaw: -1.535,
+      pitch: -0.323,
+      fov: 37 * framing,
+    })
+    return
+  }
   view.draw(m, 0, {
     x: u - Math.sin(yaw) * d,
-    y: focus.y + (top ? 78 * framing : 39 * framing),
+    y: focus.y + (top ? (fly ? 59 : 78) * framing : 39 * framing),
     z: v + Math.cos(yaw) * d,
     yaw,
     pitch: top ? -1.569 : -Math.atan2(34 * framing, d),
-    fov: top ? 57 : 54,
+    fov: top && fly ? 54 : 57,
   })
 }
 function mapDialog() {
@@ -536,7 +560,7 @@ function mapDialog() {
       '<div class="mapkey"><span>Weapons</span><span>Airdrops</span></div>' +
       (roam ? '' : '<p>Stay in the white ring. The dashed ring is the next zone.</p>') +
       '<p id="routeTip"></p>' +
-      '<div class="viewTools"><button id="highway">Road guide</button>' +
+      '<div class="viewTools"><button id="highway">Road guide</button><button id="passes">Hill roads</button>' +
       (m.roam && !m.online && m.active ? '<button id="airView">Aerial view</button>' : '') +
       '</div>' +
       (roam
@@ -547,7 +571,8 @@ function mapDialog() {
       '</div>',
   )
   if ($('travel')) click('travel', () => chooseSite(true))
-  click('highway', roadGuide)
+  click('highway', () => roadGuide())
+  click('passes', () => roadGuide(true))
   if ($('airView')) click('airView', aerial)
   const full = $('bigmap')
   function redraw() {

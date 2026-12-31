@@ -1,3 +1,5 @@
+import { towns, coast, frontier, lake, riverX, bays, wings } from './district.js'
+import { relief } from './relief.js'
 import { randomStream, TAU, dist, MAP_EDGE, shore, roads, places, houses, props, clamp } from './island.js'
 const icons = {
   pin: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0ZM9.5 10a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
@@ -139,21 +141,21 @@ function atlas() {
   c.fillRect(-MAP_EDGE, -MAP_EDGE, MAP_EDGE * 2, MAP_EDGE * 2)
   for (let z = -MAP_EDGE; z < MAP_EDGE; z += 2)
     for (let x = -MAP_EDGE; x < MAP_EDGE; x += 2) {
-      let s = shore(x, z)
+      const s = z < 330 ? coast(x, z) : shore(x, z)
       if (s < -9) continue
-      let f = Math.sin(x * 0.084) * Math.cos(z * 0.105) + Math.sin(z * 0.07) + Math.sin(x * 0.036 + z * 0.08)
+      const e = relief(x, z),
+        slope = relief(x - 3, z - 3) - e,
+        inside = frontier(x, z) >= 0
+      const base = 43 + 4 * Math.sin(x * 0.08 + z * 0.095) + 2 * Math.cos(z * 0.16) - Math.min(15, e * 0.52)
+      const light = clamp(base - 3 * slope + Math.min(21, e * 0.34), 22, 66)
       c.fillStyle =
         s < 0
           ? '#39a9aa'
           : s < 10
             ? '#d6bb75'
-            : f < -0.75
-              ? '#447755'
-              : f < 0.55
-                ? '#588757'
-                : f < 1.42
-                  ? '#698e51'
-                  : '#85984c'
+            : !inside
+              ? '#1e4147'
+              : 'hsl(' + Math.round(96 + Math.min(e, 38)) + ',30%,' + Math.round(light) + '%)'
       c.fillRect(x, z, 2, 2)
     }
   c.lineJoin = 'round'
@@ -164,6 +166,28 @@ function atlas() {
     c.lineWidth = 4
     c.stroke()
   }
+  // Keep the reservoir shape and deck location in step with the 3D models.
+  const { market, station, palace, bridge, falls, dam } = towns
+  c.fillStyle = '#359bbc'
+  c.beginPath()
+  lake.forEach(([x, z], i) => (i ? c.lineTo(dam.x + x, dam.z + z) : c.moveTo(dam.x + x, dam.z + z)))
+  c.closePath()
+  c.fill()
+  c.fillRect(falls.x - 20, falls.z - 16, 40, 30)
+  c.beginPath()
+  for (let z = -30; z <= 30; z += 2) c.lineTo(bridge.x + riverX(z), bridge.z + z)
+  c.lineWidth = 9
+  c.strokeStyle = '#359bbc'
+  c.stroke()
+  c.fillStyle = '#ead4af'
+  c.fillRect(bridge.x - 56, bridge.z - 2.5, 112, 5)
+  c.fillRect(dam.x - 40, dam.z - 2, 80, 4)
+  for (const [x, z, w, d] of wings) c.fillRect(palace.x + x - w / 2, palace.z + z - d / 2, w, d)
+  c.fillRect(station.x - 21, station.z - 14, 42, 7)
+  for (const u of bays) c.fillRect(station.x + u - 1.5, station.z - 7, 3, 10)
+  for (const k of [-1, 1]) c.fillRect(market.x + k * 18 - 5, market.z - 35, 10, 70)
+  c.fillStyle = '#61707b'
+  c.fillRect(market.x - 5, market.z - 39, 10, 78)
   for (let h of [...houses, ...props]) {
     if (['rock', 'crate', 'wall'].includes(h.kind)) continue
     c.fillStyle = h.kind ? '#547282' : '#f4d7ad'
@@ -251,15 +275,42 @@ export function map(canvas, m, big = false) {
     c.shadowBlur = 4
     c.shadowOffsetY = 2
     c.fillStyle = 'white'
-    c.font = '23px Cond'
     c.textAlign = 'center'
-    for (let t of places) {
-      const x =
-        t.z === 395 ? t.x * 2.88 : t.name === 'Suchindram' ? -117 : t.name === 'Marunthuvazh' ? 68 : t.x
-      c.lineWidth = 4
-      c.strokeStyle = '#062f39'
-      c.strokeText(t.name.toUpperCase(), x, t.z - 9)
-      c.fillText(t.name.toUpperCase(), x, t.z - 9)
+    const offset = {
+      Marthandam: [-41, 15],
+      Thuckalay: [-74, 0],
+      'Mathoor Thotti Palam': [32, -10],
+      'Thiruparappu Falls': [-12, -5],
+      'Pechiparai Dam': [0, 11],
+      'Padmanabhapuram Palace': [26, 7],
+      Nagercoil: [8, 5],
+      'Vadasery Bus Stand': [-8, 22],
+      Suchindram: [-45, 0],
+      Marunthuvazh: [33, 0],
+      'Rock Memorial': [91, 3],
+      'Kural Rock': [-83, 3],
+      Chinnamuttom: [13, 13],
+      Vattakottai: [17, -9],
+    }
+    for (const t of places) {
+      const [dx, dz] = offset[t.name] || [0, 0]
+      const x = t.x + dx,
+        z = t.z + dz - 9
+      const special = [
+        'Marthandam',
+        'Vadasery Bus Stand',
+        'Padmanabhapuram Palace',
+        'Mathoor Thotti Palam',
+        'Pechiparai Dam',
+        'Thiruparappu Falls',
+      ].includes(t.name)
+      c.font = (special ? 24 : 21) + 'px Cond'
+      c.fillStyle = special ? '#ffdf81' : '#f1faff'
+      c.lineWidth = 5
+      c.strokeStyle = '#0c2931'
+      const label = t.name.toUpperCase()
+      c.strokeText(label, x, z, 242)
+      c.fillText(label, x, z, 242)
     }
     c.shadowBlur = c.shadowOffsetY = 0
   }

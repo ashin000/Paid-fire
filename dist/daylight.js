@@ -1,3 +1,4 @@
+import { reserved } from './district.js'
 import { canopy } from './canopy.js'
 import { scanLibrary } from './surfaces.js'
 import * as T from './three.js'
@@ -33,7 +34,7 @@ function meadow(scene) {
       for (let j = 0; j < 90; j++) {
         const x = cx + (random() - 0.5) * 24,
           z = cz + (random() - 0.5) * 24
-        if (roadDist(x, z) < 3.5 || shore(x, z) < 13 || inside(x, z)) continue
+        if (reserved(x, z) || roadDist(x, z) < 3.5 || shore(x, z) < 13 || inside(x, z)) continue
         const y = height(x, z) - 0.058,
           h = 0.12 + random() * 0.27
         const col = new T.Color([0x708e32, 0x87ab42, 0x889d33, 0x97b143, 0xadb351][j % 5])
@@ -91,7 +92,14 @@ export function daylight(scene, renderer) {
   const scans = scanLibrary(renderer),
     pairs = []
   scene.traverse((obj) => {
-    if (!obj.isMesh || !obj.material.vertexColors || obj.material.transparent || !obj.material.fog) return
+    if (
+      obj.name === 'Flowing water' ||
+      !obj.isMesh ||
+      !obj.material.vertexColors ||
+      obj.material.transparent ||
+      !obj.material.fog
+    )
+      return
     const terrain = obj.name === 'ground'
 
     pairs.push([

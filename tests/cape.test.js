@@ -64,7 +64,7 @@ test('An identical bullet loses power when it travels beyond effective range', (
   assert.equal(hit(24), 16)
   assert(hit(3) > 0 && hit(3) < 16)
 })
-test('All ten landing combinations offer a visible gun and a reversible swap without free ammo', () => {
+test('Both descent speeds at every landing site offer a visible gun and a reversible swap without free ammo', () => {
   for (const fast of [false, true])
     for (let i = 0; i < landings.length; i++) {
       const m = new Match(true, () => {}, 46, i)
@@ -92,7 +92,7 @@ test('All ten landing combinations offer a visible gun and a reversible swap wit
       assert.equal(m.mags[1], 12)
     }
 })
-test('The coastal decks reach both islands and all 104 homes contain a weapon', () => {
+test('The coastal decks reach both islands and all homes contain a weapon', () => {
   assert(houses.length >= 104)
   const all = makeLoot(255)
   for (const h of houses) assert(all.some((s) => s.kind === 'gun' && inside(s.x, s.z) === h))

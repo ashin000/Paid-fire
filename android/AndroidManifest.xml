@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.ashin000.lastshore.kumari.cape" android:versionCode="20000" android:versionName="2.0.0">
+    package="io.ashin000.lastshore.kumari.ghats" android:versionCode="30000" android:versionName="3.0.0">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>

@@ -252,7 +252,7 @@ export class Arena {
       // WebSockets deliver every frame in order. Broadcast a weapon exchange
       // once, even late in a match with dozens of looted caches.
       if (s.dirty) {
-        changes.push([i, round(s.x), round(s.z), s.gunId, s.mag])
+        changes.push([i, round(s.x), round(s.z), s.gunId, s.mag, round(s.y)])
         s.dirty = false
       }
     })

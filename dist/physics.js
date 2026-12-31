@@ -6,14 +6,14 @@ export const GRAVITY = 9.81
 export const JUMP_SPEED = Math.sqrt(2 * GRAVITY * 1.05)
 
 export function move(p, vx, vz, dt) {
-  const h = height(p.x, p.z)
+  const h = height(p.x, p.z, p.y)
   const onGround = p.y - h < 0.055 && p.vy <= 0
   const speed = Math.hypot(vx, vz)
   let grip = 1
   if (onGround) {
     grip = shore(p.x, p.z) < 10 ? 0.63 : roadDist(p.x, p.z) < 3 ? 1 : 0.87
     if (speed) {
-      const grade = (height(p.x + (vx / speed) * 0.55, p.z + (vz / speed) * 0.55) - h) / 0.55
+      const grade = (height(p.x + (vx / speed) * 0.55, p.z + (vz / speed) * 0.55, p.y) - h) / 0.55
       const factor = clamp(1 - grade * 0.47, 0.55, 1.16)
       vx *= factor
       vz *= factor
@@ -35,7 +35,7 @@ export function move(p, vx, vz, dt) {
   if (Math.abs(p.z - z) < 1e-8) p.vz = 0
   p.y += p.vy * dt - 0.5 * GRAVITY * dt * dt
   p.vy -= GRAVITY * dt
-  const end = height(p.x, p.z)
+  const end = height(p.x, p.z, p.y)
   if (p.y <= end || (onGround && p.y < end + 0.25)) {
     p.y = end
     p.vy = 0

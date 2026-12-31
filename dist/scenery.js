@@ -1,7 +1,9 @@
+import { landmarks } from './landmarks.js'
+import { reserved, coastLine, coast } from './district.js'
 import { cape } from './cape.js'
 import * as T from './three.js'
 import {
-  height as ground,
+  groundHeight as ground,
   shore,
   mix,
   clamp,
@@ -123,7 +125,7 @@ function terrain(scene) {
         for (let i = 0; i <= n; i++) {
           let x = (i + n * tile) * step,
             z = (j + n * row) * step,
-            s = shore(x, z),
+            s = z > 330 ? shore(x, z) : coast(x, z),
             h = ground(x, z)
           if (z > 348 && Math.hypot(Math.abs(x) - 38, z - 395) > 19) h = -2
           let col = color(landColor(x, z, h, s))
@@ -152,6 +154,14 @@ function terrain(scene) {
       scene.add(floor)
     }
 }
+// Interpolate the coastal trace per vertex, then add the same small ripples as the physics surface.
+const waterline = coastLine
+  .slice(1)
+  .map(([x, z], i) => {
+    const [a, b] = coastLine[i]
+    return 'edge+=' + Number(z - b).toFixed(1) + '*clamp((w.x-(' + a + '.))/' + (x - a) + '.,0.,1.);'
+  })
+  .join('\n')
 function atmosphere(scene) {
   scene.background = new T.Color(0xffeabb)
   scene.fog = new T.FogExp2(0xbce5e0, 0.00525)
@@ -207,14 +217,16 @@ void main(){
     new T.PlaneGeometry(1750, 1750, 192, 192),
     new T.ShaderMaterial({
       uniforms: { time: { value: 0 }, dusk: { value: 0 }, rain: { value: 0 } },
-      vertexShader: `varying vec3 w;uniform float time,rain;void main(){
+      vertexShader: `varying vec3 w;varying float edge;uniform float time,rain;void main(){
       w=(modelMatrix*vec4(position,1.)).xyz;
+      edge=${coastLine[0][1]}.;
+      ${waterline}
       float swell=sin(w.x*.22+w.z*.18+time*1.5)+.6*cos(w.z*.26-time*1.14);
       w.y+=swell*(.16+.38*rain)*smoothstep(310.,378.,length(w.xz));
       gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-      fragmentShader: `varying vec3 w;uniform float time,dusk,rain;
+      fragmentShader: `varying vec3 w;varying float edge;uniform float time,dusk,rain;
    void main(){
-     float coast=length(vec2(w.x/max(.35,1.105-.00144*max(0.,w.z)),w.z))-352.-6.*sin(w.x*.045)*cos(w.z*.047)-4.*sin(w.x*.023);
+     float coast=w.z-edge-2.2*sin(w.x*.087)*cos(w.z*.093)-1.6*sin(w.x*.21);
      coast=min(coast,length(vec2(abs(w.x)-38.,w.z-395.))-19.);
      float k=sin(w.z*2.1+sin(w.x*.51+time)+time*1.5)+sin(w.x*.7+sin(w.z*1.6-time));
      vec3 c=mix(vec3(.15,.833,.79),vec3(.025,.48,.66),smoothstep(0.,48.,coast+k));
@@ -268,7 +280,7 @@ void main(){
     }
   }
 }
-export function scenery(scene) {
+export function scenery(scene, gl = false) {
   const sky = atmosphere(scene)
   terrain(scene)
   // Group fixed geometry by world tile so a handset only submits visible districts.
@@ -458,7 +470,7 @@ export function scenery(scene) {
   for (let i = 0; i < 4600; i++) {
     let x = range(-370, 345),
       z = range(-370, 345)
-    if (shore(x, z) < 14 || roadDist(x, z) < 3.4) continue
+    if (reserved(x, z) || shore(x, z) < 14 || roadDist(x, z) < 3.4) continue
     const y = ground(x, z) - 0.1,
       h = range(0.25, 0.62),
       col = i % 7 === 0 ? 0xfbe173 : i % 2 ? 0xb8c83e : 0x73972f
@@ -482,6 +494,7 @@ export function scenery(scene) {
       z = r * sin(a),
       h = range(12, 53),
       w = range(18, 63)
+    if (z > -140) continue
     b.rock(x, -7, z, w, h, w * 0.9, 0x657480, a)
     b.rock(x, 1, z, w * 0.82, h * 0.91, w * 0.84, 0x648756, a)
   }
@@ -491,11 +504,13 @@ export function scenery(scene) {
       r = range(424, 469),
       x = r * cos(a),
       z = r * sin(a)
+    if (coast(x, z) > -8) continue
     b.cyl(x, -0.33, z, 1.07, 1.57, 1.41, 0x904e2e, 6)
     b.box(x, 4.1, z, 0.14, 6, 0.14, ink)
     b.tri([x, 7, z], [x, 1.6, z], [x + 3.3, 1.6, z + 1.8], ivory)
     b.tri([x - 0.28, 6.48, z], [x - 0.28, 1.84, z], [x - 2.67, 1.84, z - 1.5], roof)
   }
+  const flow = landmarks(scene, at, gl)
   cape(at(0, 395))
   for (const tile of [b, ...tiles.values()]) {
     const mesh = tile.mesh()
@@ -519,6 +534,7 @@ export function scenery(scene) {
   scene.add(sunShadows)
   return (time, cam, zone, weather) => {
     sky(time, cam, zone, weather)
+    flow(time)
     wind.forEach((t, i) => (t.rotation.z = time * 0.49 + i * 0.93))
   }
 }

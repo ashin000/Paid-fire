@@ -117,35 +117,38 @@ document.addEventListener('fullscreenchange', () => {
   resize()
 })
 let landing = 0
-click('landing', () => {
+click('landing', () => chooseSite(false))
+function chooseSite(travel) {
   dialog(
     'landingMenu',
-    'Choose a drop site',
-    '<p>Choose your starting point for Solo Royale or Free Roam.</p>' +
+    travel ? 'Travel around Kumari' : 'Choose a drop site',
+    '<div class="siteGrid">' +
       landings
-        .map(({ name }, i) =>
-          btn(
-            'site' + i,
-            name + ' · ' + ['Sea bridge', 'City streets', 'Fort gates', 'Wind farm', 'Harbour'][i],
-            i === landing,
-          ),
+        .map(({ name, detail }, i) =>
+          btn('site' + i, '<span>' + name + '</span><small>' + detail + '</small>', !travel && i === landing),
         )
-        .join(''),
+        .join('') +
+      '</div>',
   )
   landings.forEach(({ name }, i) =>
     click('site' + i, () => {
+      if (travel) {
+        if (m?.travel(i)) view.reset()
+        resume()
+        return
+      }
       landing = i
       set(q('#landing span'), name)
       closeDialog()
     }),
   )
-})
+}
 function choose(free) {
   roam = free
   $('roam').setAttribute('aria-pressed', String(free))
   $('royale').setAttribute('aria-pressed', String(!free))
   $('countText').textContent = free ? 'No enemies' : '1 + 49 bots'
-  q('#play span').textContent = free ? 'Explore island' : 'Start match'
+  q('#play span').textContent = free ? 'Explore Kumari' : 'Start match'
 }
 click('roam', () => choose(true))
 click('royale', () => choose(false))
@@ -166,7 +169,7 @@ function dialog(id, title, html) {
 function closeDialog() {
   if (page === 'room' || page === 'friends') friends.close()
   if (m?.result) return
-  if (page === 'pause' || page === 'map') return resume()
+  if (page === 'pause' || page === 'map' || (page === 'landingMenu' && m?.roam)) return resume()
   if (m) return pause()
   $('modal').hidden = true
   page = ''
@@ -224,7 +227,7 @@ function openFriends(code = '', error = '') {
         ? '2–50 players. Bots fill open spots for a 50-player battle.'
         : mode === 'versus'
           ? '2–50 players. Friends only. Last player standing wins.'
-          : '2–6 friends vs 10 bots. Fight together to clear the island.'
+          : '2–6 friends vs 10 bots. Fight together to clear the district.'
   }
   click('royaleRoom', () => select('royale'))
   select(preferred)
@@ -322,7 +325,7 @@ function help() {
       row('Loot gun', 'Tap the weapon card') +
       row('Switch guns', 'Tap ammo panel') +
       row('Heal / Reload', 'Medkit / Circle button') +
-      row('View island', 'Tap the map')
+      row('View district', 'Tap the map')
     : row('Move / Sprint', 'WASD / Shift') +
       row('Look', 'Mouse or drag · Arrows') +
       row('Crouch / Prone', 'C / Z') +
@@ -336,11 +339,12 @@ function help() {
   dialog(
     'help',
     'How to play',
-    '<p><b>Solo Royale</b> pits you against 49 bots. Stay inside the white circle and survive. The dotted ring marks the next safe zone. Red dots show nearby threats.</p><p><b>Free Roam</b> lets you explore without enemies or a time limit.</p><p><b>Play with friends</b> supports up to 50 players in Royale or Versus. Invite by link or code. Co-op supports 2–6 friends. Online matches continue while you open the menu.</p><h3>' +
+    '<p><b>Solo Royale</b> pits you against 49 bots. Stay inside the white circle and survive. The dotted ring marks the next safe zone. Red dots show nearby threats.</p><p><b>Free Roam</b> lets you explore without enemies or a time limit. After landing, open the map and choose Travel to a landmark to visit another site.</p><p><b>Play with friends</b> supports up to 50 players in Royale or Versus. Invite by link or code. Co-op supports 2–6 friends. Online matches continue while you open the menu.</p><h3>' +
       (touch ? 'Touch controls' : 'Desktop controls') +
       '</h3>' +
       tips +
       '<h3>Supplies</h3><p>Tap a weapon card to trade your primary gun. Find two different new guns for 60 bonus XP per battle. Gold diamonds mark Monsoon airdrops. Other crates collect automatically. The pistol has unlimited spare ammo.</p><p style="color:#46ceff">Blue · Armor</p><p style="color:#58eda8">Green · Medkit</p><p style="color:#ffca49">Gold · Primary ammo</p><p style="color:#c991ff">Purple · Damage +10%</p>' +
+      '<h3>Terrain</h3><p>District distances and elevations are compressed. Terrain Tiles by Mapzen via AWS Open Data. SRTM and GMTED2010 courtesy of the U.S. Geological Survey. ETOPO1 by NOAA.</p>' +
       btn('done', 'Got it', true),
   )
   click('done', closeDialog)
@@ -452,9 +456,11 @@ function mapDialog() {
       (roam
         ? ''
         : '<p class="challenge">Find 2 new guns · ' + Math.min(2, discoveries()) + '/2 · +60 XP</p>') +
-      btn('done', 'Resume', true) +
+      (m.roam && !m.online && m.active ? btn('travel', 'Travel to a landmark', true) : '') +
+      btn('done', 'Resume', !m.roam) +
       '</div>',
   )
+  if ($('travel')) click('travel', () => chooseSite(true))
   const full = $('bigmap')
   function redraw() {
     map(full, m, true)
@@ -491,7 +497,7 @@ function finished() {
     '<p>' +
       (res.win
         ? m.coop
-          ? 'Your squad cleared the island.'
+          ? 'Your squad cleared the district.'
           : 'You’re the last survivor on Kanyakumari.'
         : 'Taken out by ' + safe(res.by)) +
       '</p><div class="summary">' +
@@ -539,7 +545,7 @@ async function start(game) {
   if (loading) return
   loading = true
   $('play').disabled = true
-  q('#play span').textContent = 'Loading island…'
+  q('#play span').textContent = 'Loading Kumari…'
   $('notice').hidden = true
   enableSound()
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))

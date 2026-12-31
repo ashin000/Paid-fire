@@ -54,7 +54,7 @@ const starts = [
   [-82, 60],
   [7, -108],
   [0, 265],
-  [-38, 306],
+  [-38, 302],
   [56, 290],
   [0, 381],
   [111, 242],
@@ -69,13 +69,13 @@ const starts = [
   [280, -121],
   [215, -201],
   [106, -212],
-  [-10, -231],
-  [-87, -193],
-  [-169, -222],
-  [-217, -83],
+  [-137, -295],
+  [-219, -221],
+  [-185, -134],
+  [-146, -34],
   [-321, 0],
   [-278, 53],
-  [-246, 104],
+  [-284, -124],
   [-123, 134],
   [-154, 230],
   [-78, 182],
@@ -83,10 +83,10 @@ const starts = [
   [51, 170],
   [114, 113],
   [12, -154],
-  [-159, -103],
+  [-237, -149],
   [-169, 43],
   [-230, -19],
-  [307, -44],
+  [-298, -164],
 ]
 function actor(x, z, id) {
   const p = openPoint(x, z)
@@ -127,6 +127,7 @@ export class Match {
     this.time = 0
     this.groundTime = 0
     const site = landings[landing] || landings[0]
+    this.landingPitch = site.pitch
     this.me = actor(site.x, site.z, 0)
     this.me.y += 33
     this.descent = true
@@ -175,6 +176,31 @@ export class Match {
     this.cam = { range: 7, fov: 64 }
     this.camera(0, true)
   }
+  travel(index) {
+    const site = landings[index]
+    if (!this.roam || this.online || !site || !this.active) return false
+    const { x, z, angle, pitch } = site
+    Object.assign(this.me, {
+      x,
+      z,
+      y: height(x, z),
+      yaw: angle,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      run: 0,
+      stepX: 0,
+      stepY: 0,
+      stepZ: 0,
+    })
+    this.angle = angle
+    this.zoom = false
+    this.pitch = pitch
+    this.pin = null
+    this.camera(0, true)
+    this.notify(site.name)
+    return true
+  }
   get weapon() {
     return weapons[this.gun ? 1 : this.me.primary]
   }
@@ -221,7 +247,7 @@ export class Match {
       p.stance = 0
       return
     }
-    if (key === 'jump' && !this.heal && p.vy === 0 && p.y - height(p.x, p.z) < 0.04) p.vy = JUMP_SPEED
+    if (key === 'jump' && !this.heal && p.vy === 0 && p.y - height(p.x, p.z, p.y) < 0.04) p.vy = JUMP_SPEED
     if (key === 'aim') this.zoom = !this.zoom
     if (['switch', '1', '2'].includes(key)) {
       let dest = key === 'switch' ? 1 - this.gun : Number(key) - 1
@@ -491,7 +517,7 @@ export class Match {
           )
         p.y = height(p.x, p.z)
         this.descent = false
-        this.pitch = -0.082
+        this.pitch = this.landingPitch
         this.events('land')
         this.camera(0, true)
       }

@@ -1,8 +1,8 @@
-# Last Shore Cape
+# Last Shore Ghats
 
 [Play Last Shore online](https://last-shore.ashinravindran4.workers.dev/) · [Download Android builds](https://github.com/ashin000/Paid-fire/releases)
 
-An original third-person island game for Android and browsers. Pick a solo game or invite friends to a shared match.
+An original third-person battle royale and exploration game for Android and browsers. Pick a solo game or invite friends to a shared match.
 
 ![Original cover illustration for Last Shore](dist/kumari.png)
 
@@ -22,9 +22,9 @@ Open [localhost on port 5173](http://localhost:5173) in a browser. The game uses
 
 [Android APK runs](https://github.com/ashin000/Paid-fire/actions/workflows/android.yml) · [Download a published preview](https://github.com/ashin000/Paid-fire/releases)
 
-The **Android APK** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Cape** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
+The **Android APK** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Ghats** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
 
-**Last Shore Cape 2.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Cape preview, which erases that preview’s local progress. The only Android permission is internet access. Both solo modes work offline, including all surface textures.
+**Last Shore Ghats 3.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Cape, Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Ghats preview, which erases that preview’s local progress. The only Android permission is internet access. Both solo modes work offline, including all surface textures.
 
 ## Character and camera
 
@@ -62,16 +62,41 @@ The verified APK is written to `build/LastShore.apk`.
 3. Tap **Create room** and share the invite or six-character code. Invite links open the browser game. In the APK, paste the link or code into the join field.
 4. Once everyone joins, the host taps **Start match**. Online games continue while the menu is open. Use **Back to room** after a round to play again.
 
-Use Cape 2.0 or the current browser game for all players. Older APKs still support solo play. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
+Use Ghats 3.0 or the current browser game for all players. Older APKs still support solo play. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
 
 The room server runs at `last-shore.ashinravindran4.workers.dev`. Each room uses a Cloudflare Durable Object. The server controls movement limits, loot, damage and the storm, and clients interpolate poses. Messages carry call signs and gameplay inputs. The app has no account system or chat.
 
 ## Solo modes
 
 - **Solo Royale** drops you onto the cape with 49 bots. Watch the white ring on the map and move toward the dotted next zone before the storm closes. The last survivor wins.
-- **Free Roam** removes the storm, time limit and enemies. Try the guns in the 104 houses and cross the sea bridge to the memorial and Kural Rock.
+- **Free Roam** removes the storm, time limit and enemies. Try the guns in the 156 houses and cross the sea bridge to the memorial and Kural Rock.
 
-Use the pin beside the player count to select Cape Comorin, Nagercoil, Vattakottai, Muppandal or Colachel before starting a solo game. The fictional terrain compresses Kanyakumari landmarks for gameplay. The offshore book and quill are original artwork. Tap land on the map to pin a destination. Tap the sea to clear it.
+Use the pin beside the player count to choose one of 12 drop sites before starting a solo game. Tap land on the map to pin a destination. Tap the sea to clear it.
+
+### Touring the district
+
+In **Free Roam**, land first and tap the mini-map → **Travel to a landmark**. On desktop, press **M** to open the map. Travel keeps weapons, supplies and elapsed time. Competitive and online games have no teleport action.
+
+| Drop | What to explore |
+| --- | --- |
+| Marthandam | Shopfronts and a divided street under the flyover |
+| Vadasery Bus Stand | Six bus bays and bilingual destination boards |
+| Padmanabhapuram Palace | Tiled roofs, timber screens and a walk-through courtyard |
+| Mathoor Thotti Palam | Riverbank below the aqueduct |
+| Mathoor Walkway | The upper pedestrian path beside the water channel |
+| Thiruparappu Falls | Cascades, rocks and a shallow pool |
+| Pechiparai Dam | Approach over the spillways and reservoir overlook |
+| Cape Comorin, Nagercoil, Vattakottai, Muppandal and Colachel | Sea bridge, city streets, fort, wind farm and harbour |
+
+The district is compressed to fit a short round. The terrain uses a resampled elevation grid with an original coastline, road layout, buildings and landmark models. Landmark proportions and locations are approximate. There is no satellite imagery or navigational map. The offshore book and quill are original artwork.
+
+### Terrain and lettering credits
+
+[Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) by Mapzen was accessed on 31 December 2026 via AWS Open Data. Global SRTM and GMTED2010 terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data from the U.S. National Oceanic and Atmospheric Administration. See [Tilezen source credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). The [district handbook](https://cdn.s3waas.gov.in/s38fe0093bb30d6f8c31474bd0764e6ac0/uploads/2026/01/17677062261340.pdf) informed the district outline.
+
+To rebuild the bundled relief grid, download [N08E077.hgt.gz](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N08/N08E077.hgt.gz) and run `python3 tools/build-relief.py N08E077.hgt.gz`. The game does not contact a map service.
+
+Route signs use a subset of Noto Sans Tamil Bold under the [SIL Open Font License](dist/noto-tamil-LICENSE.txt).
 
 Both modes use the same 3D terrain. Play in landscape on a phone for more space. Use Settings to change sensitivity, aim assist, resolution or sound. The first screen includes a controls guide and an editable player profile. Completed match statistics, XP and preferences are stored in the browser.
 
@@ -115,6 +140,7 @@ Run `npm test` to check gameplay, the match outcome, asset loading, scene geomet
 
 | Module | Purpose |
 | --- | --- |
+| `district.js`, `relief.js`, `landmarks.js` | Elevations, site footprints, water and landmark geometry |
 | `island.js` | Terrain, buildings, collisions, sight lines and route planning |
 | `arsenal.js`, `cape.js` | Weapon balance, supply caches and coastal landmarks |
 | `match.js` | Bot decisions, safe zones, weapons, pickups and the player camera |

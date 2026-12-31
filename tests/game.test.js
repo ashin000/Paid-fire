@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Match } from '../dist/match.js'
-import { houses, dist, height, blocked, sees, face, shore, openPoint } from '../dist/island.js'
+import { houses, dist, height, blocked, sees, face, shore, openPoint, route } from '../dist/island.js'
 import * as T from '../dist/three.js'
 import { scenery } from '../dist/scenery.js'
 function advance(m, time, input = {}) {
@@ -82,17 +82,28 @@ test('A survivor can win a complete seeded match with actual movement and weapon
   let wins = 0
   for (let seed = 0; seed < 6 && !wins; seed++) {
     let m = new Match(false, () => {}, seed)
+    // Use the same route planner as opponents to walk around buildings.
+    // All motion and shots still pass through the normal player controls.
+    let path = []
     for (let i = 0; i < 30 * 260 && !m.result; i++) {
       let p = m.me,
         bot = m.actors
           .slice(1)
           .filter((a) => a.alive && dist(p, a) < 110 && sees(p, a))
           .sort((a, b) => dist(p, a) - dist(p, b))[0]
-      let goal = bot || m.zone
-      m.angle = face(p, goal)
+      const moving = !m.descent && dist(p, m.zone) > m.zone.r * 0.6
+      if (moving && i % 15 === 0) path = route(p, m.zone)
+      while (path.length && dist(p, path[0]) < 0.3) path.shift()
+      const heading = face(p, path[0] || m.zone)
+      m.angle = bot ? face(p, bot) : heading
       m.pitch = bot ? Math.atan2(bot.y - p.y - 0.18, dist(p, bot)) : -0.1
       if (p.hp < 100 && m.kits) m.action('heal')
-      m.tick(1 / 30, { fire: !!bot, z: !bot && dist(p, m.zone) > m.zone.r * 0.66 ? 1 : 0 })
+      m.tick(1 / 30, {
+        fire: !!bot,
+        sprint: moving,
+        x: moving ? Math.sin(heading - m.angle) : 0,
+        z: moving ? Math.cos(heading - m.angle) : 0,
+      })
       assert(shore(p.x, p.z) > 0)
     }
     if (m.result?.win) {

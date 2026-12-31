@@ -115,8 +115,8 @@ export class OnlineMatch extends Match {
     const [a, b, reserve, kits, boost, zoom, shots, hits, found] = packet.inventory[this.slot]
     Object.assign(this, { mags: [a, b], reserve, kits, boost, zoom, shots, hits })
     this.found = new Set(found)
-    for (const [i, x, z, id, mag] of packet.changes) {
-      if (!this.loot[i]) this.loot[i] = { x, z, y: height(x, z), taken: false }
+    for (const [i, x, z, id, mag, y] of packet.changes) {
+      if (!this.loot[i]) this.loot[i] = { x, z, y: y ?? height(x, z), taken: false }
       const s = this.loot[i]
       if (s.gunId !== id || s.mag !== mag || s.air) Object.assign(s, arm(id, mag), { air: false })
     }
@@ -200,7 +200,7 @@ export class Friends {
       '/rooms/' +
       (code || 'new') +
       '?' +
-      new URLSearchParams({ name, mode, v: '2' })
+      new URLSearchParams({ name, mode, v: '3' })
     const ws = (this.ws = new WebSocket(url))
     const fail = (message) => {
       if (this.ws === ws) {

@@ -1,9 +1,9 @@
 {
   "name": "last-shore",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "A self-contained 3D island royale and free roam game for touch and desktop.",
+  "description": "A self-contained 3D coastal battle royale and free roam game for touch and desktop.",
   "scripts": {
     "start": "node serve.mjs",
     "dev": "node serve.mjs",

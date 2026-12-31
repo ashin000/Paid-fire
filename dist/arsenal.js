@@ -122,7 +122,7 @@ export function nearbyGun(m) {
 }
 export function dropGun(world, p, mag) {
   const slot = arm(p.primary, mag)
-  world.loot.push({ ...slot, x: p.x, y: height(p.x, p.z), z: p.z, dirty: true, taken: false })
+  world.loot.push({ ...slot, x: p.x, y: height(p.x, p.z, p.y), z: p.z, dirty: true, taken: false })
 }
 
 // Initial stock is sent once in the room start message. Subsequent swaps

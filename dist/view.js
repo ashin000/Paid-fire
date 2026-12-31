@@ -172,7 +172,7 @@ function person(parent, id, contact) {
     tip,
     update(a, m, dt, fx) {
       let fall = !id && m.descent,
-        floor = height(a.x, a.z)
+        floor = height(a.x, a.z, a.y)
       body.visible = a.alive && !!(id || m.cam.range > 0.96) && (!id || dist(a, m.me) < 135)
       shadow.visible = a.alive && !fall && body.visible
       if (!body.visible) return
@@ -214,7 +214,7 @@ function person(parent, id, contact) {
       const breath = Math.sin(m.time * 2.7 + id) * 0.012 * (1 - r)
       shadow.scale.setScalar(clamp(1 + (a.y - floor) * 0.22, 1, 1.35))
       shadow.material.opacity = clamp((contact ? 0.49 : 0.2) - (a.y - floor) * 0.27, 0.012, 0.49)
-      shadow.rotation.y = -(height(a.x + 0.24, a.z) - height(a.x - 0.24, a.z)) / 0.48
+      shadow.rotation.y = -(height(a.x + 0.24, a.z, a.y) - height(a.x - 0.24, a.z, a.y)) / 0.48
       pivot.position.set(sway * r * 0.027, (Math.abs(stride) * 0.07 - 0.04) * r - compression, 0)
       pivot.rotation.z = -lean * 0.115 * r
       const prone = crawling(a),
@@ -324,7 +324,7 @@ export class View {
       : new SoftwareRenderer(canvas)
     this.scene = new T.Scene()
     this.camera = new T.PerspectiveCamera(62, 1, 0.048, 575)
-    this.land = scenery(this.scene)
+    this.land = scenery(this.scene, !!gl)
     const contact = gl ? shadowRamp() : null
     this.players = Array.from({ length: CAPACITY }, (_, i) => person(this.scene, i, contact))
     for (const p of this.players) p.classic = [...p.body.children]

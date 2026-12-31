@@ -1571,9 +1571,69 @@ body {
   }
 }
 
-#modal.sites #panel button {
-  height: clamp(36px, 10vh, 52px);
-  margin-top: 5px;
+#landing {
+  min-width: 0;
+  max-width: 70%;
+}
+#landing span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta > span {
+  flex-shrink: 0;
+}
+#modal.sites section {
+  width: min(94vw, 850px);
+  padding: clamp(9px, 2.8vh, 26px);
+}
+.siteGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(4px, 1.4vh, 13px);
+}
+#modal.sites .siteGrid button {
+  display: flex;
+  align-items: start;
+  justify-content: center;
+  flex-direction: column;
+  height: clamp(51px, 15vh, 85px);
+  margin: 0;
+  text-align: left;
+  padding: 0 clamp(6px, 1.45vw, 18px);
+  font-size: clamp(15px, 2.3vw, 22px);
+  line-height: 1.02;
+  letter-spacing: 0.015em;
+  gap: 0.27em;
+}
+#modal.sites .siteGrid small {
+  font: 600 clamp(10px, 1.45vw, 14px) Barlow;
+  opacity: 0.84;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+#modal.sites .secondary small {
+  color: #94dfec;
+}
+#modal.sites .secondary:hover {
+  background: #25556b;
+}
+#modal.sites .siteGrid .cta {
+  transform: none;
+}
+#panel #mapGuide #travel {
+  margin: 0;
+  height: clamp(35px, 11vh, 54px);
+  font-size: clamp(16px, 4.5vh, 21px);
+}
+@media (orientation: portrait) {
+  #modal.sites .siteGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+  #modal.sites .siteGrid button {
+    height: clamp(62px, 11vh, 92px);
+    font-size: clamp(15px, 4.3vw, 20px);
+  }
 }
 #modal.sites .modalHead {
   margin-bottom: 10px;

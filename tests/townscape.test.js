@@ -116,3 +116,20 @@ test('A six-person co-op team can spawn together at each of the 24 landing sites
     }
   }
 })
+test('Walk from outside through all four entrances of each island house', () => {
+  for (const o of houses)
+    for (const [u, v] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const x = o.x + u * (o.w / 2 + 1.38),
+        z = o.z + v * (o.d / 2 + 1.38)
+      const p = { x, z, y: height(x, z), vx: 0, vz: 0, vy: 0 }
+      const path = 'From ' + x + ', ' + z + ' to house ' + o.x + ', ' + o.z
+      assert(!blocked(x, z, 0.38, p.y), path)
+      for (let i = 0; i < 240 && dist(p, o) > 0.46; i++) move(p, -u * 3, -v * 3, 1 / 60)
+      assert(dist(p, o) < 0.52, path)
+    }
+})

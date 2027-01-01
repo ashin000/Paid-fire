@@ -506,12 +506,20 @@ for (let house of houses) {
   solid(x, z, w + 1, d + 1, y + 3.82, y + top)
 }
 solid(26, -106, 5.8, 5.8, 0, height(26, -106) + 26)
+// Keep a full approach lane outside each doorway. A rock can be clear of
+// the footprint and still block an entire entrance once the player has volume.
+function coversEntrance(o, x, z, w, d) {
+  const dx = Math.abs(x - o.x) - w / 2,
+    dz = Math.abs(z - o.z) - d / 2
+  return (dx < 1.56 && dz < o.d / 2 + 2.08) || (dz < 1.56 && dx < o.w / 2 + 2.08)
+}
 function prop(kind, x, z, w, d, h, c = 0) {
   if (
     reservedLot(x, z, Math.max(w, d) / 2) ||
     reserved(x, z, Math.max(w, d) / 2 + 1) ||
     shore(x, z) < 1 ||
     roadDist(x, z) < 3.5 + Math.hypot(w, d) * 0.5 ||
+    houses.some((o) => coversEntrance(o, x, z, w, d)) ||
     [...houses, ...civicSites].some(
       (h) => Math.abs(x - h.x) < (w + h.w) / 2 && Math.abs(z - h.z) < (d + h.d) / 2,
     )
@@ -765,7 +773,7 @@ export const streetCover = [
   [-130, -27, 4.1, 2.24, 2.93, 'kiosk', 2],
   [93, 229, 4.38, 1.95, 2.05, 'truck', 2],
   [119, 231, 4.1, 2.24, 2.93, 'kiosk', 4],
-  [-148, 215, 4.1, 2.24, 2.93, 'kiosk', 0],
+  [-148, 211, 4.1, 2.24, 2.93, 'kiosk', 0],
   [-143, 208, 4.38, 1.95, 2.05, 'truck', 1],
   [-24, 136, 3.02, 1.4, 1.96, 'taxi', 0],
   [-9, 134, 4.1, 2.24, 2.93, 'kiosk', 1],

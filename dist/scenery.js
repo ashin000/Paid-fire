@@ -417,6 +417,31 @@ export function* buildScenery(scene, gl = false) {
       b.box(X, y + 2.53, z, 0.48, 0.18, 3.35, trim)
       b.box(x, y + 3.67, Z, w + 0.6, 0.18, 0.42, ivory)
     }
+    // Use the same floor elevation as the collision model. Inset panels leave
+    // all four doorways open and are thin enough to stay within the jambs.
+    b.layer = style === 'tiled' ? 4 : 10
+    b.box(x, y - 0.049, z, w - 0.08, 0.18, d - 0.08, style === 'tiled' ? 0xa17855 : 0xbeb7a7)
+    for (const k of [-1, 1]) {
+      const windowX = x + k * (w / 4 + 0.7)
+      const pane = (w - 2.8) / 2 - 0.64
+      for (const j of [-1, 1]) {
+        const Z = z + d * 0.5 * j
+        b.layer = 8
+        b.box(windowX, y + 1.94, Z, pane, 1.46, 0.337, 0x324957)
+        b.layer = 1
+        b.box(windowX, y + 1.17, Z, pane + 0.23, 0.105, 0.54, ivory)
+        b.box(windowX, y + 2.72, Z, pane + 0.31, 0.11, 0.57, trim)
+        b.box(windowX, y + 1.94, Z, 0.076, 1.47, 0.382, ivory)
+      }
+      b.layer = 4
+      b.box(x + k * (w / 2 - 0.164), y + 2.12, z + k * (d / 4 + 0.72), 0.063, 1.28, 1.42, trim)
+      b.layer = 0
+      b.box(x + k * (w / 2 - 0.2), y + 2.12, z + k * (d / 4 + 0.72), 0.025, 1.12, 1.26, wall)
+    }
+    b.layer = 0
+    b.box(x, y + 3.676, z, 1.82, 0.124, 0.38, trim)
+    b.box(x, y + 3.606, z, 1.69, 0.048, 0.27, 0xfff0c3)
+    b.layer = 1
     b.box(x, y + 3.88, z, w + 1, 0.28, d + 1, ink)
     if (style !== 'tiled') {
       shadow(x - 1, z + 1.35, w * 0.7, d * 0.72)

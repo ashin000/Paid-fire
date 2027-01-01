@@ -38,7 +38,7 @@ jobs:
           (cd build && sha256sum LastShore-Web.zip > LastShore-Web.zip.sha256)
       - uses: actions/upload-artifact@v6
         with:
-          name: LastShore-Crossroads
+          name: LastShore-Roadside
           path: |
             build/LastShore.apk
             build/LastShore.apk.sha256
@@ -75,7 +75,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: LastShore-Crossroads
+          name: LastShore-Roadside
       - uses: actions/download-artifact@v7
         with:
           name: LastShore-PC
@@ -86,5 +86,5 @@ jobs:
           sha256sum -c LastShore.apk.sha256 LastShore-Web.zip.sha256 LastShore-Windows-x64.zip.sha256
           gh release create "android-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" LastShore.apk LastShore.apk.sha256 LastShore-Web.zip LastShore-Web.zip.sha256 LastShore-Windows-x64.zip LastShore-Windows-x64.zip.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Last Shore Crossroads #$GITHUB_RUN_NUMBER" \
-            --notes "Last Shore Crossroads 8.0.0 for Android 8+ and Windows x64. On Windows extract the whole ZIP and open LastShore.exe. Use F11 for fullscreen, Shift to sprint and right click or E to scope. Android adds a one-tap sprint lock. Select City Drive on the home screen to drive the 2,808 m Marthandam flyover or the service road and visit town landmarks. Use WASD or the on-screen pedals, C for camera and R for reset. The offline drive is separate from the compact battle island. Update all room clients to Crossroads 8.0. Android installs separately with its own saves and a temporary test key. The portable preview has no custom publisher signature."
+            --title "Last Shore Roadside #$GITHUB_RUN_NUMBER" \
+            --notes "Last Shore Roadside 9.0.0 for Android 8+ and Windows x64. On Windows extract the whole ZIP and open LastShore.exe. Use F11 for fullscreen, Shift to sprint and right click or E to scope. Android adds a one-tap sprint lock. Select City Drive for a solo tour or Play with friends for City Drive and City Battle with 2–50 players. Walk or drive the 2,808 m Marthandam flyover and service road. Stop and press B to exit or re-enter your car. Use WASD to move, C for camera, E to aim, F to shoot, G to pick up loot and R to reload in battle. Update all city players to Roadside 9.0. Android installs separately with its own saves and a temporary test key. The portable preview has no custom publisher signature."

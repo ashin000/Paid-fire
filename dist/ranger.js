@@ -987,7 +987,8 @@ export class Ranger {
     const low = clamp(p.low || 0, 0, 1),
       prone = clamp((p.low || 0) - 1, 0, 1),
       crouch = low - prone
-    const airborne = m.descent || p.y - height(p.x, p.z, p.y) > 0.065
+    const surface = m.surface || height
+    const airborne = m.descent || p.y - surface(p.x, p.z, p.y) > 0.065
     const blend = (rate) => (this.last ? 1 - Math.exp(-dt * rate) : 1)
     let velocity = 0,
       vertical = p.vy || 0
@@ -1106,7 +1107,7 @@ export class Ranger {
     gun.flare.scale.set(0.79 + 0.25 * this.recoil, 0.93, 0.88 + 0.66 * this.recoil)
     gun.flare.rotation.z = m.time * 143
     gun.flare.material.opacity = clamp(0.08 + this.recoil, 0, 1)
-    gun.grip.visible = !m.descent
+    gun.grip.visible = !m.descent && !m.holster
     for (const part of this.arms) {
       const sign = part.s
       const joint = V(
@@ -1128,7 +1129,7 @@ export class Ranger {
       z = mix(z, 0.817 - 0.1 * sway * sign, prone)
       const fx = p.x + x * c - z * s,
         fz = p.z + x * s + z * c
-      const floor = clamp(height(fx, fz, p.y) - p.y, -0.2, 0.2)
+      const floor = clamp(surface(fx, fz, p.y) - p.y, -0.2, 0.2)
       const groundY = 0.113 + floor + Math.max(0, lift * r) * (1 - 0.55 * crouch)
       const anky = mix(groundY, m.descent ? 0.212 + 0.068 * lead : 0.146 + (0.18 + 0.082 * lead) * tuck, air)
       const ankle = V(x, mix(anky, 0.207 + floor + 0.044 * Math.max(0, sign * sway), prone), z)
@@ -1137,7 +1138,7 @@ export class Ranger {
       place(part.thigh, joint, knee, 0.445)
       place(part.shin, knee, ankle, 0.436)
       part.boot.position.copy(ankle)
-      const rise = height(fx + s * 0.13, fz - c * 0.13, p.y) - height(fx - s * 0.13, fz + c * 0.13, p.y)
+      const rise = surface(fx + s * 0.13, fz - c * 0.13, p.y) - surface(fx - s * 0.13, fz + c * 0.13, p.y)
       part.boot.rotation.set(
         mix(mix(Math.atan2(rise, 0.26) + toe * r, -0.529, air), -1.45, prone),
         -0.11 * sign - prone * sign * 0.73,
@@ -1165,6 +1166,12 @@ export class Ranger {
         const support = prone * r * (1 - aim)
         hand.lerp(V(-0.264, 0.095, -0.807 - 0.193 * sway), support)
       }
+      if (m.holster)
+        hand.set(
+          sign * 0.28,
+          hip + 0.015 + 0.11 * sprint + 0.035 * r * pulse,
+          sign * 0.245 * sway - 0.062 - 0.125 * sprint,
+        )
       if (m.descent) hand.set(sign * 0.363, 1.681, -0.108)
       const elbow = solveJoint(
         shoulder,

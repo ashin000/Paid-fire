@@ -1,4 +1,4 @@
-# Last Shore Crossroads
+# Last Shore Roadside
 
 [Play Last Shore online](https://last-shore.ashinravindran4.workers.dev/) · [Download Windows and Android builds](https://github.com/ashin000/Paid-fire/releases)
 
@@ -35,9 +35,9 @@ The packaging script verifies the official Electron archive, runs a desktop smok
 
 [Android APK runs](https://github.com/ashin000/Paid-fire/actions/workflows/android.yml) · [Download a published preview](https://github.com/ashin000/Paid-fire/releases)
 
-The **Android and Windows** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Crossroads** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
+The **Android and Windows** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Roadside** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
 
-**Last Shore Crossroads 8.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Highlands, Last Shore Junction, Last Shore Frontier, Last Shore Streets, Last Shore Ghats, Last Shore Cape, Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Crossroads preview, which erases that preview’s local progress. The only Android permission is internet access. The solo modes work offline, including all surface textures.
+**Last Shore Roadside 9.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Crossroads, Last Shore Highlands, Last Shore Junction, Last Shore Frontier, Last Shore Streets, Last Shore Ghats, Last Shore Cape, Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Roadside preview, which erases that preview’s local progress. The only Android permission is internet access. The solo modes work offline, including all surface textures.
 
 ## Hill roads
 
@@ -59,7 +59,7 @@ Choose **City Drive** on the home screen or on the map in offline Free Roam. The
 | Return to the selected stop | Reset | R |
 | Leave the drive | Back | Esc |
 
-Drag across the road to look around. City Drive is an offline car tour. It has a separate coordinate system so battles keep their original travel times. The Marthandam centreline measures 2,808 game metres. It has 109 spans, steel supports with visible numbers on the raised sections, underside beams, a concrete slab, two ramps and a service road with junctions. The Parvathipuram crossing and the links between towns are shorter than their real counterparts. Vehicles and people follow scripted paths. They do not simulate a citywide traffic network.
+Drag to look around. Stop and press **B** or tap **Walk** to get out. Use WASD or the thumbstick to walk, and hold Shift or tap Sprint to run. Return to your own parked vehicle and press **B** or tap **Get in** to get back in. Solo and multiplayer tours use the same road model. The Marthandam centreline measures 2,808 game metres. It has 109 spans, steel supports with visible numbers on the raised sections, underside beams, a concrete slab, two ramps and a service road with junctions. The Parvathipuram crossing and the links between towns are shorter than their real counterparts. Vehicles and people follow scripted paths. They do not simulate a citywide traffic network.
 
 - **Nagercoil** has Manimedai, Rajas Mall, Nagaraja Temple, St. Xavier’s Cathedral in Kottar, Kalaivanar Maligai, Nagercoil Junction railway station and the Parvathipuram flyover. The college stop represents [St. Xavier’s Catholic College of Engineering](https://sxcce.edu.in/web2/contactus.php) in Chunkankadai.
 - **Thuckalay** has a bus stand, auto rank and shop boards based on the addresses for [Poorvika](https://www.poorvika.com/stores/kanyakumari/thuckalay/thuk), [Deepa Metals](https://magicpin.in/Thuckalay/Thuckalay/Lifestyle/Deepa-Metals/store/37a25aa) and [Darling Retail](https://darlingretail.com/pages/electronics-mobile-furniture-solar-store-thuckalay-kanniakumari). The last address refers to the old bus stand.
@@ -119,11 +119,13 @@ The verified APK is written to `build/LastShore.apk`.
 ## Play with friends
 
 1. Open **Play with friends** and enter your call sign.
-2. Choose **Royale** for 2–50 people with bots filling the remaining seats. Choose **Versus** for 2–50 humans only. Parties of up to six people play a shorter encounter in Versus. **Co-op** puts 2–6 friends on one team against ten bots.
+2. Choose **City Drive** or **City Battle** for the road map. On the compact island, choose **Royale** for 2–50 people with bots filling the remaining seats. Choose **Versus** for 2–50 humans only. Parties of up to six people play a shorter encounter in Versus. **Co-op** puts 2–6 friends on one team against ten bots.
 3. Tap **Create room** and share the invite or six-character code. Invite links open the browser game. In the APK, paste the link or code into the join field.
-4. Once everyone joins, the host taps **Start match**. Online games continue while the menu is open. Use **Back to room** after a round to play again.
+4. Once everyone joins, the host taps **Start match**. Online games continue while the menu is open. Use **Back to room** after an island round. City sessions return to the home screen or room creator.
 
-Use Crossroads 8.0 or the current browser game for all players. Older APKs still support solo play. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
+Both city modes support 2–50 human players with no bots. **City Drive** shares traffic and all 24 travel stops. Everyone can pick their own stop. **City Battle** starts on foot on the lower road near Main Junction with a seven-second countdown. Use your car to outrun the shrinking zone. Park to fight and collect weapons, vests and medical supplies. In battle there is no fast travel, aerial camera or commuter traffic. Use **E** to aim, **F** or the left mouse button to shoot, **R** to reload and **G** for nearby loot. Hits, pickups, car positions and the winner are checked by the room server.
+
+Use Roadside 9.0 or the current browser game for city rooms. Version 8 clients can still join island rooms. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
 
 The room server runs at `last-shore.ashinravindran4.workers.dev`. Each room uses a Cloudflare Durable Object. The server controls movement limits, loot, damage and the storm, and clients interpolate poses. Messages carry call signs and gameplay inputs. The app has no account system or chat.
 

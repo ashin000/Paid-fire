@@ -289,7 +289,7 @@ export function floorAt(s, x, wasTop = false, prevY = 0, walk = false) {
 }
 
 const wrap = (v, n) => ((v % n) + n) % n
-function commuters() {
+export function commuters() {
   const list = []
   for (const direction of [-1, 1]) {
     for (const [level, count] of [
@@ -358,7 +358,7 @@ function commuters() {
   }
   return list
 }
-function locate(c, t) {
+export function locate(c, t) {
   const { level, dir } = c
   c.y = 0
   c.s = t
@@ -389,17 +389,20 @@ function locate(c, t) {
     c.yaw = dir > 0 ? Math.PI / 2 : -Math.PI / 2
   } else c.x = dir * (level === 'town' ? -9 : -9.4)
 }
-function movingTraffic(d, dt) {
+export function movingTraffic(d, dt, obstacles) {
   for (const c of d.traffic) {
     const { min, max, dir } = c
-    const p = d.player,
-      along = c.level === 'market' ? c.x - p.x : p.s - c.s
-    const ahead = dir * along
-    const side = c.level === 'market' ? c.s - p.s : c.x - p.x
     const body = c.kind === 'bus' ? 5.2 : 2.1
     let target = c.pace
-    if (Math.abs(p.y - c.y) < 2.5 && Math.abs(side) < 2.75 && ahead > 0 && c.kind !== 'ped')
-      target = clamp((ahead - body - 3) * 0.92, 0, c.pace)
+    if (c.kind !== 'ped')
+      for (const p of obstacles) {
+        const along = c.level === 'market' ? c.x - p.x : p.s - c.s
+        const ahead = dir * along
+        if (ahead <= 0 || ahead > 34) continue
+        const side = c.level === 'market' ? c.s - p.s : c.x - p.x
+        if (Math.abs(p.y - c.y) < 2.5 && Math.abs(side) < 2.75)
+          target = Math.min(target, clamp((ahead - body - 3) * 0.92, 0, c.pace))
+      }
     if (c.kind === 'bus' && c.level === 'thuck' && dir > 0 && c.phase > -639 && c.phase < -602)
       target = Math.min(target, 2.1)
     if (c.kind === 'bus' && c.level === 'market' && c.phase > 358 && c.phase < 375)
@@ -415,17 +418,30 @@ function movingTraffic(d, dt) {
     locate(c, c.phase)
   }
 }
+function touchesTraffic(c, x, s, y) {
+  if (Math.abs(c.y - y) > 2.1 || Math.abs(c.s - s) > 6 || Math.abs(c.x - x) > 6) return false
+  const co = Math.cos(c.yaw),
+    si = Math.sin(c.yaw),
+    dx = x - c.x,
+    ds = s - c.s
+  const w = c.kind === 'bus' ? 1.7 : c.kind === 'ped' ? 0.53 : c.kind === 'bike' ? 0.71 : 1.26
+  const l = c.kind === 'bus' ? 5.55 : c.kind === 'ped' ? 0.53 : c.kind === 'bike' ? 1.33 : 2.42
+  return Math.abs(dx * co - ds * si) < w && Math.abs(dx * si + ds * co) < l
+}
 export class Drive {
-  constructor(id = 'upper') {
+  constructor(id = 'upper', traffic = commuters()) {
     this.time = 0
     this.night = false
     this.camera = 0
-    this.traffic = commuters()
+    this.traffic = traffic
     this.visit(id)
   }
   visit(id) {
     const a = stopFor(id)
     const floor = floorAt(a.s, a.x, !!a.top, a.top ? upper(a.s) : 0)
+    this.car = null
+    this.pitch = 0
+    this.stride = 0
     this.id = a.id
     this.exit = a.id === 'fork' ? { index: 1 } : null
     this.player = { ...floor, x: a.x, s: a.s, yaw: a.yaw }
@@ -441,9 +457,82 @@ export class Drive {
       }
     }
   }
-  tick(dt, input = {}) {
+  warn(reason) {
+    this.wait = 1.4
+    this.block = reason
+    return false
+  }
+  switchSeat() {
+    const p = this.player
+    if (this.car) {
+      if (Math.abs(this.car.y - p.y) > 1.1 || Math.hypot(this.car.x - p.x, this.car.s - p.s) > 3.85)
+        return this.warn('Walk back to your car')
+      this.player = this.car
+      this.car = null
+    } else {
+      if (Math.abs(this.speed) > 0.85) return this.warn('Stop before getting out')
+      let next
+      for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI, 0]) {
+        const r = Math.abs(a) === Math.PI / 2 ? 1.8 : 2.85
+        const x = p.x + r * Math.sin(p.yaw + a),
+          s = p.s + r * Math.cos(p.yaw + a)
+        const f = floorAt(s, x, p.top, p.y, true)
+        if (!f || Math.abs(f.y - p.y) > 0.68 || this.traffic.some((c) => touchesTraffic(c, x, s, f.y)))
+          continue
+        next = { ...f, x, s, yaw: p.yaw }
+        break
+      }
+      if (!next) return this.warn('No space to get out here')
+      this.car = p
+      this.player = next
+    }
+    this.speed = this.wait = this.pitch = this.orbit = this.camera = 0
+    this.exit = null
+    this.block = ''
+    return true
+  }
+  walk(dt, input) {
+    const p = this.player
+    if (Number.isFinite(input.yaw)) p.yaw = input.yaw
+    this.pitch = clamp(input.pitch || 0, -0.85, 0.85)
+    const gas = input.gas || 0,
+      side = input.steer || 0,
+      len = Math.hypot(gas, side)
+    const pace = ((input.aim ? 2.2 : input.sprint ? 7.35 : 4.1) * dt) / Math.max(1, len)
+    const sin = Math.sin(p.yaw),
+      cos = Math.cos(p.yaw)
+    const x0 = p.x,
+      s0 = p.s
+    const move = (x, s) => {
+      const f = floorAt(s, x, p.top, p.y, true)
+      if (!f || this.traffic.some((c) => touchesTraffic(c, x, s, f.y) && !touchesTraffic(c, p.x, p.s, p.y)))
+        return
+      const dx = x - this.car.x,
+        ds = s - this.car.s,
+        co = Math.cos(this.car.yaw),
+        si = Math.sin(this.car.yaw)
+      if (
+        Math.abs(this.car.y - f.y) < 2 &&
+        Math.abs(dx * co - ds * si) < 1.16 &&
+        Math.abs(dx * si + ds * co) < 2.32
+      )
+        return
+      Object.assign(p, { x, s, ...f })
+    }
+    if (len) {
+      move(p.x + pace * (gas * sin + side * cos), p.s)
+      move(p.x, p.s + pace * (gas * cos - side * sin))
+    }
+    const dist = Math.hypot(p.x - x0, p.s - s0)
+    this.distance += dist
+    this.stride += dist * 2.15
+    this.speed = dt ? dist / dt : 0
+  }
+  tick(dt, input = {}, shared = false) {
     this.time += dt
-    movingTraffic(this, dt)
+    if (!shared) movingTraffic(this, dt, this.car ? [this.player, this.car] : [this.player])
+    if (this.wait > 0) this.wait -= dt
+    if (this.car) return this.walk(dt, input)
     const { gas = 0, steer = 0, brake = false } = input
     const p = this.player
     const accel = brake ? 18 : gas === 0 ? 3.6 : Math.sign(this.speed) === -Math.sign(gas) ? 11 : 5.9
@@ -458,7 +547,6 @@ export class Drive {
     if (steer) p.yaw += (steer * dt * clamp(speed / 2, -1, 1) * 1.67) / (1 + (speed / 9) ** 2)
     else if (Math.abs(q - yaw) < 0.48) p.yaw += (q - yaw) * Math.min(1, dt * 5.2)
     if (!input.look) this.orbit *= Math.exp(-dt * 3)
-    if (this.wait > 0) this.wait -= dt
     if (!speed) return
     const ds = Math.cos(p.yaw) * speed * dt,
       dx = Math.sin(p.yaw) * speed * dt

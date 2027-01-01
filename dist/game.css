@@ -2126,3 +2126,290 @@ body {
     display: none;
   }
 }
+
+/* City lobbies and controls. Keep the road visible between the thumb zones. */
+#panel .socialModes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+#panel .socialModes button {
+  grid-column: span 2;
+  width: auto;
+  margin: 0;
+}
+#panel .socialModes :is(#driveRoom, #clash) {
+  grid-column: span 3;
+}
+#panel .socialModes #clash[aria-pressed='true'] {
+  background: #582d22;
+  border-color: #ffaa70;
+  color: #ffdbbb;
+}
+#drive nav {
+  z-index: 2;
+}
+#drive #seatRoad {
+  background: #ffbf43;
+  color: #142437;
+}
+#drive #roadRadar {
+  inset: auto;
+  top: calc(var(--up) + 6.85em);
+  left: var(--in);
+  width: clamp(70px, 19vh, 130px);
+  height: clamp(70px, 19vh, 130px);
+  border-radius: 50%;
+  border: 2px solid #bddcde91;
+  box-shadow: 0 4px 11px #1027354f;
+  opacity: 0.89;
+  pointer-events: none;
+}
+#routeLabels,
+#roadBattle {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#routeLabels span {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+  background: #061827dd;
+  color: #9ef3ff;
+  border-left: 3px solid #32cdcb;
+  border-radius: 3px;
+  padding: 0.3em 0.5em;
+  font-size: 0.9em;
+}
+#routeLabels .own {
+  color: #ffda8c;
+  border-color: #ffa522;
+}
+#drive #footPad {
+  position: absolute;
+  left: calc(var(--in) + 3vw);
+  bottom: calc(var(--up) + 4vh);
+  width: clamp(80px, 23vh, 148px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #071e3040, #00182875);
+  border: 2px solid #fff6;
+  touch-action: none;
+}
+#footPad span {
+  position: absolute;
+  inset: 29%;
+  border-radius: 50%;
+  background: #d8f2f9bd;
+  pointer-events: none;
+  border: 1px solid #fff9;
+  box-shadow: 0 4px 14px #08162147;
+}
+#drive #runRoad {
+  position: absolute;
+  left: calc(var(--in) + 4vw + clamp(80px, 23vh, 148px));
+  bottom: calc(var(--up) + 9vh);
+  border-radius: 2em;
+  min-height: 44px;
+}
+#drive button[aria-pressed='true'] {
+  color: #ffdc91;
+  border-color: #ffbb48;
+  background: #433828da;
+}
+#drive.battle #leaveRoad {
+  margin-right: auto;
+}
+#drive.battle #roadInfo {
+  max-width: 36vw;
+}
+#drive.battle #guideRoad {
+  bottom: calc(var(--up) + 8vh);
+  padding: 0.37em 0.58em;
+}
+#drive #cityLife,
+#drive #cityRing {
+  position: absolute;
+  left: 50%;
+  padding: 0.42em 0.75em;
+  transform: translateX(-50%);
+  background: #071927d9;
+  border-radius: 0.28em;
+  color: #b4f9e3;
+  letter-spacing: 0.025em;
+  white-space: pre;
+}
+#drive #cityLife {
+  bottom: var(--up);
+  border-bottom: 3px solid #69d8c4;
+}
+#drive #cityRing {
+  top: var(--up);
+  color: #ffdb96;
+}
+#drive #roadBattle button {
+  pointer-events: auto;
+}
+#drive #battleHand {
+  position: absolute;
+  right: var(--in);
+  bottom: calc(var(--up) + 3vh);
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  align-items: center;
+  gap: 0.5em;
+}
+#drive #aimRoad,
+#drive [data-road='fire'] {
+  border-radius: 50%;
+  width: clamp(49px, 12vh, 79px);
+  height: clamp(49px, 12vh, 79px);
+  padding: 0;
+}
+#drive [data-road='fire'] {
+  width: clamp(62px, 16vh, 104px);
+  height: clamp(62px, 16vh, 104px);
+  background: #a53924cf;
+  border: 2px solid #ffffffa6;
+  box-shadow: 0 0 0 4px #0e20364a;
+  touch-action: none;
+}
+#drive [data-road='fire']:active {
+  background: #ed6922;
+}
+#drive #magRoad {
+  grid-column: span 2;
+  color: #ffdc91;
+  white-space: pre;
+  min-height: 34px;
+}
+#drive #streetLoot {
+  position: absolute;
+  right: var(--in);
+  top: 36%;
+  border-left: 4px solid #56ebbb;
+  color: #d4ffef;
+}
+#drive #citySight {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1.3em;
+  height: 1.3em;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid #ffffffcf;
+  box-shadow: 0 0 2px #0008;
+}
+#citySight::before,
+#citySight::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: white;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 2px #0116;
+  width: 3px;
+  height: 3px;
+  border-radius: 100%;
+}
+#drive.scope #citySight {
+  width: 84vmin;
+  height: 84vmin;
+  border: 6px solid #18232a;
+  box-shadow:
+    0 0 0 150vmax #000c,
+    inset 0 0 10vmin #000a;
+}
+#drive.scope #citySight::before {
+  width: 92%;
+  height: 1px;
+  background: #181d22;
+}
+#drive.scope #citySight::after {
+  width: 1px;
+  height: 92%;
+  background: #181d22;
+}
+#drive.hit #citySight::after {
+  background: #ff5c33;
+  height: 6px;
+  width: 6px;
+}
+#drive.hurt #roadBattle {
+  box-shadow: inset 0 0 9vh #ff311d99;
+}
+#drive.hurt #cityLife {
+  border-color: #fd4c42;
+  color: #ffc39e;
+}
+@media (max-height: 450px) {
+  #drive #roadRadar {
+    width: 60px;
+    height: 60px;
+    top: calc(var(--up) + 6.28em);
+  }
+  #drive.battle #guideRoad {
+    font-size: 12px;
+    bottom: calc(var(--up) + 10vh);
+  }
+  #drive #roadInfo {
+    font-size: 0.94em;
+  }
+  #panel .socialModes button {
+    height: 34px !important;
+    font-size: 15px !important;
+  }
+  #panel .socialModes {
+    margin-top: 6px;
+  }
+}
+@media (max-width: 560px) {
+  #drive #cityRing {
+    top: calc(var(--up) + 6.6em);
+    font-size: 0.85em;
+    left: auto;
+    right: var(--in);
+    transform: none;
+  }
+  #drive #cityLife {
+    font-size: 0.83em;
+  }
+  #drive #footPad {
+    width: 22vw;
+    bottom: calc(var(--up) + 8vh);
+  }
+  #drive #runRoad {
+    bottom: calc(var(--up) + 8vh + 24vw);
+    left: calc(var(--in) + 5vw);
+  }
+  #drive #battleHand {
+    font-size: 12px;
+    bottom: calc(var(--up) + 7vh);
+  }
+  #drive [data-road='fire'] {
+    width: 17vw;
+    height: 17vw;
+  }
+  #drive #aimRoad {
+    width: 13vw;
+    height: 13vw;
+  }
+  #drive #guideRoad,
+  #drive.battle #guideRoad {
+    bottom: 32vh;
+    font-size: 12px;
+  }
+  #drive #roadRadar {
+    width: 70px;
+    height: 70px;
+  }
+  #drive.battle #roadInfo {
+    max-width: 57vw;
+  }
+  #drive #roadInfo span {
+    font-size: 10px;
+  }
+}

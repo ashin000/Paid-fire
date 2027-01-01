@@ -286,7 +286,7 @@ function marker(b, c, w, d) {
     if (i % 10 < 7) b.quad(p(i, 0.969), p(i + 1, 0.969), p(i + 1, 1.012), p(i, 1.012), c)
   }
 }
-function crate(kind, c) {
+export function crate(kind, c) {
   const b = new Batch()
   marker(b, c, 0.48, 0.41)
   if (kind === 'kit') {
@@ -323,7 +323,7 @@ function crate(kind, c) {
   }
   return b.mesh()
 }
-function cache(id) {
+export function cache(id) {
   const b = new Batch(),
     c = weapons[id].color
   marker(b, c, 0.83, 0.456)

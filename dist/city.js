@@ -1,3 +1,4 @@
+import { RoadActors, footCamera } from './road-actors.js'
 import * as T from './three.js'
 import { Batch, panorama } from './scenery.js'
 import { SoftwareRenderer } from './software.js'
@@ -777,6 +778,7 @@ export class CityView {
     this.pool = []
     this.parked = []
     this.gl = !!gl
+    this.people = new RoadActors(this)
     this.hero = this.object('car', 0xe44a29)
     for (const [x, s, yaw, kind, i] of parked) {
       const car = this.object(kind, i)
@@ -817,11 +819,16 @@ export class CityView {
     const bus = kind === 'bus'
     car.rotation.set(bus ? -slope : 0, (bus ? Math.PI : half) - yaw - bearing(s), bus ? 0 : slope, 'YXZ')
   }
-  draw(d) {
+  draw(d, dt = 1 / 60) {
     const p = d.player,
       cam = this.camera
     const { s, x, y } = p
-    this.place(this.hero, p)
+    this.people.draw(d, dt)
+    const fov = d.car && d.aim ? 26 : 56
+    if (cam.fov !== fov) {
+      cam.fov = fov
+      cam.updateProjectionMatrix()
+    }
     const beneath =
       y < 0.2 &&
       (((upper(s) || shortDeck(s)) > 3.25 && Math.abs(x) < 8) ||
@@ -834,7 +841,11 @@ export class CityView {
       z = -Math.cos(yaw)
     const back = aerial ? (atFork ? 4 : 32) : hood ? -1.23 : beneath ? 6.1 : 7.68
     const high = aerial ? (atFork ? 82 : 93) : hood ? 1.93 : beneath ? 2.92 : 4.13
-    const pos = atFork ? new T.Vector3(...point(-22, 0, market)) : this.hero.position
+    const pos = d.car
+      ? new T.Vector3(...point(p.x, p.y + 0.09, p.s))
+      : atFork
+        ? new T.Vector3(...point(-22, 0, market))
+        : this.hero.position
     cam.position.set(pos.x - forward * back, pos.y + high, pos.z - z * back)
     const inspecting =
       d.distance < 6 &&
@@ -861,7 +872,7 @@ export class CityView {
       pos.y + (aerial ? 0 : hood ? 1.63 : 1.09 + lift),
       pos.z + z * (aerial ? 2 : 9),
     )
-    this.hero.visible = !hood
+    if (d.car) footCamera(cam, d, pos)
     const night = d.night && this.gl
     if (this.sky) {
       this.sky.position.copy(cam.position)

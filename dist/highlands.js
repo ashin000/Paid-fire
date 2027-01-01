@@ -1,4 +1,4 @@
-import { climbs } from './roads.js'
+import { climbs, roads, trunk, stations, mountain } from './roads.js'
 import { roadDist, hillEdges } from './island.js'
 import { reserved } from './district.js'
 
@@ -91,7 +91,16 @@ function pavement(grid) {
 export function* hillRoads(at, grid) {
   const { surface, patch } = pavement(grid)
 
-  for (const { path, points } of climbs) {
+  const plains = roads.filter((path) => !mountain(path)).map((path) => ({ path, points: stations(path) }))
+  for (const { path, points } of [...climbs, ...plains]) {
+    const arterial = path === trunk
+    const width = arterial ? 4.16 : mountain(path) ? 3.66 : 3.42
+    const arc = path.length === 33 && path[0][0] === -19
+    const urban = (p) =>
+      Math.hypot(p.x + 19, p.z - 93) < 54 ||
+      Math.hypot(p.x + 178, p.z + 26) < 32 ||
+      Math.hypot(p.x + 76, p.z - 42) < 25 ||
+      Math.hypot(p.x, p.z - 296) < 38
     yield 'Surfacing passes'
     const sample = (p, t, h) => {
       const x = p.x + p.nx * t,
@@ -102,8 +111,18 @@ export function* hillRoads(at, grid) {
       if (i % 120 === 0) yield 'Laying road markings'
       const a = points[i - 1],
         b = points[i]
-      if ((a.x < -266 && a.z > -128) || (a.z < -295 && a.x < -135) || (a.x > -48 && a.x < -5 && a.z > 58))
+      // The interchange has its own surface and both protected service lanes.
+      if (
+        (Math.abs(a.x + 287) < 61 && Math.abs(a.z + 111) < 10.3) ||
+        (Math.abs(a.x + 287) < 10 && a.z > -111 && a.z < -57) ||
+        (Math.abs(a.z + 163) < 3.4 && Math.abs(a.x + 175) < 56) ||
+        (a.x >= -63 && a.x < -19 && a.z > 24 && a.z < 58) ||
+        (Math.abs(a.x) < 6 && a.z > 342) ||
+        (a.z < -295 && a.x < -135)
+      )
         continue
+      const tower = Math.hypot(a.x + 19, a.z - 93)
+      if (!arc && tower < 8.72) continue
       const batch = at(a.x, a.z)
       const strip = (l, r, h, c, layer = 0) => {
         batch.layer = layer
@@ -115,17 +134,44 @@ export function* hillRoads(at, grid) {
         patch(batch, A, C, D, h, c)
       }
       // Half-width strips match the camber through the crown and curves.
-      strip(-3.66, 0, 0.042, tar, 11)
-      strip(0, 3.66, 0.042, tar, 11)
+      const lift = arc ? 0.046 : arterial ? 0.043 : 0.037
+      strip(-width, 0, lift, tar, 7)
+      strip(0, width, lift, tar, 7)
       const crossing = roadDist(a.x, a.z, path)
-      if (crossing < 5) continue
-      if (i % 5 < 3) strip(-0.09, 0.09, 0.084, paint)
+      const town = urban(a)
+      if (crossing < width + 1 && !arc) continue
+      if (!arc && i % 5 < 3) strip(-0.079, 0.079, 0.086, paint)
+      if (town && crossing > 6 && crossing < 7.3 && i % 2 === 0) {
+        for (let v = -width + 0.44; v < width - 0.53; v += 0.85) strip(v, v + 0.4, 0.085, 0xd6d3c5)
+      }
       for (const k of [-1, 1]) {
-        if (roadDist(a.x + a.nx * 3.65 * k, a.z + a.nz * 3.65 * k, path) < 3.9) continue
-        strip(k * 3.66, k * 4.28, 0.042, 0x988674, 3)
-        strip(k * 3.24, k * 3.425, 0.084, paint)
+        if (!arc && roadDist(a.x + a.nx * width * k, a.z + a.nz * width * k, path) < 3.85) continue
+        if (arc && k > 0 && Math.min(Math.abs(a.x + 19), Math.abs(a.z - 93)) < 6.2) continue
+        strip(k * width, k * (width + 0.59), lift, 0x988674, 3)
+        strip(k * (width - 0.38), k * (width - 0.23), 0.085, paint)
+        if ((town || arc) && !reserved(a.x, a.z)) {
+          const v = k * (width + 0.08),
+            edge = k * (width + 0.29),
+            color = i % 2 ? 0xe8e0cb : 0x363536
+          batch.layer = 0
+          batch.quad(sample(a, v, lift), sample(b, v, lift), sample(b, v, 0.189), sample(a, v, 0.189), color)
+          batch.quad(
+            sample(a, v, 0.189),
+            sample(b, v, 0.189),
+            sample(b, edge, 0.189),
+            sample(a, edge, 0.189),
+            color,
+          )
+          if (!arc && i % 18 === 2 && k === 1 && crossing > 6) {
+            const [x, y, z] = sample(a, width + 0.56, 0.05)
+            batch.cyl(x, y, z, 0.066, 0.047, 5.8, steel, 6)
+            batch.cyl(x, y + 5.77, z, 0.059, 0.047, 0.38, steel, 6, -a.nx * 1.14, -a.nz * 1.14)
+            batch.box(x - a.nx * 1.14, y + 6.16, z - a.nz * 1.14, 0.63, 0.11, 0.38, 0x555551)
+            batch.box(x - a.nx * 1.14, y + 6.098, z - a.nz * 1.14, 0.57, 0.036, 0.33, 0xffefc9)
+          }
+        }
         if (i % 8 === 0 && !reserved(a.x, a.z)) {
-          const [x, y, z] = sample(a, 3.54 * k, 0.11)
+          const [x, y, z] = sample(a, (width - 0.13) * k, 0.11)
           batch.box(x, y, z, 0.123, 0.06, 0.123, ochre)
         }
       }

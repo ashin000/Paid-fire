@@ -152,7 +152,7 @@ test('The ring shrinks to finish idle rounds even without firing', () => {
   assert.equal(g.actors.filter((a) => a.hp).length, 0)
 })
 
-test('City rooms reject previous clients and stop sending after the last disconnect', () => {
+test('District rooms reject previous clients and stop sending after the last disconnect', () => {
   const r = new Room()
   const peer = () => ({
     data: [],
@@ -167,7 +167,7 @@ test('City rooms reject previous clients and stop sending after the last disconn
     b = peer(),
     old = peer()
   try {
-    r.join(a, { code: 'ABC234', name: 'Host', create: true, mode: 'drive' })
+    r.join(a, { code: 'ABC234', name: 'Host', create: true, mode: 'versus' })
     r.join(old, { name: 'Legacy', protocol: 8 })
     assert(old.closed)
     assert.match(old.data.at(-1).message, /Update/)
@@ -175,12 +175,12 @@ test('City rooms reject previous clients and stop sending after the last disconn
     r.message(b, '{"type":"start"}')
     assert.equal(r.game, null)
     r.message(a, '{"type":"start"}')
-    assert(r.game instanceof CityRound)
-    assert.equal(a.data.at(-1).frame.type, 'street')
+    assert(r.game.duel)
+    assert.equal(a.data.at(-1).frame.type, 'frame')
     r.disconnect(a)
-    r.step()
+    for (let i = 0; i < 140 && r.game; i++) r.step()
     assert.equal(r.game, null)
-    assert.equal(b.data.at(-2).results.winner, 'Guest')
+    assert.equal(b.data.at(-2).results[1].win, true)
     assert.deepEqual(b.data.at(-1).names, ['Guest'])
   } finally {
     for (const ws of [...r.members.keys()]) r.disconnect(ws)

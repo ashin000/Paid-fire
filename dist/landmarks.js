@@ -1,4 +1,5 @@
-import { architecture } from './architecture.js'
+import { renderRoom } from './facades.js'
+import { parvMesh } from './parv.js'
 import { marketBus } from './interchange.js'
 import { market } from './marthandam.js'
 import { publicSpaces } from './neighborhoods.js'
@@ -6,7 +7,7 @@ import { street } from './street.js'
 import { loadTamil } from './tamil.js'
 import * as T from './three.js'
 import { towns, bays, arches, wings, riverX, lake } from './district.js'
-import { civicSites, randomStream } from './island.js'
+import { rooms, randomStream } from './island.js'
 
 const wood = 0x653721,
   dark = 0x382722,
@@ -68,8 +69,8 @@ export function lettering(scene, signs) {
       ctx.font = '43px RouteTamil, "Noto Sans Tamil", sans-serif'
       ctx.fillText(ta, left + 256, top + 51, 486)
       if (bg === 0xe9e7dc) ctx.fillStyle = '#182f42'
-      ctx.font = '50px Cond, sans-serif'
-      ctx.fillText(en, left + 256, top + 108, 486)
+      ctx.font = (ta ? '50' : '91') + 'px Cond, sans-serif'
+      ctx.fillText(en, left + 256, top + (ta ? 108 : 96), 486)
       if (!build) return
       for (const [a, b] of [
         [0, 0],
@@ -201,11 +202,11 @@ function palace({ b, p, box, pole, quad, sign }) {
   box(0, -0.05, 16, 5, 0.19, 15, 0xc9bda2, 1)
   for (const [x, z, w, d, h] of wings) {
     const f = z + d / 2
-    box(x, h / 2, z, w, h, d, chalk, 1)
-    box(x, 0.41, z, w + 0.25, 0.82, d + 0.25, 0x716858, 3)
+    box(x, (h + 2.79) / 2, z, w, h - 2.79, d, chalk, 1)
     box(x, 2.95, z, w + 0.55, 0.38, d + 0.55, wood, 4)
     box(x, h - 0.32, z, w + 0.7, 0.67, d + 0.7, dark, 4)
     for (let u = -w / 2 + 0.85; u < w / 2; u += 1.42) {
+      if (Math.abs(u) < 2.25) continue
       box(x + u, 1.95, f, 0.93, 1.37, 0.15, wood, 4)
       box(x + u, 1.95, f + 0.085, 0.75, 1.11, 0.07, dark)
       for (let j = -1; j <= 1; j++) box(x + u + 0.23 * j, 1.95, f + 0.13, 0.04, 1.1, 0.04, 0xb77a47)
@@ -523,12 +524,11 @@ export function* landmarks(scene, at, gl, shadow) {
     draw.b.layer = 0
     water?.finish()
   }
-  for (const { id, x, y, z, angle, scale, w, d } of civicSites) {
-    const b = at(x, z)
-    b.layer = 0
-    b.box(x, y - 0.38, z, w + 0.36, 0.79, d + 0.36, stone)
-    architecture(b, signs, id, x, y, z, angle, scale)
-    shadow(x, z, w * 0.77, d * 0.73)
+  parvMesh(at(-82, 37), signs)
+  for (const o of rooms) {
+    renderRoom(at(o.x, o.z), signs, o)
+    shadow(o.x, o.z, o.w * 0.66, o.d * 0.63)
+    if (o.id === 'church' || o.id === 'sxcce') yield 'Opening landmarks'
   }
   yield* publicSpaces((t) => builder(at, t, signs), shadow)
   if (gl) lettering(scene, signs)

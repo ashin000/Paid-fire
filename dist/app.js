@@ -1,4 +1,3 @@
-import { driving } from './drive.js'
 import { junction } from './interchange.js'
 import { stops as coastalStops, hillStops } from './roads.js'
 import { items, weapons, MAX_HP, MAX_ARMOR } from './arsenal.js'
@@ -122,7 +121,7 @@ document.addEventListener('fullscreenchange', () => {
   $('fullscreen').setAttribute('aria-label', on ? 'Exit fullscreen' : 'Enter fullscreen')
   resize()
 })
-let landing = 0
+let landing = 1
 click('landing', () => chooseSite(false))
 function chooseSite(travel) {
   dialog(
@@ -174,59 +173,7 @@ function dialog(id, title, html) {
   $('modal').hidden = false
   q('#modal section').scrollTop = 0
 }
-let drive = null
-async function startDrive(link = null) {
-  if (loading || drive || playing || m?.online) return
-  page = 'drive'
-  $('modal').hidden = true
-  $('home').hidden = true
-  $('hud').hidden = true
-  const session = (drive = driving((result) => leaveCity(link, result), link))
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
-  if (session !== drive) return
-  try {
-    session.start(profile.quality)
-  } catch (error) {
-    console.error(error)
-    closeDialog()
-    notice('Could not load City Drive. Try Performance graphics.')
-  }
-}
-click('cityDrive', () => startDrive())
-function leaveCity(link, result) {
-  drive?.stop()
-  drive = null
-  page = ''
-  if (m) return mapDialog()
-  $('home').hidden = false
-  if (!link) return
-  friends.close()
-  if (result) {
-    const won = result.winner === link.names[link.me]
-    const message = link.battle
-      ? won
-        ? 'Victory'
-        : result.winner
-          ? safe(result.winner) + ' won'
-          : 'Draw'
-      : 'Drive ended'
-    dialog(
-      'cityResult',
-      message,
-      '<p>' +
-        (link.battle
-          ? 'Eliminations · ' + link.drive.self.kills + ' &nbsp; Hits · ' + link.drive.self.hits
-          : 'The other drivers have left the room.') +
-        '</p>' +
-        btn('meet', 'Play with friends', true) +
-        btn('cityHome', 'Home'),
-    )
-    click('meet', () => openFriends())
-    click('cityHome', closeDialog)
-  }
-}
 function closeDialog() {
-  if (page === 'drive') return leaveCity(friends.game)
   if (page === 'aerial' || page === 'route') return mapDialog()
   if (page === 'room' || page === 'friends') friends.close()
   if (m?.result) return
@@ -248,9 +195,7 @@ const friends = new Friends({
   events,
   room: showParty,
   start: (game) => start(game),
-  street: (link) => startDrive(link),
   error: (message) => {
-    if (drive) leaveCity(null)
     if (m?.result) {
       $('again').textContent = 'New room'
       return
@@ -269,8 +214,6 @@ function openFriends(code = '', error = '') {
       btn('royaleRoom', 'Royale') +
       btn('versus', 'Versus') +
       btn('coop', 'Co-op') +
-      btn('driveRoom', 'City Drive') +
-      btn('clash', 'City Battle') +
       '</div>' +
       '<p class="rule" id="description"></p></div><div>' +
       btn('create', 'Create room', !code) +
@@ -285,25 +228,18 @@ function openFriends(code = '', error = '') {
   $('socialError').textContent = error
   function select(mode) {
     preferred = mode
-    for (const k of ['royale', 'versus', 'coop', 'drive', 'clash'])
-      $(k === 'royale' ? 'royaleRoom' : k === 'drive' ? 'driveRoom' : k).setAttribute(
-        'aria-pressed',
-        String(mode === k),
-      )
+    for (const k of ['royale', 'versus', 'coop'])
+      $(k === 'royale' ? 'royaleRoom' : k).setAttribute('aria-pressed', String(mode === k))
     $('description').textContent =
-      mode === 'drive'
-        ? '2–50 friends. Drive or walk together along the full flyover. Choose a stop to meet up.'
-        : mode === 'clash'
-          ? '2–50 friends. Fight on foot, take cover and drive to the safe zone. Last player standing wins.'
-          : mode === 'royale'
-            ? '2–50 players. Bots fill open spots for a 50-player battle.'
-            : mode === 'versus'
-              ? '2–50 players. Friends only. Last player standing wins.'
-              : '2–6 friends vs 10 bots. Fight together to clear the district.'
+      mode === 'royale'
+        ? '2–50 players. Bots fill open spots for a 50-player battle.'
+        : mode === 'versus'
+          ? '2–50 players. Friends only. Last player standing wins.'
+          : '2–6 friends vs 10 bots. Start at ' +
+            landings[landing].name +
+            ' or change the drop site on the home screen.'
   }
   click('royaleRoom', () => select('royale'))
-  click('driveRoom', () => select('drive'))
-  click('clash', () => select('clash'))
   select(preferred)
   for (const k of ['versus', 'coop']) click(k, () => select(k))
   function connect(join) {
@@ -335,33 +271,19 @@ function showParty({ code, mode, me, names }) {
     ready = names.length >= 2
   dialog(
     'room',
-    mode === 'drive'
-      ? 'City Drive'
-      : mode === 'clash'
-        ? 'City Battle'
-        : mode === 'coop'
-          ? 'Co-op squad'
-          : mode === 'royale'
-            ? 'Royale room'
-            : 'Versus room',
+    mode === 'coop' ? 'Co-op squad' : mode === 'royale' ? 'Royale room' : 'Versus room',
     '<div class="partyGrid"><div><div class="partyHeader"><div>Room code<br><b id="partyCode"></b></div><small id="count"></small></div>' +
       '<div class="inviteRow">' +
       btn('share', 'Invite') +
       btn('copy', 'Copy link') +
       '</div>' +
-      '<p class="rule">Share the code or link. Friends can join in their browser or the app.</p>' +
+      '<p class="rule">' +
+      (host && mode === 'coop'
+        ? 'Meet at ' + landings[landing].name
+        : 'Share the code or link. Friends can join in their browser or the app.') +
+      '</p>' +
       '<p id="socialMsg" role="status"></p></div><div><div id="roster"></div>' +
-      btn(
-        'launch',
-        host
-          ? ready
-            ? mode === 'drive'
-              ? 'Start drive'
-              : 'Start match'
-            : 'Waiting for friends'
-          : 'Waiting for host',
-        true,
-      ) +
+      btn('launch', host ? (ready ? 'Start match' : 'Waiting for friends') : 'Waiting for host', true) +
       '</div></div>',
   )
   $('count').textContent = names.length + (mode === 'coop' ? ' / 6' : ' / 50')
@@ -378,7 +300,7 @@ function showParty({ code, mode, me, names }) {
   })
   $('launch').disabled = !host || !ready
   click('launch', () => {
-    friends.send({ type: 'start' })
+    friends.send({ type: 'start', landing: mode === 'coop' ? landing : undefined })
     $('launch').disabled = true
   })
   const url = ORIGIN + '/?room=' + code
@@ -433,7 +355,7 @@ function help() {
   dialog(
     'help',
     'How to play',
-    '<p><b>Solo Royale</b> pits you against 49 bots. Stay inside the white circle and survive. The dotted ring marks the next safe zone. Red dots show nearby threats.</p><p><b>Free Roam</b> lets you explore without enemies or a time limit. After landing, open the map and choose Travel to a landmark to visit another site.</p><p><b>City Drive</b> works offline or in a private room. Pick a street in the top menu. Hold GO or W to accelerate, steer with the arrows and tap View or press C for a bird’s-eye view. Use Reset or R to return to the start of that stop. Stop and choose Walk or press B. Return to the orange car marker to get back in. Dusk uses hardware graphics.</p><p><b>City Battle</b> is for 2–50 friends. Drag to look, hold fire to shoot, tap Aim to zoom and tap the ammo card to reload. On PC use arrows to aim, F to shoot, E for the optic, R to reload and G to pick up gear. Stay inside the shrinking circle. Cars give some protection.</p><p><b>Play with friends</b> supports up to 50 players in Royale or Versus. Invite by link or code. Co-op supports 2–6 friends. Online matches continue while you open the menu.</p><h3>' +
+    '<p><b>Solo Royale</b> pits you against 49 bots. Stay inside the white circle and survive. The dotted ring marks the next safe zone. Red dots show nearby threats.</p><p><b>Free Roam</b> lets you explore without enemies or a time limit. After landing, open the map and choose Travel to a landmark to visit another site.</p><p><b>Enter buildings</b> through open doors. Find weapons and armour inside. Face Manimedai from the south, walk inside and turn right to climb the staircase. At the college, walk around the fountain to reach the main hall.</p><p><b>Play with friends</b> supports up to 50 players in Royale or Versus. Invite by link or code. Co-op supports 2–6 friends. Online matches continue while you open the menu.</p><h3>' +
       (touch ? 'Touch controls' : 'Desktop controls') +
       '</h3>' +
       tips +
@@ -646,9 +568,7 @@ function mapDialog() {
       (roam ? '' : '<p>Stay in the white ring. The dashed ring is the next zone.</p>') +
       '<p id="routeTip"></p>' +
       '<div class="viewTools"><button id="highway">Road guide</button><button id="passes">Hill roads</button>' +
-      (m.roam && !m.online && m.active
-        ? '<button id="airView">Aerial view</button><button id="cityTrip">City Drive</button>'
-        : '') +
+      (m.roam && !m.online && m.active ? '<button id="airView">Aerial view</button>' : '') +
       '</div>' +
       (roam
         ? ''
@@ -657,7 +577,6 @@ function mapDialog() {
       btn('done', 'Resume', !m.roam) +
       '</div>',
   )
-  if ($('cityTrip')) click('cityTrip', () => startDrive())
   if ($('travel')) click('travel', () => chooseSite(true))
   click('highway', () => roadGuide())
   click('passes', () => roadGuide(true))
@@ -1430,7 +1349,6 @@ function ambience() {
 }
 function loop(stamp) {
   requestAnimationFrame(loop)
-  if (drive) return drive.frame(stamp)
   if (!playing && ambient && !ambient.muted) {
     ambience()
     ambient.muted = true

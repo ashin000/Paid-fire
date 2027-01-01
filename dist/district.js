@@ -32,8 +32,8 @@ export const arches = Array.from({ length: 28 }, (_, i) => (i - 13.5) * 4)
 export const wings = [
   [-17, 1, 13, 16, 5],
   [17, 1, 13, 16, 5],
-  [-15, -13, 16, 10, 5.8],
-  [15, -13, 16, 10, 5.8],
+  [-17, -13, 16, 10, 5.8],
+  [17, -13, 16, 10, 5.8],
   [0, -13, 14, 12, 9.5],
 ]
 export const lake = [
@@ -235,7 +235,6 @@ export function buildColliders(add) {
   local(station, 0, -14, 43, 6, -1, 5.5)
   local(station, 0, -7.2, 0.3, 0.3, -1, 3.9)
   local(station, 0, -9, 43, 5, 3.85, 4.25)
-  for (const [u, v, w, d, h] of wings) local(palace, u, v, w, d, -1, h + 1.9)
   local(palace, 0, 14, 11, 6, 3.48, 8)
   local(bridge, 0, 0, 112, 5.1, -1.1, 0)
   for (const z of [-2.4, 1.1, 2.4]) local(bridge, 0, z, 112, 0.18, 0, 1.1)

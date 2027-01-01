@@ -1,5 +1,3 @@
-import { cityMode } from './streets.js'
-import { CityLink } from './city-link.js'
 import { arm, makeLoot, stockRoom } from './arsenal.js'
 import { pace } from './pose.js'
 import { move } from './physics.js'
@@ -202,7 +200,7 @@ export class Friends {
       '/rooms/' +
       (code || 'new') +
       '?' +
-      new URLSearchParams({ name, mode, v: '9' })
+      new URLSearchParams({ name, mode, v: '10' })
     const ws = (this.ws = new WebSocket(url))
     const fail = (message) => {
       if (this.ws === ws) {
@@ -234,16 +232,8 @@ export class Friends {
           if (!this.game) this.ui.room(d)
           break
         case 'start':
-          if (cityMode(d.mode)) {
-            this.game = new CityLink(d, (p) => this.send(p))
-            this.ui.street(this.game)
-            break
-          }
           this.game = new OnlineMatch(d, this.ui.events, (p) => this.send(p))
           this.ui.start(this.game)
-          break
-        case 'street':
-          if (this.game instanceof CityLink) this.game.frame(d)
           break
         case 'frame':
           if (this.game && !this.game.result) this.game.frame(d)

@@ -414,7 +414,6 @@ export function* buildScenery(scene, gl = false) {
         b.box(X, y + 0.84, z + (d / 2) * j, 0.41, 5.93, 0.41, ivory)
       }
       b.box(x, y + 3.15, Z, 3.23, 0.23, 0.48, trim)
-      b.box(X, y + 0.93, z, 0.57, 0.18, 3.36, ivory)
       b.box(X, y + 2.53, z, 0.48, 0.18, 3.35, trim)
       b.box(x, y + 3.67, Z, w + 0.6, 0.18, 0.42, ivory)
     }

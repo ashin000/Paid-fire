@@ -114,7 +114,10 @@ test('Asphalt and paint stay above the rendered terrain through bends on every g
               ? grid[k] * (1 - u - v) + grid[k + 1] * u + grid[k + size] * v
               : grid[k + size + 1] * (u + v - 1) + grid[k + size] * (1 - u) + grid[k + 1] * (1 - v)
           const gap = y - floor
-          assert(markings ? gap > 0.06 && gap < 0.11 : gap > 0.02 && gap < 0.06)
+          assert(
+            markings ? gap > 0.06 && gap < 0.11 : gap > 0.02 && gap < 0.06,
+            JSON.stringify({ gap, x, z, markings }),
+          )
         }
     },
     quad(a, b, c, d, color) {
@@ -122,6 +125,7 @@ test('Asphalt and paint stay above the rendered terrain through bends on every g
       this.tri(a, c, d, color)
     },
     box() {},
+    cyl() {},
   }
   Array.from(hillRoads(() => batch, grid))
   assert(tar > 5000 && paint > 5000)

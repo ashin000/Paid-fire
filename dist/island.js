@@ -1,3 +1,14 @@
+import {
+  buildSites,
+  registerRoom,
+  foyerHeight,
+  marketRooms,
+  royalRooms,
+  projectArea,
+  towerFloor,
+  approach,
+} from './quarters.js'
+import { parvFloor, parvGround, parvSolids, busStops, atParv } from './parv.js'
 import { roadSurface } from './roadbed.js'
 import { junction, flyoverFloor } from './interchange.js'
 import { roads, stops, climbs, hillStops } from './roads.js'
@@ -64,6 +75,8 @@ for (const i of [1, 2, 4, 5, 6, 10]) places.push(stops[i])
 // Place labels follow the actual site, including gates, approaches and the
 // full length of the aqueduct. A nearby village centre may be closer on the map.
 export function placeAt(p) {
+  const drop = landings.find((o, i) => i !== 11 && dist(o, p) < 3.05)
+  if (drop) return drop.name
   const dx = (t) => Math.abs(p.x - t.x)
   const dz = (t) => p.z - t.z
   const { bridge, station, palace } = towns
@@ -76,13 +89,19 @@ export function placeAt(p) {
     return 'Padmanabhapuram Palace'
   if (flyoverFloor(p.x, p.z) !== null) return 'Marthandam'
   for (const t of hillStops) if (dist(p, t) < 12) return t.name
+  const building = plot(p.x, p.z, 1)
+  if (Math.abs(p.x + 308) < 6.92 && p.z > -143 && p.z < -121) return 'CSI District Church'
+  if (Math.abs(p.x + 111) < 19 && p.z > 37 && p.z < 71) return 'St. Xavier’s College'
+  if (Math.hypot(p.x + 19, p.z - 93) < 7.65) return 'Manimedai'
+  if (busStops.some((t) => Math.hypot(p.x - t.x, p.z - t.z) < 5.9)) return 'Parvathipuram'
+  if (building?.name && building.id !== 'store') return building.name
   const place = places.reduce((a, b) => (dist(a, p) < dist(b, p) ? a : b))
   return dist(p, place) < 54 ? place.name : 'Kanyakumari'
 }
 
 export const landings = [
   ['Cape Comorin', 'Sea bridge', 0, 303, Math.PI],
-  ['Nagercoil', 'City streets', -19, 93],
+  ['Manimedai', 'Nagercoil • Clock tower', -19, 120.8, 0, 0.182],
   ['Vattakottai', 'Fort gates', 185, 232],
   ['Muppandal', 'Wind farm', 245, -116],
   ['Colachel', 'Harbour', -256, 65, Math.PI],
@@ -93,7 +112,28 @@ export const landings = [
   ['Thiruparappu Falls', 'Cascades', -235, -207, 0, 0.018],
   ['Pechiparai Dam', 'Reservoir', -141, -288, 0, -0.09],
   ['Mathoor Walkway', 'On the bridge', -225, -164, Math.PI / 2, -0.09],
-].map(([name, detail, x, z, angle = 0, pitch = -0.082]) => ({ name, detail, x, z, angle, pitch }))
+  ['St. Xavier’s College', 'Chunkankadai', -106, 31.7, -2.978, 0.178],
+  ['CSI District Church', 'Marthandam', -308, -116.55, 0, 0.485],
+  ['Parvathipuram', 'Flyover • Bus stops', -95.88, 51, 0.812, -0.017],
+  ['Thuckalay', 'Bus stand', -180, -43, -Math.PI / 2, 0.022],
+  ['Rajas Mall', 'Nagercoil', -25, 104, -1.703, 0.235],
+  ['Nagaraja Temple', 'Nagercoil', 10, 97, 0, 0.219],
+  ['Nagercoil Junction', 'Railway station', 18, 94, Math.PI, 0.235],
+  ['St. Xavier’s Cathedral', 'Kottar', -24.5, 128, -Math.PI / 2, 0.308],
+  ['Kalaivanar Maligai', 'Nagercoil', -4, 94, -3.08, 0.135],
+  ['NMCC', 'Marthandam', -319, -136, -0.08, 0.172],
+  ['Anand Cinemas', 'Marthandam', -332, -85, Math.PI, 0.045],
+  ['New Bus Stand', 'Marthandam', -317, -69, Math.PI, 0.019],
+].map(([name, detail, x, z, angle = 0, pitch = -0.082], index) => ({
+  name,
+  detail,
+  x,
+  z,
+  angle,
+  pitch,
+  // Land on the selected forecourt. Automatic glide can overshoot short streets.
+  glide: index < 12 ? 0.28 : 0,
+}))
 
 function natural(x, z) {
   if (z >= 330) {
@@ -115,7 +155,14 @@ function raw(x, z) {
   // Preserve the flat footprint under hard-surfaced landmarks.
   if (Math.abs(x + 41) <= 23 && z > 25 && z < 75) return 5.5
   if (Math.abs(x + 175) >= 54 && Math.abs(x + 175) <= 59 && Math.abs(z + 163) <= 3.4) return 21
-  return roadSurface(x, z, natural(x, z))
+  let value = parvGround(x, z, roadSurface(x, z, natural(x, z)))
+  const level = (distance, base, range) => {
+    const f = clamp(distance / range, 0, 1)
+    value = base + (value - base) * f * f * (3 - 2 * f)
+  }
+  if (Math.abs(x + 19) < 21 && Math.abs(z - 93) < 21) level(Math.hypot(x + 19, z - 93) - 13, 4.45, 7)
+  if (x < -85 && x > -139 && z > 31 && z < 78) level(Math.max(Math.abs(x + 111) - 21, 39 - z, z - 71), 5.8, 7)
+  return value
 }
 // Only nearby road segments affect traction or surface material.
 const segments = new Map()
@@ -240,22 +287,15 @@ function building(x, z, i) {
   if (coastTown) return i % 3 === 1 ? 'tiled' : 'lodge'
   return i % 4 === 0 ? 'terrace' : 'tiled'
 }
-// Exterior landmarks replace residential lots. Weapons are placed outdoors
-// before street props are generated so a closed facade never traps loot.
-export const civicSites = [
-  ['temple', 11, 84, 10, 8, 0.36, 10, 0],
-  ['hall', -6, 109, 10, 6, 0.33, 5, Math.PI],
-  ['rail', 17, 106, 14, 7, 0.25, 4, Math.PI],
-  ['mall', -40, 105, 6, 12, 0.36, 7, Math.PI / 2],
-  ['xavier', -40, 126, 8.5, 9, 0.36, 9.7, Math.PI / 2],
-  ['nmcc', -319, -149, 12, 7, 0.25, 4.4, 0],
-  ['anand', -333, -71, 11, 7, 0.36, 5, Math.PI],
-  ['clock', -10, 85, 4.9, 4.9, 0.71, 14.6, 0],
-  ['thuck', -191, -42, 3, 13, 0.33, 2.4, Math.PI / 2],
-  ['newbus', -300, -58, 15, 2.6, 0.25, 1.92, Math.PI],
-].map(([id, x, z, w, d, scale, h, angle]) => ({ id, x, z, w, d, scale, h, angle, y: raw(x, z) }))
+export const civicSites = buildSites(raw)
+export const rooms = [...civicSites, ...marketRooms, ...royalRooms]
+const clockBase = civicSites.find((o) => o.id === 'clock').y
+const reservedLot = (x, z, pad = 0) =>
+  projectArea(x, z) ||
+  busStops.some((t) => Math.hypot(x - t.x, z - t.z) < 4.45 + pad) ||
+  civicSites.some((o) => approach(o, x, z) < 1.45 + pad)
 export const houses = layout
-  .filter(([x, z]) => !civicSites.some((o) => o.x === x && o.z === z))
+  .filter(([x, z, w, d]) => !reservedLot(x, z, Math.max(w, d) / 2))
   .filter(([x, z, w, d]) => !reserved(x, z, 9) && roadDist(x, z) >= Math.hypot(w, d) * 0.5 + 3.7)
   .map(([x, z, w, d], i) => ({
     x,
@@ -275,9 +315,9 @@ function bucket(map, i, j, object) {
   if (!map.has(key)) map.set(key, [])
   map.get(key).push(object)
 }
-for (let h of [...houses, ...civicSites])
-  for (let i = grid(h.x - 12); i <= grid(h.x + 12); i++)
-    for (let j = grid(h.z - 12); j <= grid(h.z + 12); j++) bucket(zones, i, j, h)
+for (let h of [...houses, ...rooms])
+  for (let i = grid(h.x - h.w / 2 - 7); i <= grid(h.x + h.w / 2 + 7); i++)
+    for (let j = grid(h.z - h.d / 2 - 7); j <= grid(h.z + h.d / 2 + 7); j++) bucket(zones, i, j, h)
 function plot(x, z, pad) {
   return zones
     .get(grid(x) * 256 + grid(z))
@@ -285,14 +325,26 @@ function plot(x, z, pad) {
 }
 export function inside(x, z, pad = 0.45) {
   const site = plot(x, z, pad)
-  return site?.id ? undefined : site
+  return site
 }
 export function height(x, z, feet = Infinity) {
   if (onDeck(x, z, feet)) return towns.bridge.y
-  return flyoverFloor(x, z, feet) ?? groundHeight(x, z)
+  return (
+    towerFloor(x, z, feet, clockBase) ??
+    parvFloor(x, z, feet) ??
+    flyoverFloor(x, z, feet) ??
+    groundHeight(x, z)
+  )
 }
 export function groundHeight(x, z) {
-  const o = plot(x, z, 5)
+  if (Math.abs(x + 308) < 7.8 && z >= -143 && z < -121.2 && roadDist(x, z) > 4.3) {
+    const f = clamp((-z - 121.2) / 7.3, 0, 1)
+    return 6 + 1.52 * f
+  }
+  const o = plot(x, z, 1) || plot(x, z, 5)
+  if (o && o.id === 'church' && roadDist(x, z) > 4.4)
+    return mix(raw(x, z), o.y, clamp((4 - approach(o, x, z)) / 4, 0, 1))
+  if (o && approach(o, x, z) < 0.51 && roadDist(x, z) > 3.2) return o.y
   if (!o || roadDist(x, z) < 3.2) return raw(x, z)
   let f = Math.max(Math.abs(x - o.x) - o.w / 2, Math.abs(z - o.z) - o.d / 2)
   return f <= 1 ? o.y : mix(raw(x, z), o.y, Math.min((5 - f) / 4, (roadDist(x, z) - 3.2) / 2.6))
@@ -429,7 +481,11 @@ export function sees(a, b, eye = eyeHeight(a) - 0.03) {
     d = Math.hypot(dx, dy, dz) || 0.01
   return trace(a.x, a.y + eye, a.z, dx / d, dy / d, dz / d, d) >= d - 0.04
 }
-for (const o of civicSites) solid(o.x, o.z, o.w, o.d, o.y - 1, o.y + o.h)
+for (const o of rooms) registerRoom(o, solid)
+parvSolids(solid)
+// The fountain sits off the campus entrance lane. Walk around the basin.
+solid(-111, 48, 4.05, 4.05, 5.55, 6.53)
+solid(-111, 48, 0.82, 0.82, 6.53, 9.15)
 for (let house of houses) {
   let { x, y, z, w, d } = house
   function wall(xx, zz, ww, dd, lo = -1, hi = 3.9) {
@@ -444,7 +500,6 @@ for (let house of houses) {
       wall(x + (k * w) / 2, z + (1.45 + b / 2) * s, 0.28, b)
     }
     wall(x, z + (k * d) / 2, 2.8, 0.28, 3.15)
-    wall(x + (k * w) / 2, z, 0.28, 2.9, -1, 0.95)
     wall(x + (k * w) / 2, z, 0.28, 2.9, 2.5)
   }
   const top = house.style === 'shop' ? 7.85 : house.style === 'tiled' ? 5.6 : 4.73
@@ -453,6 +508,7 @@ for (let house of houses) {
 solid(26, -106, 5.8, 5.8, 0, height(26, -106) + 26)
 function prop(kind, x, z, w, d, h, c = 0) {
   if (
+    reservedLot(x, z, Math.max(w, d) / 2) ||
     reserved(x, z, Math.max(w, d) / 2 + 1) ||
     shore(x, z) < 1 ||
     roadDist(x, z) < 3.5 + Math.hypot(w, d) * 0.5 ||
@@ -524,6 +580,7 @@ for (let i = 0; i < 174; i++) {
     z = h.z + range(-7, 7)
   if (
     !landings.some((t) => Math.hypot(x - t.x, z - t.z) < 9) &&
+    !reservedLot(x, z, 1) &&
     !blocked(x, z, 1.5) &&
     roadDist(x, z) > 4.4 &&
     !reserved(x, z, 1.5)
@@ -538,6 +595,7 @@ for (let i = 0; i < 608; i++) {
     landings.some((t) => Math.hypot(x - t.x, z - t.z) < 9) ||
     reserved(x, z, w) ||
     roadDist(x, z) < w * 0.6 + 3 ||
+    reservedLot(x, z) ||
     blocked(x, z, w * 0.62) ||
     inside(x, z, 2)
   )
@@ -558,6 +616,7 @@ for (let i = 0; i < 2950; i++) {
     reserved(x, z, 1.6) ||
     inside(x, z, 2.5) ||
     roadDist(x, z) < 5.65 ||
+    reservedLot(x, z) ||
     blocked(x, z, 1.9) ||
     landings.some((t) => Math.hypot(t.x - x, t.z - z) < 8) ||
     Math.hypot(x + 8, z - 44) < 9
@@ -571,6 +630,7 @@ for (let i = 0; i < 2950; i++) {
 const grove = randomStream(372)
 function plant(x, z, palm, scale) {
   if (
+    reservedLot(x, z) ||
     blocked(x, z, 0.9) ||
     deepWater(x, z) ||
     inside(x, z, 2) ||
@@ -630,10 +690,11 @@ for (let i = 0; i < 55; i++) {
   const u = (i % 2 ? 1 : -1) * (23 + grove() * 37)
   plant(junction.x + u, junction.z + 25 + grove() * 21, grove() < 0.64, 7)
 }
-for (const { x, z, angle } of landings) {
+for (const { x, z, angle, glide } of landings) {
+  const ahead = glide ? 6 : 2.23
   supplies.push({
-    x: x + 1.5 * cos(angle) + sin(angle) * 6,
-    z: z - cos(angle) * 6 + sin(angle) * 0.85,
+    x: x + 1.5 * cos(angle) + sin(angle) * ahead,
+    z: z - cos(angle) * ahead + sin(angle) * 0.85,
     kind: 'gun',
     starter: true,
   })
@@ -664,6 +725,13 @@ for (const { x, z, w, d, angle } of civicSites) {
     ...openPoint(x + dx * (w / 2 + 2) + dz * 1.8, z + dz * (d / 2 + 2) + dx * 1.8),
     kind: pick(['vest', 'kit', 'ammo', 'upgrade']),
   })
+}
+supplies.push({ x: -20.68, z: 94.9, kind: 'gun', rare: true, level: foyerHeight })
+for (const o of rooms) {
+  const pt = o.world(o.id === 'clock' ? -1.06 : 0, o.id === 'clock' ? 0.67 : 0)
+  supplies.push({ ...pt, kind: 'gun', rare: o.id === 'sxcce' || o.id === 'church' })
+  const extra = o.world(-0.88, Math.max(0.38, o.depth / 2 - 1.25))
+  if (!blocked(extra.x, extra.z)) supplies.push({ ...extra, kind: 'vest' })
 }
 for (let h of houses) supplies.push({ x: h.x, z: h.z + 2, kind: 'gun' })
 for (let h of houses) supplies.push({ x: h.x, z: h.z, kind: pick(['vest', 'kit', 'ammo', 'upgrade']) })

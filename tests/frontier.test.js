@@ -78,7 +78,7 @@ test('Switching, swapping loot, healing and reloading exit scope and cannot open
 
 test('All landing routes stay open and new street cover blocks movement and shots', () => {
   assert.deepEqual([...new Set(houses.map((h) => h.style))].sort(), ['lodge', 'shop', 'terrace', 'tiled'])
-  assert.equal(landings.length, 12)
+  assert.equal(landings.length, 24)
   for (let i = 0; i < landings.length; i++) {
     const { me } = landed(i)
     assert(!blocked(me.x, me.z, 0.43, me.y), landings[i].name)

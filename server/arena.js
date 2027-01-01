@@ -1,7 +1,7 @@
 import { CAPACITY, dropGun, makeLoot, stockRoom } from '../dist/arsenal.js'
 import { advanceShots } from '../dist/physics.js'
 import { Match } from '../dist/match.js'
-import { clamp, dist, face, height, openPoint, randomStream, sees, TAU } from '../dist/island.js'
+import { clamp, dist, face, height, landings, openPoint, randomStream, sees, TAU } from '../dist/island.js'
 
 export const MAX_PLAYERS = CAPACITY
 export const limitFor = (mode) => (mode === 'coop' ? 6 : MAX_PLAYERS)
@@ -30,7 +30,7 @@ export const cleanName = (name) =>
 // One inventory and camera per player. The storm, actors, health and crates
 // belong to this simulation. Clients may submit controls only.
 export class Arena {
-  constructor(names, mode, seed = Date.now()) {
+  constructor(names, mode, seed = Date.now(), landing = null) {
     if (names.length < 2 || names.length > limitFor(mode)) throw new Error('Invalid team size')
     this.coop = mode === 'coop'
     this.royale = mode === 'royale'
@@ -50,13 +50,37 @@ export class Arena {
     // the field for other players and bot backfill, without double booking.
     const starts = this.clock.actors.slice()
     ;[starts[1], starts[16]] = [starts[16], starts[1]]
+    // Squad spawns use the host's selected landmark. Offsets follow the front
+    // of the building, so everyone approaches the same door after joining.
+    const meetup = this.coop && Number.isInteger(landing) ? landings[landing] : null
+    const group = []
+    const meetingPoint = (i) => {
+      if (!meetup) return openPoint(-9 + 3.6 * i, 46, 1)
+      const { x, z, angle } = meetup
+      for (let k = 0; k < 85; k++) {
+        const dx = 1.64 * [0, -1, 1, -2, 2][k % 5],
+          row = Math.floor(k / 5),
+          back = Math.ceil(row / 2) * (row % 2 ? 1.62 : -1.62)
+        const p = openPoint(
+          x + Math.cos(angle) * dx - Math.sin(angle) * back,
+          z + Math.sin(angle) * dx + Math.cos(angle) * back,
+          0.68,
+          true,
+        )
+        if (group.some((q) => dist(p, q) < 1.36)) continue
+        if (Math.abs(height(p.x, p.z) - height(x, z)) > 1.75) continue
+        group.push(p)
+        return p
+      }
+      return openPoint(x, z, 1, true)
+    }
     this.players = names.map((name, i) => {
       const m = new Match(true, (k, v) => this.event(i, k, v), seed + i, 0, this.clock.loot)
       const a = (TAU * i) / names.length
       const pos = this.large
         ? { x: starts[i].x, z: starts[i].z }
         : this.coop
-          ? openPoint(-9 + 3.6 * i, 46, 1)
+          ? meetingPoint(i)
           : openPoint(18 * Math.cos(a), -53 + 18 * Math.sin(a), 1)
       Object.assign(m.me, pos, {
         id: i,
@@ -65,9 +89,9 @@ export class Arena {
         team: this.coop ? 1 : 0,
         human: true,
       })
-      m.angle = m.me.yaw = this.coop ? 0 : face(pos, { x: 0, z: this.large ? 0 : -53 })
+      m.angle = m.me.yaw = this.coop ? meetup?.angle || 0 : face(pos, { x: 0, z: this.large ? 0 : -53 })
       m.descent = false
-      m.pitch = this.coop ? -0.07 : -0.025
+      m.pitch = this.coop ? (meetup?.pitch ?? -0.07) : -0.025
 
       m.camera(0, true)
       return m
@@ -79,7 +103,8 @@ export class Arena {
         p.z - 1.65 * Math.cos(angle) + 1.14 * Math.sin(angle),
       )
       const id = 2 + Math.floor(random() * 3)
-      if (dist(p, { x, z }) > 3 || !sees(p, { x, z, y: height(x, z) })) return [p.x, p.z, id]
+      if (Math.abs(height(x, z) - p.y) > 1.75 || dist(p, { x, z }) > 3 || !sees(p, { x, z, y: height(x, z) }))
+        return [p.x, p.z, id]
       return [x, z, id]
     })
     stockRoom(this.clock.loot, this.starts)

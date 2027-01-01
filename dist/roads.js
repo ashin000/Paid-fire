@@ -14,7 +14,7 @@ export const stops = [
   ['Chunkankadai', -101, 24],
   ['Parvathipuram', -76, 42],
   ['Vadasery Bus Stand', -41, 63],
-  ['Nagercoil', -19, 93],
+  ['Nagercoil', -27.6, 93],
   ['Suchindram', -16, 146],
   ['Kottaram', 0, 253],
   ['Kanniyakumari', 0, 319],
@@ -60,6 +60,12 @@ function smooth(path, lock = []) {
   line.push(path.at(-1))
   return line
 }
+// The four roads reach the kerb of Tower Junction. Their centre lines
+// follow the roundabout instead of cutting through the clock chamber.
+const circle = Array.from({ length: 33 }, (_, i) => {
+  const a = (Math.PI * i) / 16
+  return i === 8 ? points[8] : [-19 - 8.6 * Math.sin(a), 93 - 8.6 * Math.cos(a)]
+})
 export const trunk = smooth(
   [
     ...highway,
@@ -78,15 +84,15 @@ export const trunk = smooth(
     [-116, 1],
     [-105, 7],
     points[5],
-    [-89, 33],
+    [-89, 32.64],
     points[6],
+    [-64, 50.64],
     [-63, 61],
     points[7],
     [-26, 63],
     [-18, 64],
     [-13, 71],
-    [-19, 85],
-    points[8],
+    ...circle.slice(0, 17),
     [-20, 111],
     [-16, 124],
     points[9],
@@ -284,11 +290,10 @@ export const roads = [
     [136, -5, 9],
   ]),
   smooth([
-    [-103, 1],
-    [-84, 37],
-    [-73, 59],
-    [-40, 87],
+    [-63, 61],
+    [-40, 89],
     points[8],
+    ...circle.slice(9, 25),
     [30, 95],
     [63, 79],
     [83, 53],
@@ -306,12 +311,19 @@ export const roads = [
     [66, -61, 10],
     [90, -27, 6],
   ]),
+  circle,
+  smooth([
+    [-105, 7],
+    [-108, 27],
+    [-107, 36],
+    [-111, 44],
+  ]),
   [[-367, -124], [-358, -120], highway[0]],
 ]
 
 // Resample by arc length. The same normals define paint, crash barriers,
 // camera stops and the width checked by the movement tests.
-function stations(path) {
+export function stations(path) {
   const distances = [0]
   let total = 0
   for (let i = 1; i < path.length; i++) {

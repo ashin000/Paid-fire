@@ -91,7 +91,7 @@ test('Both branches have a continuous path from the lower road up to the deck', 
   d.tick(1 / 60, { gas: 1, steer: 1 })
   assert.equal(d.exit, null)
 })
-test('District models replace compact housing with solid footprints and bilingual signs', () => {
+test('District models replace compact housing with open ground floors and bilingual signs', () => {
   const signs = []
   for (const site of [...civicSites, { id: 'sxcce' }, { id: 'church' }]) {
     const b = new Batch()
@@ -99,7 +99,9 @@ test('District models replace compact housing with solid footprints and bilingua
     assert(b.v.length > 400 && b.v.every(Number.isFinite), site.id)
     if (site.x === undefined) continue
     assert(!houses.some((h) => h.x === site.x && h.z === site.z))
-    assert(blocked(site.x, site.z), site.id)
+    assert(!blocked(site.x, site.z), site.id)
+    const wall = site.world(site.width / 2 - 0.15, 0)
+    assert(blocked(wall.x, wall.z), site.id)
   }
   assert(signs.some((s) => s.en.includes('NMCC')))
   assert(signs.every((s) => s.ta && s.en))

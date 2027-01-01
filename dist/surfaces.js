@@ -27,10 +27,8 @@ function roadMask(renderer) {
   for (const path of roads) stroke(path, path === trunk ? 8.05 : 6.32, '#ffffef')
   for (const path of roads) stroke(path, path === trunk ? 7.58 : 5.92, '#ffff00')
   for (const path of roads) stroke(path, path === trunk ? 7.12 : 5.43, '#e7e700')
-  // Erase edge paint through crossings and add separate centre dashes.
-  for (const path of roads) stroke(path, path === trunk ? 6.8 : 5.01, '#ffff00')
-  for (const path of roads)
-    stroke(path, path === trunk ? 0.32 : 0.245, '#ffffff', path === trunk ? [3.57, 3.14] : [1.81, 3.6])
+  // Keep the atlas under the physical pavement for distant terrain LOD.
+  for (const path of roads) stroke(path, path === trunk ? 8.28 : 6.95, '#ffff00')
   const map = new T.CanvasTexture(c)
   map.flipY = false
   map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())

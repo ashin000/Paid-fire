@@ -81,7 +81,7 @@ for (const k of [-1, 1]) {
     shops.push([
       x,
       bend(x) + k * (16.5 + (Math.abs(i) % 3) * 0.6),
-      10.3,
+      k < 0 && (i === -3 || i === -1) ? 7.01 : 10.3,
       9,
       7.4 + (((i + 5) * 7 + (k + 1)) % 4) * 2.62,
       'highway',
@@ -91,15 +91,13 @@ for (const k of [-1, 1]) {
     shops.push([k * (15.4 + i * 0.65), 29 + i * 10.2, 9.2, 9.8, 7.6 + ((i + 3 * k + 5) % 3) * 2.9, 'market'])
 }
 // Recessed businesses around the slip roads, leaving both sightlines clear.
-shops.push([-22.7, 17.95, 9.2, 8.8, 8.3, 'highway'], [22.48, 18.8, 9.14, 8.8, 10.3, 'highway'])
+shops.push([-22.7, 17.95, 7.5, 8.8, 8.3, 'highway'], [22.48, 18.8, 7.5, 8.8, 10.3, 'highway'])
 export const church = [-21, -18.3, 10.9, 13.4, 10.6]
 export const marketBus = { x: 4.5, z: 12.15 }
 export function flyoverVolumes(add) {
   const { x, z, y } = junction
-  for (const [u, v, w, d, h] of [...piers, ...shops, church])
-    add(x + u, z + v, w, d, y - 0.7, y + (h > rise ? h : h - 0.7))
+  for (const [u, v, w, d, h] of piers) add(x + u, z + v, w, d, y - 0.7, y + (h > rise ? h : h - 0.7))
   add(x + marketBus.x, z + marketBus.z, 2.8, 10.45, y, y + 3.41)
-  add(x - 21, z - 13.7, 3.96, 4.1, y + 8, y + 20.9)
   for (const path of carriageways) {
     for (let i = 1; i < path.length; i++) {
       const [a, b, left, right] = path[i - 1],

@@ -10,7 +10,6 @@ import {
   gore,
   split,
   shops,
-  church,
 } from './interchange.js'
 const steel = 0x43494a,
   white = 0xf1ebdb,
@@ -162,61 +161,6 @@ function spanMesh({ b, quad, box, pole, p, sign }) {
   sign(-31.145, rise + 4.8, 2.23, 4.24, 1.23, 'சந்தை சாலை', 'MARKET RD →', 0x205b42, -Math.PI / 2)
   sign(-30.86, rise + 4.8, 0, 7.26, 1.43, 'குழித்துறை', 'KUZHITHURAI ↑', 0x205b42, Math.PI / 2)
 }
-function cathedral({ b, box, pole, p, sign }) {
-  const [x, z, w, d, h] = church
-  const bone = 0xd9c8a5,
-    ochre = 0xa99171,
-    smoke = 0x484436
-  box(x, h * 0.5, z, w, h, d, bone, 1)
-  box(x, 10.59, z, w + 0.36, 0.35, d + 0.38, 0x755b48, 2)
-  // The pitched nave remains visible behind the bell tower.
-  for (const side of [-1, 1]) {
-    const peak = p(x, 15.45, z - 7)
-    b.layer = 1
-    if (side === 1) b.tri(peak, p(x - w / 2, 10.5, z - 7), p(x + w / 2, 10.5, z - 7), bone)
-    b.layer = 2
-    b.quad(
-      peak,
-      p(x, 15.45, z + 4),
-      p(x + side * (w / 2 + 0.28), 10.58, z + 4),
-      p(x + side * (w / 2 + 0.28), 10.58, z - 7),
-      smoke,
-    )
-    for (let i = -3; i <= 2; i++) {
-      const u = x + side * 5.48,
-        v = z + 1.73 * i
-      box(u, 6.96, v, 0.13, 3.26, 0.92, 0x374044, 8)
-      box(u + side * 0.06, 6.62, v, 0.08, 3.83, 0.107, ochre)
-      box(u, 4.01, v + 0.8, 0.53, 8.45, 0.31, bone, 1)
-    }
-  }
-  const front = z + 4.6
-  box(x, 9, front, 3.94, 18, 4.11, bone, 1)
-  for (let i = 0; i < 4; i++) {
-    const y = 4.05 + i * 4.57
-    box(x, y, front, 4.25, 0.33, 4.43, ochre, 1)
-    for (const k of [-1, 1]) {
-      box(x + 0.62 * k, y - 1.8, front + 2.078, 0.6, 2.33, 0.16, smoke)
-      box(x + 2 * k, y - 1.8, front, 0.08, 2.38, 0.77, smoke)
-      box(x + k * 1.72, 9.79, front + 2.1, 0.28, 18.1, 0.32, 0xf6e4bc, 1)
-    }
-  }
-  for (const k of [-1, 1])
-    for (const j of [-1, 1]) {
-      const u = x + k * 1.74,
-        v = front + j * 1.82
-      box(u, 18.39, v, 0.56, 2.12, 0.54, bone)
-      b.cyl(...p(u, 19.42, v), 0.57, 0.035, 2.21, ochre, 4)
-    }
-  for (const k of [-1, 1])
-    for (const i of [2.87, 4.33]) {
-      box(x + i * k, 5.6, z + d * 0.5, 0.81, 5, 0.088, smoke)
-      box(x + i * k, 5.6, z + d * 0.5 + 0.077, 0.074, 5, 0.04, bone)
-    }
-  pole(x, 18.32, front, 0.058, 3.74, 0x61432d)
-  box(x, 21.21, front, 1.49, 0.093, 0.096, 0x61432d)
-  sign(x, 3.56, front + 2.2, 3.48, 0.92, 'மார்த்தாண்டம்', 'CSI CHURCH', 0x734431)
-}
 function shopRow({ b, box, pole, sign, p }) {
   for (const [i, [x, z, w, d, h, street]] of shops.entries()) {
     const along = street === 'highway',
@@ -227,15 +171,24 @@ function shopRow({ b, box, pole, sign, p }) {
       along
         ? box(x + a, y, z + dir * (d / 2 + f), l, hh, depth, col, layer)
         : box(x + dir * (w / 2 + f), y, z + a, depth, hh, l, col, layer)
-    box(x, h / 2, z, w, h, d, c, 1)
+    box(x, (h + 3.14) / 2, z, w, h - 3.14, d, c, 1)
     box(x, h, z, w + 0.47, 0.34, d + 0.53, white, 1)
     box(x, h + 0.26, z, w, 0.35, d, 0x847c6b, 1)
     for (const k of [-1, 1]) {
       box(x, h + 0.6, z + k * (d - 0.18) * 0.5, w, 0.46, 0.19, c, 1)
       box(x + k * (w - 0.18) * 0.5, h + 0.6, z, 0.19, 0.46, d, c, 1)
       if (i % 3 === 1) box(x + 2.49, h + 0.58, z + k * 0.94, 3.57, 0.14, 1.84, 0x384d5b, 8)
-      front(k * 2.28, 1.48, 0.04, 4.25, 2.8, 0.14, i % 3 ? 0x4f5754 : 0x343b3e, i % 3 ? 4 : 8)
-      front(k * 4.76, 1.83, 0.07, 0.25, 3.66, 0.23, white, 1)
+      front(
+        k * ((along ? w : d) / 4 + 0.83),
+        1.48,
+        0.04,
+        (along ? w : d) * 0.5 - 1.91,
+        2.8,
+        0.14,
+        i % 3 ? 0x4f5754 : 0x343b3e,
+        i % 3 ? 4 : 8,
+      )
+      front(k * ((along ? w : d) / 2 - 0.2), 1.83, 0.07, 0.25, 3.66, 0.23, white, 1)
     }
     front(0, 3.24, 0.54, 10, 0.17, 1.35, accent[2])
     front(0, 3.9, 0.24, 9.82, 1.21, 0.28, accent[2])
@@ -373,7 +326,6 @@ export function market(draw) {
     }
   }
   shopRow(draw)
-  cathedral(draw)
   // Crossarms, insulators and three slack power lines on the service road.
   for (const k of [-1, 1]) {
     const z = (u) => k * 10.55 + bend(u)

@@ -87,7 +87,7 @@ export function arm(id, mag = weapons[id].capacity) {
 export function makeLoot(seed, duel = false) {
   const random = randomStream(seed ^ 0x39b3)
   const loot = supplies.map((s) => {
-    const slot = { ...s, y: height(s.x, s.z), taken: false }
+    const slot = { ...s, y: height(s.x, s.z) + (s.level || 0), taken: false }
     if (s.kind === 'gun') {
       const roll = random()
       Object.assign(slot, arm(s.rare ? 4 : roll < 0.4 ? 2 : roll < 0.76 ? 3 : 4))
@@ -117,7 +117,14 @@ export function nearbyGun(m) {
   let closest = null,
     best = 3.65
   for (const s of m.loot) {
-    if (s.kind !== 'gun' || s.taken || Math.abs(s.x - m.me.x) > best || s.unlock > m.groundTime) continue
+    if (
+      s.kind !== 'gun' ||
+      s.taken ||
+      Math.abs(s.y - m.me.y) > 1.85 ||
+      Math.abs(s.x - m.me.x) > best ||
+      s.unlock > m.groundTime
+    )
+      continue
     const d = dist(m.me, s)
     if (d < best && sees(m.me, s)) {
       best = d

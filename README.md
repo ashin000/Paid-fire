@@ -1,4 +1,4 @@
-# Last Shore Roadside
+# Last Shore Townscape
 
 [Play Last Shore online](https://last-shore.ashinravindran4.workers.dev/) · [Download Windows and Android builds](https://github.com/ashin000/Paid-fire/releases)
 
@@ -35,9 +35,9 @@ The packaging script verifies the official Electron archive, runs a desktop smok
 
 [Android APK runs](https://github.com/ashin000/Paid-fire/actions/workflows/android.yml) · [Download a published preview](https://github.com/ashin000/Paid-fire/releases)
 
-The **Android and Windows** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Roadside** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
+The **Android and Windows** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Townscape** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
 
-**Last Shore Roadside 9.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Crossroads, Last Shore Highlands, Last Shore Junction, Last Shore Frontier, Last Shore Streets, Last Shore Ghats, Last Shore Cape, Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Roadside preview, which erases that preview’s local progress. The only Android permission is internet access. The solo modes work offline, including all surface textures.
+**Last Shore Townscape 10.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Roadside, Last Shore Crossroads, Last Shore Highlands, Last Shore Junction, Last Shore Frontier, Last Shore Streets, Last Shore Ghats, Last Shore Cape, Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Townscape preview, which erases that preview’s local progress. The only Android permission is internet access. The solo modes work offline, including all surface textures.
 
 ## Hill roads
 
@@ -45,31 +45,21 @@ Open the minimap or press **M**, then choose **Hill roads**. In **Free Roam**, p
 
 The game uses a compressed terrain model. Elevation profiles, bends, junctions and buildings are designed for this game. Distances and grades differ from the real roads.
 
-## City Drive
+## Exploring towns on foot
 
-Choose **City Drive** on the home screen or on the map in offline Free Roam. The menu above the car jumps to 24 starting points. **Flyover** starts in the left lane at Pammam. **Lower road** starts on the service road. Choose **Market Road • upper fork** and hold **GO** to follow the curved exit to Gandhi Maithanam and the bus stand. Steering or reversing disengages the guide. **Marthandam Main Junction** followed by two taps on **View** gives a plan view of the triangular opening.
+The same Kanyakumari map is used for Free Roam, solo combat and online matches. Pick the pin on the home screen and choose a landing. A Co-op host can choose the team's starting area there too. There is no separate car game.
 
-| Control | Touch | Keyboard |
-| --- | --- | --- |
-| Accelerate and reverse | Hold GO or REV | W or S |
-| Steer | Hold ‹ or › | A or D |
-| Brake | STOP | Space |
-| Chase, bonnet and aerial cameras | View | C |
-| Change the light on WebGL | Dusk or Day | N |
-| Return to the selected stop | Reset | R |
-| Leave the drive | Back | Esc |
-
-Drag to look around. Stop and press **B** or tap **Walk** to get out. Use WASD or the thumbstick to walk, and hold Shift or tap Sprint to run. Return to your own parked vehicle and press **B** or tap **Get in** to get back in. Solo and multiplayer tours use the same road model. The Marthandam centreline measures 2,808 game metres. It has 109 spans, steel supports with visible numbers on the raised sections, underside beams, a concrete slab, two ramps and a service road with junctions. The Parvathipuram crossing and the links between towns are shorter than their real counterparts. Vehicles and people follow scripted paths. They do not simulate a citywide traffic network.
+At **Manimedai**, cross the roundabout, enter through the south door and turn right. Follow the stairs to the gallery above the entrance. At **St. Xavier’s College** take the path past the fountain to the central hall. At **CSI District Church** head up the broad steps and through the centre arch. At **Parvathipuram**, look for the Nagercoil and Thuckalay bus shelters on opposite sides of the flyover. Open doorways lead to ground-floor rooms and loot. Most upper storeys are façades.
 
 - **Nagercoil** has Manimedai, Rajas Mall, Nagaraja Temple, St. Xavier’s Cathedral in Kottar, Kalaivanar Maligai, Nagercoil Junction railway station and the Parvathipuram flyover. The college stop represents [St. Xavier’s Catholic College of Engineering](https://sxcce.edu.in/web2/contactus.php) in Chunkankadai.
 - **Thuckalay** has a bus stand, auto rank and shop boards based on the addresses for [Poorvika](https://www.poorvika.com/stores/kanyakumari/thuckalay/thuk), [Deepa Metals](https://magicpin.in/Thuckalay/Thuckalay/Lifestyle/Deepa-Metals/store/37a25aa) and [Darling Retail](https://darlingretail.com/pages/electronics-mobile-furniture-solar-store-thuckalay-kanniakumari). The last address refers to the old bus stand.
 - **Marthandam** has the CSI District Church, NMCC, the new bus stand, [Anand Cinemas](https://www.district.in/movies/anand-cinemas-dolby-atmos-4k-rgb-laser-CD9420), Market Road and North Street. The route includes Pammam, Old Theatre, Main, Gandhi Maithanam and Vettuvenni junctions, and continues to the Kuzhithurai River Bridge.
 
-The [engineering reference](https://www.pragaticonsultants.org/s-projects-side-by-side-2) gives the overall length and a 20–50 m range of spans. The individual pier stations, horizontal alignment, road widths, grades, frontage and building exteriors are artistic approximations. This is a game map and should not be used for navigation.
+The main map uses compressed distances, including the Marthandam flyover. Google Maps was consulted for relative placement. The campus and church also use player-supplied photo references. Road layouts, the pair of shelters, building proportions and interiors are approximations for gameplay. No satellite imagery or exact floor plans are bundled.
 
 ## Equipment and combat map
 
-On the compact island, look for the clock tower off the Nagercoil road and orange building footprints on the map. Named exteriors take the place of several houses, with pickups outside. Weapons lie flat on the ground. Their barrels, magazines and optics distinguish them from medical bags, armour, ammo boxes and power upgrades. Up to three visible supplies within six metres appear in the item strip. Tap **Swap** or press **G** to trade your primary when close enough. Drawing the sidearm stows the primary on the detailed player model.
+Look for the clock tower at the Nagercoil junction and orange building footprints on the map. Explore the interiors for pickups. Weapons lie flat on the ground. Their barrels, magazines and optics distinguish them from medical bags, armour, ammo boxes and power upgrades. Up to three visible supplies within six metres appear in the item strip. Tap **Swap** or press **G** to trade your primary when close enough. Drawing the sidearm stows the primary on the detailed player model.
 
 ## Marthandam flyover and coastal route
 
@@ -119,13 +109,11 @@ The verified APK is written to `build/LastShore.apk`.
 ## Play with friends
 
 1. Open **Play with friends** and enter your call sign.
-2. Choose **City Drive** or **City Battle** for the road map. On the compact island, choose **Royale** for 2–50 people with bots filling the remaining seats. Choose **Versus** for 2–50 humans only. Parties of up to six people play a shorter encounter in Versus. **Co-op** puts 2–6 friends on one team against ten bots.
+2. Choose **Royale** for 2–50 people with bots filling the remaining seats. Choose **Versus** for 2–50 humans only. Parties of up to six people play a shorter encounter in Versus. **Co-op** puts 2–6 friends on one team against ten bots.
 3. Tap **Create room** and share the invite or six-character code. Invite links open the browser game. In the APK, paste the link or code into the join field.
-4. Once everyone joins, the host taps **Start match**. Online games continue while the menu is open. Use **Back to room** after an island round. City sessions return to the home screen or room creator.
+4. Once everyone joins, the host taps **Start match**. Online games continue while the menu is open. Use **Back to room** after a round.
 
-Both city modes support 2–50 human players with no bots. **City Drive** shares traffic and all 24 travel stops. Everyone can pick their own stop. **City Battle** starts on foot on the lower road near Main Junction with a seven-second countdown. Use your car to outrun the shrinking zone. Park to fight and collect weapons, vests and medical supplies. In battle there is no fast travel, aerial camera or commuter traffic. Use **E** to aim, **F** or the left mouse button to shoot, **R** to reload and **G** for nearby loot. Hits, pickups, car positions and the winner are checked by the room server.
-
-Use Roadside 9.0 or the current browser game for city rooms. Version 8 clients can still join island rooms. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
+Room protocol 10 requires all participants to use Townscape or the current browser version. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
 
 The room server runs at `last-shore.ashinravindran4.workers.dev`. Each room uses a Cloudflare Durable Object. The server controls movement limits, loot, damage and the storm, and clients interpolate poses. Messages carry call signs and gameplay inputs. The app has no account system or chat.
 
@@ -134,7 +122,7 @@ The room server runs at `last-shore.ashinravindran4.workers.dev`. Each room uses
 - **Solo Royale** drops you onto the cape with 49 bots. Watch the white ring on the map and move toward the dotted next zone before the storm closes. The last survivor wins.
 - **Free Roam** removes the storm, time limit and enemies. Try the guns in the 156 houses and cross the sea bridge to the memorial and Kural Rock.
 
-Use the pin beside the player count to choose one of 12 drop sites before starting a solo game. Tap land on the map to pin a destination. Tap the sea to clear it.
+Use the pin beside the player count to choose one of 24 drop sites before starting a solo game. Tap land on the map to pin a destination. Tap the sea to clear it.
 
 ### Touring the district
 

@@ -64,7 +64,7 @@ test('All entrances are reachable and buses, walls, the reservoir and the flyove
   for (const [x, z] of [
     [towns.market.x + 7, towns.market.z],
     [-34, 38],
-    [-129, -47],
+    [-122.65, -47],
     [-235, -239],
     [-141, -320],
   ])
@@ -82,7 +82,7 @@ test('Loot is reachable and props do not intersect house interiors', () => {
 })
 test('Travel keeps the Free Roam inventory and is disabled during a drop, in battle and online', () => {
   const m = new Match(true, () => {}, 38)
-  assert.equal(landings.length, 12)
+  assert.equal(landings.length, 24)
   assert.equal(m.travel(2), false)
   m.action('jump')
   for (let i = 0; i < 180; i++) m.tick(1 / 60)

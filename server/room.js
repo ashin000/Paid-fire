@@ -1,8 +1,6 @@
-import { CityRound } from './city.js'
-import { cityMode } from '../dist/streets.js'
 import { Arena, cleanName, limitFor } from './arena.js'
 
-const selectMode = (mode) => (['royale', 'coop', 'drive', 'clash'].includes(mode) ? mode : 'versus')
+const selectMode = (mode) => (['royale', 'coop'].includes(mode) ? mode : 'versus')
 // A room lasts for the lifetime of its sockets. No accounts or chat history.
 export class Room {
   constructor() {
@@ -24,12 +22,13 @@ export class Room {
       ws.close(4000, message)
     } catch {}
   }
-  join(ws, { code, create, name, mode, protocol = 9 }) {
+  join(ws, { code, create, name, mode, protocol = 10 }) {
     if (create && this.members.size) return this.reject(ws, 'Code taken. Please create a new room.')
     if (!create && !this.members.size)
       return this.reject(ws, 'Room not found. Check the code or ask for a new invite.')
-    if (cityMode(create ? mode : this.mode) && protocol < 9)
-      return this.reject(ws, 'Update to Last Shore Roadside to join city rooms.')
+    if (protocol !== 10) return this.reject(ws, 'Update to Last Shore Townscape to play together.')
+    if (create && (mode === 'drive' || mode === 'clash'))
+      return this.reject(ws, 'Choose Royale, Versus or Co-op.')
     if (this.game) return this.reject(ws, 'Match in progress. Join after this round.')
     if (this.members.size >= limitFor(this.mode)) return this.reject(ws, 'This room is full.')
     if (create) {
@@ -88,16 +87,14 @@ export class Room {
     }
     if (ws !== this.members.keys().next().value) return
     if (msg.type === 'mode') {
-      if (cityMode(msg.mode) && [...this.members.values()].some((a) => a.protocol < 9)) return
+      if (!['versus', 'coop', 'royale'].includes(msg.mode)) return
       if (this.members.size <= limitFor(msg.mode)) this.mode = selectMode(msg.mode)
       this.lobby()
     }
     if (msg.type === 'start' && this.members.size >= 2) {
       this.round++
       const roster = [...this.members.values()].map((m) => m.name)
-      this.game = cityMode(this.mode)
-        ? new CityRound(roster, this.mode, this.round)
-        : new Arena(roster, this.mode)
+      this.game = new Arena(roster, this.mode, Date.now(), msg.landing)
       const names = this.game.actors.map((p) => p.name),
         frame = this.game.snapshot()
       let i = 0

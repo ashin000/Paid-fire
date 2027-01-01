@@ -131,6 +131,7 @@ export class Match {
     this.groundTime = 0
     const site = landings[landing] || landings[0]
     this.landingPitch = site.pitch
+    this.glide = site.glide
     this.me = actor(site.x, site.z, 0)
     this.me.y += 33
     this.descent = true
@@ -353,7 +354,7 @@ export class Match {
       side = fall ? 0 : 0.576,
       up = fall ? 1.35 : 0.098 + 0.145 * crouching(p) + 0.31 * crawling(p)
     const dx = -s * back * cos(pitch) + u * side,
-      dy = up - back * sin(pitch),
+      dy = this.roam && !fall ? Math.max(-0.12, up - back * sin(pitch)) : up - back * sin(pitch),
       dz = u * back * cos(pitch) + s * side
     const len = Math.hypot(dx, dy, dz),
       eye = p.y + (fall ? 1.63 : eyeHeight(p))
@@ -519,7 +520,7 @@ export class Match {
     b /= n
     if (!fall) stepStance(p, dt)
     let speed = fall ? 6.5 : pace(p, this.heal, this.zoom, input.sprint)
-    if (fall && !a && !b && this.time <= 2.1) b = 0.28
+    if (fall && !a && !b && this.time <= 2.1) b = this.glide
     const dx = (a * u + b * s) * speed * dt,
       dz = (a * s - b * u) * speed * dt
     p.yaw = this.angle
@@ -562,7 +563,14 @@ export class Match {
     p.run = mix(p.run, clamp(mag / Math.max(0.0001, dt * 6.2), 0, 1), 1 - Math.exp(-dt * 16))
     p.walk += mag * (speed > 8 ? 1.81 : 2.08 + 1.24 * crouching(p) + 1.64 * crawling(p))
     for (let s of this.loot)
-      if (s.kind !== 'gun' && !s.taken && Math.abs(s.x - p.x) < 2.25 && dist(s, p) < 2.25 && sees(p, s))
+      if (
+        s.kind !== 'gun' &&
+        !s.taken &&
+        Math.abs(s.y - p.y) < 1.85 &&
+        Math.abs(s.x - p.x) < 2.25 &&
+        dist(s, p) < 2.25 &&
+        sees(p, s)
+      )
         this.take(s)
   }
   bot(p, dt) {

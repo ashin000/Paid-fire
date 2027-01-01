@@ -240,7 +240,22 @@ function building(x, z, i) {
   if (coastTown) return i % 3 === 1 ? 'tiled' : 'lodge'
   return i % 4 === 0 ? 'terrace' : 'tiled'
 }
+// Exterior landmarks replace residential lots. Weapons are placed outdoors
+// before street props are generated so a closed facade never traps loot.
+export const civicSites = [
+  ['temple', 11, 84, 10, 8, 0.36, 10, 0],
+  ['hall', -6, 109, 10, 6, 0.33, 5, Math.PI],
+  ['rail', 17, 106, 14, 7, 0.25, 4, Math.PI],
+  ['mall', -40, 105, 6, 12, 0.36, 7, Math.PI / 2],
+  ['xavier', -40, 126, 8.5, 9, 0.36, 9.7, Math.PI / 2],
+  ['nmcc', -319, -149, 12, 7, 0.25, 4.4, 0],
+  ['anand', -333, -71, 11, 7, 0.36, 5, Math.PI],
+  ['clock', -10, 85, 4.9, 4.9, 0.71, 14.6, 0],
+  ['thuck', -191, -42, 3, 13, 0.33, 2.4, Math.PI / 2],
+  ['newbus', -300, -58, 15, 2.6, 0.25, 1.92, Math.PI],
+].map(([id, x, z, w, d, scale, h, angle]) => ({ id, x, z, w, d, scale, h, angle, y: raw(x, z) }))
 export const houses = layout
+  .filter(([x, z]) => !civicSites.some((o) => o.x === x && o.z === z))
   .filter(([x, z, w, d]) => !reserved(x, z, 9) && roadDist(x, z) >= Math.hypot(w, d) * 0.5 + 3.7)
   .map(([x, z, w, d], i) => ({
     x,
@@ -260,20 +275,24 @@ function bucket(map, i, j, object) {
   if (!map.has(key)) map.set(key, [])
   map.get(key).push(object)
 }
-for (let h of houses)
+for (let h of [...houses, ...civicSites])
   for (let i = grid(h.x - 12); i <= grid(h.x + 12); i++)
     for (let j = grid(h.z - 12); j <= grid(h.z + 12); j++) bucket(zones, i, j, h)
-export function inside(x, z, pad = 0.45) {
+function plot(x, z, pad) {
   return zones
     .get(grid(x) * 256 + grid(z))
     ?.find((o) => Math.abs(x - o.x) < o.w / 2 + pad && Math.abs(z - o.z) < o.d / 2 + pad)
+}
+export function inside(x, z, pad = 0.45) {
+  const site = plot(x, z, pad)
+  return site?.id ? undefined : site
 }
 export function height(x, z, feet = Infinity) {
   if (onDeck(x, z, feet)) return towns.bridge.y
   return flyoverFloor(x, z, feet) ?? groundHeight(x, z)
 }
 export function groundHeight(x, z) {
-  const o = inside(x, z, 5)
+  const o = plot(x, z, 5)
   if (!o || roadDist(x, z) < 3.2) return raw(x, z)
   let f = Math.max(Math.abs(x - o.x) - o.w / 2, Math.abs(z - o.z) - o.d / 2)
   return f <= 1 ? o.y : mix(raw(x, z), o.y, Math.min((5 - f) / 4, (roadDist(x, z) - 3.2) / 2.6))
@@ -410,6 +429,7 @@ export function sees(a, b, eye = eyeHeight(a) - 0.03) {
     d = Math.hypot(dx, dy, dz) || 0.01
   return trace(a.x, a.y + eye, a.z, dx / d, dy / d, dz / d, d) >= d - 0.04
 }
+for (const o of civicSites) solid(o.x, o.z, o.w, o.d, o.y - 1, o.y + o.h)
 for (let house of houses) {
   let { x, y, z, w, d } = house
   function wall(xx, zz, ww, dd, lo = -1, hi = 3.9) {
@@ -436,7 +456,9 @@ function prop(kind, x, z, w, d, h, c = 0) {
     reserved(x, z, Math.max(w, d) / 2 + 1) ||
     shore(x, z) < 1 ||
     roadDist(x, z) < 3.5 + Math.hypot(w, d) * 0.5 ||
-    houses.some((h) => Math.abs(x - h.x) < (w + h.w) / 2 && Math.abs(z - h.z) < (d + h.d) / 2)
+    [...houses, ...civicSites].some(
+      (h) => Math.abs(x - h.x) < (w + h.w) / 2 && Math.abs(z - h.z) < (d + h.d) / 2,
+    )
   )
     return
   let y = height(x, z)
@@ -633,6 +655,15 @@ for (const [x, z] of [
   [-155, 229],
 ]) {
   supplies.push({ ...openPoint(x, z), kind: 'gun', rare: true })
+}
+for (const { x, z, w, d, angle } of civicSites) {
+  const dx = Math.round(Math.sin(angle)),
+    dz = Math.round(Math.cos(angle))
+  supplies.push({ ...openPoint(x + dx * (w / 2 + 2), z + dz * (d / 2 + 2)), kind: 'gun' })
+  supplies.push({
+    ...openPoint(x + dx * (w / 2 + 2) + dz * 1.8, z + dz * (d / 2 + 2) + dx * 1.8),
+    kind: pick(['vest', 'kit', 'ammo', 'upgrade']),
+  })
 }
 for (let h of houses) supplies.push({ x: h.x, z: h.z + 2, kind: 'gun' })
 for (let h of houses) supplies.push({ x: h.x, z: h.z, kind: pick(['vest', 'kit', 'ammo', 'upgrade']) })

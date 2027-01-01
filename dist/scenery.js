@@ -222,7 +222,7 @@ const waterline = coastLine
     return 'edge+=' + Number(z - b).toFixed(1) + '*clamp((w.x-(' + a + '.))/' + (x - a) + '.,0.,1.);'
   })
   .join('\n')
-function atmosphere(scene, gl) {
+export function panorama(scene, gl) {
   const clouds = { value: null },
     clear = { value: null },
     ready = { value: 0 },
@@ -289,6 +289,10 @@ void main(){
   sky.userData.fixed = true
   sky.renderOrder = -2
   scene.add(sky)
+  return sky
+}
+function atmosphere(scene, gl) {
+  const sky = panorama(scene, gl)
   const sea = new T.Mesh(
     new T.PlaneGeometry(1750, 1750, 80, 80),
     new T.ShaderMaterial({

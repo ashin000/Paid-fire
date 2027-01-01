@@ -1,4 +1,4 @@
-# Last Shore Highlands
+# Last Shore Crossroads
 
 [Play Last Shore online](https://last-shore.ashinravindran4.workers.dev/) · [Download Windows and Android builds](https://github.com/ashin000/Paid-fire/releases)
 
@@ -35,15 +35,41 @@ The packaging script verifies the official Electron archive, runs a desktop smok
 
 [Android APK runs](https://github.com/ashin000/Paid-fire/actions/workflows/android.yml) · [Download a published preview](https://github.com/ashin000/Paid-fire/releases)
 
-The **Android and Windows** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Highlands** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
+The **Android and Windows** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Crossroads** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
 
-**Last Shore Highlands 7.0.1** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Junction, Last Shore Frontier, Last Shore Streets, Last Shore Ghats, Last Shore Cape, Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Highlands preview, which erases that preview’s local progress. The only Android permission is internet access. Both solo modes work offline, including all surface textures.
+**Last Shore Crossroads 8.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Highlands, Last Shore Junction, Last Shore Frontier, Last Shore Streets, Last Shore Ghats, Last Shore Cape, Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Crossroads preview, which erases that preview’s local progress. The only Android permission is internet access. The solo modes work offline, including all surface textures.
 
 ## Hill roads
 
 Open the minimap or press **M**, then choose **Hill roads**. In **Free Roam**, pick **Western Ghats**, **Ridge bends**, **Pechiparai approach**, **Mathoor climb** or **Thiruparappu road** and tap **Travel here**. **Mark stop** sets a waypoint in any mode. White edge paint and reflective posts follow the graded surface. Steel rails mark exposed drops. At Mathoor the full-width approaches narrow to the pedestrian aqueduct.
 
 The game uses a compressed terrain model. Elevation profiles, bends, junctions and buildings are designed for this game. Distances and grades differ from the real roads.
+
+## City Drive
+
+Choose **City Drive** on the home screen or on the map in offline Free Roam. The menu above the car jumps to 24 starting points. **Flyover** starts in the left lane at Pammam. **Lower road** starts on the service road. Choose **Market Road • upper fork** and hold **GO** to follow the curved exit to Gandhi Maithanam and the bus stand. Steering or reversing disengages the guide. **Marthandam Main Junction** followed by two taps on **View** gives a plan view of the triangular opening.
+
+| Control | Touch | Keyboard |
+| --- | --- | --- |
+| Accelerate and reverse | Hold GO or REV | W or S |
+| Steer | Hold ‹ or › | A or D |
+| Brake | STOP | Space |
+| Chase, bonnet and aerial cameras | View | C |
+| Change the light on WebGL | Dusk or Day | N |
+| Return to the selected stop | Reset | R |
+| Leave the drive | Back | Esc |
+
+Drag across the road to look around. City Drive is an offline car tour. It has a separate coordinate system so battles keep their original travel times. The Marthandam centreline measures 2,808 game metres. It has 109 spans, steel supports with visible numbers on the raised sections, underside beams, a concrete slab, two ramps and a service road with junctions. The Parvathipuram crossing and the links between towns are shorter than their real counterparts. Vehicles and people follow scripted paths. They do not simulate a citywide traffic network.
+
+- **Nagercoil** has Manimedai, Rajas Mall, Nagaraja Temple, St. Xavier’s Cathedral in Kottar, Kalaivanar Maligai, Nagercoil Junction railway station and the Parvathipuram flyover. The college stop represents [St. Xavier’s Catholic College of Engineering](https://sxcce.edu.in/web2/contactus.php) in Chunkankadai.
+- **Thuckalay** has a bus stand, auto rank and shop boards based on the addresses for [Poorvika](https://www.poorvika.com/stores/kanyakumari/thuckalay/thuk), [Deepa Metals](https://magicpin.in/Thuckalay/Thuckalay/Lifestyle/Deepa-Metals/store/37a25aa) and [Darling Retail](https://darlingretail.com/pages/electronics-mobile-furniture-solar-store-thuckalay-kanniakumari). The last address refers to the old bus stand.
+- **Marthandam** has the CSI District Church, NMCC, the new bus stand, [Anand Cinemas](https://www.district.in/movies/anand-cinemas-dolby-atmos-4k-rgb-laser-CD9420), Market Road and North Street. The route includes Pammam, Old Theatre, Main, Gandhi Maithanam and Vettuvenni junctions, and continues to the Kuzhithurai River Bridge.
+
+The [engineering reference](https://www.pragaticonsultants.org/s-projects-side-by-side-2) gives the overall length and a 20–50 m range of spans. The individual pier stations, horizontal alignment, road widths, grades, frontage and building exteriors are artistic approximations. This is a game map and should not be used for navigation.
+
+## Equipment and combat map
+
+On the compact island, look for the clock tower off the Nagercoil road and orange building footprints on the map. Named exteriors take the place of several houses, with pickups outside. Weapons lie flat on the ground. Their barrels, magazines and optics distinguish them from medical bags, armour, ammo boxes and power upgrades. Up to three visible supplies within six metres appear in the item strip. Tap **Swap** or press **G** to trade your primary when close enough. Drawing the sidearm stows the primary on the detailed player model.
 
 ## Marthandam flyover and coastal route
 
@@ -97,7 +123,7 @@ The verified APK is written to `build/LastShore.apk`.
 3. Tap **Create room** and share the invite or six-character code. Invite links open the browser game. In the APK, paste the link or code into the join field.
 4. Once everyone joins, the host taps **Start match**. Online games continue while the menu is open. Use **Back to room** after a round to play again.
 
-Use Highlands 7.0 or the current browser game for all players. Older APKs still support solo play. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
+Use Crossroads 8.0 or the current browser game for all players. Older APKs still support solo play. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
 
 The room server runs at `last-shore.ashinravindran4.workers.dev`. Each room uses a Cloudflare Durable Object. The server controls movement limits, loot, damage and the storm, and clients interpolate poses. Messages carry call signs and gameplay inputs. The app has no account system or chat.
 

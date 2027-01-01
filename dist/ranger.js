@@ -854,6 +854,10 @@ function weapon(root) {
   long.block(0, 0.021, 0.228, 0.062, 0.118, 0.054, black)
   long.block(0, 0.064, -0.203, 0.087, 0.014, 0.21, brass)
   long.block(0, 0.022, -0.657, 0.052, 0.049, 0.022, gold)
+  for (const k of [-1, 1]) {
+    long.block(k * 0.041, 0.036, -0.497, 0.011, 0.024, 0.189, 0xc8432c)
+    long.block(k * 0.032, 0.043, 0.197, 0.008, 0.061, 0.082, 0x329abb)
+  }
   const tip = new T.Group()
   grip.add(tip)
   const mag = new Parts().block(0, 0, 0, 0.06, 0.155, 0.074, black).mesh(grip)
@@ -951,6 +955,13 @@ export class Ranger {
     this.head = portrait(this.chest)
     this.arms = [-1, 1].map((s) => outfit(this.root, s, accent))
     this.gun = weapon(this.root)
+    // Keep the primary on the pack when the sidearm is drawn.
+    const stowed = (this.stowed = weapon(this.chest))
+    stowed.grip.position.set(-0.144, 0.132, 0.326)
+    stowed.grip.rotation.set(1.57, 0, -0.64, 'ZXY')
+    stowed.mag.position.set(0, -0.082, -0.286)
+    stowed.flare.visible = false
+    stowed.grip.visible = false
     this.reset()
   }
   reset() {
@@ -1081,6 +1092,10 @@ export class Ranger {
     gun.long.visible = gun.mag.visible = !m.gun
     const primary = p.primary || 0,
       barrel = [1, 1, 0.78, 1.08, 1.26, 1.13][primary]
+    this.stowed.grip.visible = !!m.gun
+    this.stowed.long.scale.z = barrel
+    this.stowed.optic.visible = primary === 4
+    this.stowed.mag.scale.x = primary === 5 ? 1.97 : 1
     gun.long.scale.set(primary === 3 ? 1.28 : 1, primary === 5 ? 1.18 : 1, barrel)
     gun.mag.scale.set(primary === 5 ? 1.97 : 1, primary === 3 ? 0.47 : 1, primary === 5 ? 1.68 : 1)
     gun.optic.visible = !m.gun && primary === 4

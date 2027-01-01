@@ -279,34 +279,54 @@ function chute(parent) {
   }
   return part(parent, b)
 }
-function crate(c) {
-  const b = new Batch()
-  b.box(0, 0.19, 0, 0.78, 0.43, 0.58, coal)
-  b.box(0, 0.408, 0, 0.84, 0.104, 0.62, c)
-  for (let s of [-1, 1]) {
-    b.box(0.262 * s, 0.207, 0, 0.056, 0.46, 0.62, metal)
-    b.box(0, 0.173, s * 0.293, 0.157, 0.108, 0.017, c)
+// Small, interrupted footprint around each item keeps it readable on dark floors.
+function marker(b, c, w, d) {
+  const p = (i, r) => [Math.cos((i * TAU) / 40) * r * w, 0.021, Math.sin((i * TAU) / 40) * r * d]
+  for (let i = 0; i < 40; i++) {
+    if (i % 10 < 7) b.quad(p(i, 0.969), p(i + 1, 0.969), p(i + 1, 1.012), p(i, 1.012), c)
   }
-  b.rock(0, 0.819, 0, 0.161, 0.174, 0.161, c)
-  b.box(0, 1.23, 0, 0.023, 0.469, 0.023, c)
+}
+function crate(kind, c) {
+  const b = new Batch()
+  marker(b, c, 0.48, 0.41)
+  if (kind === 'kit') {
+    b.box(0, 0.166, 0, 0.61, 0.29, 0.39, 0x155f49)
+    b.box(0, 0.32, 0, 0.59, 0.074, 0.39, 0x1aaa70)
+    for (const k of [-1, 1]) {
+      b.box(k * 0.218, 0.192, 0, 0.044, 0.35, 0.413, coal)
+      b.box(0, 0.195, 0.205 * k, 0.18, 0.055, 0.019, cream)
+      b.box(0, 0.195, 0.205 * k, 0.063, 0.173, 0.019, cream)
+    }
+    b.box(0, 0.36, 0, 0.22, 0.02, 0.07, cream)
+    b.box(0, 0.36, 0, 0.07, 0.02, 0.22, cream)
+  } else if (kind === 'vest') {
+    // A composite vest and a steel-blue half shell mark the armour bundle.
+    b.box(0, 0.078, 0, 0.56, 0.146, 0.48, blue)
+    for (const k of [-1, 1]) b.box(0.205 * k, 0.115, 0, 0.102, 0.14, 0.55, 0x1a7fa2)
+    b.cyl(0, 0.151, 0, 0.244, 0.234, 0.14, 0x193741, 16)
+    b.cyl(0, 0.26, 0, 0.25, 0.192, 0.122, 0x1b92b6, 16)
+    b.cyl(0, 0.382, 0, 0.192, 0.088, 0.068, c, 16)
+    b.box(0, 0.275, 0.208, 0.37, 0.064, 0.151, c)
+    b.box(0, 0.219, 0.21, 0.234, 0.076, 0.067, 0x08121a)
+  } else if (kind === 'ammo') {
+    b.box(0, 0.135, 0, 0.52, 0.25, 0.363, 0x7b5626)
+    b.box(0, 0.179, 0, 0.53, 0.12, 0.367, c)
+    for (let i = 0; i < 6; i++) {
+      b.cyl(i * 0.073 - 0.18, 0.176, 0, 0.032, 0.032, 0.17, 0xf1ba5a, 7)
+      b.cyl(i * 0.073 - 0.18, 0.346, 0, 0.032, 0.008, 0.079, 0xb66d39, 7)
+    }
+  } else {
+    b.cyl(0, 0.035, 0, 0.152, 0.152, 0.49, coal, 12)
+    for (let i = 0; i < 5; i++) b.cyl(0, 0.083 + 0.085 * i, 0, 0.161, 0.161, 0.042, c, 12)
+    b.cyl(0, 0.53, 0, 0.095, 0.095, 0.022, 0x613dbc, 12)
+    b.cyl(0, 0.553, 0, 0.058, 0.058, 0.018, black, 12)
+  }
   return b.mesh()
 }
 function cache(id) {
   const b = new Batch(),
     c = weapons[id].color
-  b.box(0, 0.15, 0, 1.18, 0.3, 0.52, 0x484734)
-  b.box(0, 0.029, 0, 1.21, 0.062, 0.551, 0x34332a)
-  for (const k of [-1, 1]) {
-    for (const j of [-1, 1]) {
-      b.box(0.238 * j, 0.24, 0.27 * k, 0.074, 0.156, 0.037, 0x878679)
-      b.box(0.238 * j, 0.246, 0.292 * k, 0.064, 0.065, 0.021, 0x454941)
-    }
-    b.box(0, 0.155, 0.269 * k, 0.198, 0.073, 0.025, 0x151a1e)
-    b.box(0, 0.156, 0.287 * k, 0.168, 0.02, 0.027, metal)
-  }
-  b.box(0, 0.326, 0, 1.23, 0.064, 0.56, 0x51584a)
-  b.box(0, 0.242, 0, 0.368, 0.046, 0.54, c)
-  for (const k of [-1, 1]) b.box(0.435 * k, 0.175, 0, 0.088, 0.365, 0.573, metal)
+  marker(b, c, 0.83, 0.456)
   const gunStart = b.v.length
   // Let the silhouette, scope and magazine identify the weapon before pickup.
   const reach = [0.51, 0.15, 0.32, 0.57, 0.71, 0.62][id]
@@ -327,7 +347,27 @@ function cache(id) {
     b.box(-0.09, 1.066, 0, 0.31, 0.099, 0.085, black)
     b.box(-0.09, 1, 0, 0.12, 0.084, 0.064, metal)
   }
-  for (let i = gunStart + 1; i < b.v.length; i += 3) b.v[i] -= 0.175
+  if (id === 2) {
+    b.box(-0.094, 1.011, 0, 0.113, 0.105, 0.113, black)
+    b.box(-0.094, 1.046, 0, 0.118, 0.018, 0.121, c)
+    b.box(0.23, 0.735, 0, 0.066, 0.181, 0.079, coal)
+  }
+  if (id === 3) {
+    b.box(0.32, 0.79, 0, 0.274, 0.108, 0.124, 0x98543a)
+    for (let j = 0; j < 5; j++) b.box(0.211 + j * 0.055, 0.79, 0, 0.015, 0.119, 0.133, coal)
+  }
+  for (const k of [-1, 1]) {
+    b.box(-0.49, 0.866, k * 0.065, 0.24, 0.028, 0.015, c)
+    b.box(-0.215, 0.597, k * 0.059, 0.109, 0.043, 0.014, metal)
+    b.box(0.043, 0.682, k * 0.068, 0.081, 0.099, 0.014, c)
+    b.box(reach - 0.017, 0.87, k * 0.073, 0.036, 0.089, 0.012, c)
+    for (let j = 0; j < 5; j++) b.box(j * 0.048 - 0.21, 0.949, k * 0.042, 0.021, 0.024, 0.037, black)
+  }
+  for (let i = gunStart; i < b.v.length; i += 3) {
+    const y = b.v[i + 1] - 0.807
+    b.v[i + 1] = b.v[i + 2] + 0.119
+    b.v[i + 2] = -y
+  }
   if (id === 5) {
     for (let i = 0; i < 3; i++)
       b.cyl(0, 0.35, 0, 0.097 - i * 0.028, 0.04, 8 + i * 6, i === 2 ? 0xfff6bd : c, 6)
@@ -384,7 +424,7 @@ export class View {
       : []
     this.players[0].rig = this.rigs[0]
     this.chute = chute(this.players[0].body)
-    this.crates = Object.fromEntries(Object.entries(items).map(([k, o]) => [k, crate(o)]))
+    this.crates = Object.fromEntries(Object.entries(items).map(([k, o]) => [k, crate(k, o)]))
     this.caches = weapons.map((_, i) => cache(i))
     this.drops = group(this.scene)
     this.traces = []
@@ -619,7 +659,7 @@ export class View {
       child.visible = true
       child.position.set(s.x, s.y + 0.023 + Math.max(0, (s.unlock || 0) - m.groundTime) * 7, s.z)
       child.rotation.y = i * 0.244
-      child.scale.setScalar(s.air ? 1 : s.kind === 'gun' ? 0.76 : 0.86)
+      child.scale.setScalar(s.air ? 1 : s.kind === 'gun' ? 1.03 : 1)
     }
     for (let i = used; i < this.drops.children.length; i++) this.drops.children[i].visible = false
     for (let t of this.traces)

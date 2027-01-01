@@ -1,9 +1,10 @@
+import { driving } from './drive.js'
 import { junction } from './interchange.js'
 import { stops as coastalStops, hillStops } from './roads.js'
-import { weapons, MAX_HP, MAX_ARMOR } from './arsenal.js'
+import { items, weapons, MAX_HP, MAX_ARMOR } from './arsenal.js'
 import { ORIGIN, Friends, OnlineMatch, roomCode } from './online.js'
-import { $, icon, embers, map, compass, routeMap, routeStop } from './graphics.js'
-import { dist, placeAt, clamp, face, diff, landings, MAP_EDGE, openPoint, shore } from './island.js'
+import { $, icon, silhouette, embers, map, compass, routeMap, routeStop } from './graphics.js'
+import { sees, dist, placeAt, clamp, face, diff, landings, MAP_EDGE, openPoint, shore } from './island.js'
 import { Match } from './match.js'
 import { View } from './view.js'
 
@@ -173,7 +174,34 @@ function dialog(id, title, html) {
   $('modal').hidden = false
   q('#modal section').scrollTop = 0
 }
+let drive = null
+async function startDrive() {
+  if (loading || drive || playing || m?.online) return
+  page = 'drive'
+  $('modal').hidden = true
+  $('home').hidden = true
+  $('hud').hidden = true
+  const session = (drive = driving(closeDialog))
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  if (session !== drive) return
+  try {
+    session.start(profile.quality)
+  } catch (error) {
+    console.error(error)
+    closeDialog()
+    notice('Could not load City Drive. Try Performance graphics.')
+  }
+}
+click('cityDrive', startDrive)
 function closeDialog() {
+  if (page === 'drive') {
+    drive.stop()
+    drive = null
+    page = ''
+    if (m) return mapDialog()
+    $('home').hidden = false
+    return
+  }
   if (page === 'aerial' || page === 'route') return mapDialog()
   if (page === 'room' || page === 'friends') friends.close()
   if (m?.result) return
@@ -348,11 +376,11 @@ function help() {
   dialog(
     'help',
     'How to play',
-    '<p><b>Solo Royale</b> pits you against 49 bots. Stay inside the white circle and survive. The dotted ring marks the next safe zone. Red dots show nearby threats.</p><p><b>Free Roam</b> lets you explore without enemies or a time limit. After landing, open the map and choose Travel to a landmark to visit another site.</p><p><b>Play with friends</b> supports up to 50 players in Royale or Versus. Invite by link or code. Co-op supports 2–6 friends. Online matches continue while you open the menu.</p><h3>' +
+    '<p><b>Solo Royale</b> pits you against 49 bots. Stay inside the white circle and survive. The dotted ring marks the next safe zone. Red dots show nearby threats.</p><p><b>Free Roam</b> lets you explore without enemies or a time limit. After landing, open the map and choose Travel to a landmark to visit another site.</p><p><b>City Drive</b> is a separate solo drive. Pick a street in the top menu. Hold GO or W to accelerate, steer with the arrows and tap View or press C for a bird’s-eye view. Use Reset or R to return to the start of that stop. Dusk uses hardware graphics.</p><p><b>Play with friends</b> supports up to 50 players in Royale or Versus. Invite by link or code. Co-op supports 2–6 friends. Online matches continue while you open the menu.</p><h3>' +
       (touch ? 'Touch controls' : 'Desktop controls') +
       '</h3>' +
       tips +
-      '<h3>Supplies</h3><p>Tap a weapon card to trade your primary gun. Find two different new guns for 60 bonus XP per battle. Gold diamonds mark Monsoon airdrops. Other crates collect automatically. The pistol has unlimited spare ammo.</p><p style="color:#46ceff">Blue · Armor</p><p style="color:#58eda8">Green · Medkit</p><p style="color:#ffca49">Gold · Primary ammo</p><p style="color:#c991ff">Purple · Damage +10%</p>' +
+      '<h3>Supplies</h3><p>Tap a weapon card to trade your primary gun. Find two different new guns for 60 bonus XP per battle. Gold diamonds mark Monsoon airdrops. Supplies collect automatically as you walk over them. The pistol has unlimited spare ammo.</p><p style="color:#46ceff">Blue · Armor</p><p style="color:#58eda8">Green · Medkit</p><p style="color:#ffca49">Gold · Primary ammo</p><p style="color:#c991ff">Purple · Damage +10%</p>' +
       '<h3>Terrain</h3><p>District distances and elevations are compressed. Terrain Tiles by Mapzen via AWS Open Data. SRTM and GMTED2010 courtesy of the U.S. Geological Survey. ETOPO1 by NOAA.</p>' +
       btn('done', 'Got it', true),
   )
@@ -561,7 +589,9 @@ function mapDialog() {
       (roam ? '' : '<p>Stay in the white ring. The dashed ring is the next zone.</p>') +
       '<p id="routeTip"></p>' +
       '<div class="viewTools"><button id="highway">Road guide</button><button id="passes">Hill roads</button>' +
-      (m.roam && !m.online && m.active ? '<button id="airView">Aerial view</button>' : '') +
+      (m.roam && !m.online && m.active
+        ? '<button id="airView">Aerial view</button><button id="cityTrip">City Drive</button>'
+        : '') +
       '</div>' +
       (roam
         ? ''
@@ -570,6 +600,7 @@ function mapDialog() {
       btn('done', 'Resume', !m.roam) +
       '</div>',
   )
+  if ($('cityTrip')) click('cityTrip', startDrive)
   if ($('travel')) click('travel', () => chooseSite(true))
   click('highway', () => roadGuide())
   click('passes', () => roadGuide(true))
@@ -1042,11 +1073,72 @@ function set(el, str) {
 function discoveries() {
   return [...m.found].filter((id) => id > 1).length
 }
+const pickups = {
+  vest: ['Armor', 'shield'],
+  kit: ['Medkit', 'med'],
+  ammo: ['Ammo', 'bullets'],
+  upgrade: ['Power', 'target'],
+}
+function nearbyItems(p, swap) {
+  const tray = $('nearLoot')
+  if (!m.active || m.descent || m.heal || !p.alive) {
+    tray.hidden = true
+    return
+  }
+  const near = []
+  for (const o of m.loot) {
+    if (o.taken || o.unlock > m.groundTime || Math.abs(o.x - p.x) > 6 || Math.abs(o.z - p.z) > 6) continue
+    const d = dist(p, o)
+    if (d > 6 || !sees(p, o)) continue
+    near.push({ o, d: o === swap ? 0 : d })
+  }
+  near.sort((a, b) => a.d - b.d)
+  const html = near
+    .slice(0, 3)
+    .map(({ o, d }) => {
+      const w = o.kind === 'gun' ? weapons[o.gunId] : null
+      const [name, picture] = w
+        ? [w.name, silhouette(o.gunId)]
+        : [pickups[o.kind][0], icon(pickups[o.kind][1])]
+      const colour = (w ? w.color : items[o.kind]).toString(16).padStart(6, '0')
+      const tag = o === swap ? 'button' : 'span'
+      const readout = o === swap ? 'Swap' : Math.ceil(d) + ' m'
+      return (
+        '<' +
+        tag +
+        ' style="--tint:#' +
+        colour +
+        '"><small>' +
+        readout +
+        '</small><i>' +
+        picture +
+        '</i><b>' +
+        name +
+        '</b></' +
+        tag +
+        '>'
+      )
+    })
+    .join('')
+  if (tray.dataset.items !== html) {
+    tray.innerHTML = html
+    tray.dataset.items = html
+  }
+  tray.hidden = !html
+}
+click('nearLoot', (e) => {
+  if (playing && e.target.closest('button') && m.nearby && !m.heal) act('loot')
+})
 function lootHud(p) {
   const s = m.nearby
+  nearbyItems(p, s)
   $('loot').hidden = !s || !!m.heal
   if (s) {
     const w = weapons[s.gunId]
+    if (q('#loot i').dataset.name !== w.name) {
+      q('#loot i').innerHTML = silhouette(s.gunId)
+      q('#loot i').dataset.name = w.name
+    }
     set($('find'), w.name + ' · ' + w.type)
     set(
       $('spec'),
@@ -1119,7 +1211,8 @@ function drawHud() {
   let weapon = m.weapon.name + (m.gun === 0 && m.boost ? ' +' : '')
   if ($('gun').textContent !== weapon) {
     set($('gun'), weapon)
-    q('#weapon i').innerHTML = icon(m.gun ? 'pistol' : 'rifle')
+    q('#weapon i').innerHTML = silhouette(m.gun ? 1 : p.primary || 0)
+    q('#weapon i').style.color = '#' + m.weapon.color.toString(16).padStart(6, '0')
   }
   set($('rounds'), m.mags[m.gun])
   set($('backup'), '/ ' + (m.gun ? '∞' : m.reserve))
@@ -1280,6 +1373,7 @@ function ambience() {
 }
 function loop(stamp) {
   requestAnimationFrame(loop)
+  if (drive) return drive.frame(stamp)
   if (!playing && ambient && !ambient.muted) {
     ambience()
     ambient.muted = true

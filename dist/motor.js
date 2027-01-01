@@ -3,7 +3,7 @@ import { junction, bend, mainLevel, span } from './interchange.js'
 import { auto, wheel } from './street.js'
 import { Batch } from './scenery.js'
 
-function compact(draw, paint) {
+export function compact(draw, paint) {
   const { b, box } = draw,
     glass = 0x283f48,
     dark = 0x232526

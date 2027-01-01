@@ -11,6 +11,7 @@ import {
   roads,
   places,
   houses,
+  civicSites,
   props,
   streetCover,
   clamp,
@@ -55,6 +56,16 @@ export const icon = (k) =>
   '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
   icons[k] +
   '"/></svg>'
+const silhouettes = [
+  icons.rifle,
+  icons.pistol,
+  'M5 10h9l3-3h4V4h7v3h8v2h7v4h-9l-1 3h-3l-1-3h-5l1 9h-5l-1-9h-2l-2 6h-4l2-6H9l-4 3Z',
+  'M2 12l11-3h6V7h29V5h2v6H39v3H25l-3-2h-4l-4 3H9l-7 5Z',
+  'M1 11h9l5-2h4V6h-5V2h5v1h7V2h5v4h-7v3h11v1h13V9h5v4H31v1h-5v5h-6v-5h-5l-2 6h-3l1-6H8l-7 4Z',
+  'M1 9h13V6h4V3h9v3h-4v2h12v2h9V7h2v3h6v3H34l3 7h-3l-4-7h-2v9H17v-9h-3l-2 7H8l2-8H5l-4 4Z',
+]
+export const silhouette = (id) =>
+  '<svg aria-hidden="true" viewBox="0 0 54 24" fill="currentColor"><path d="' + silhouettes[id] + '"/></svg>'
 export const $ = (id) => document.getElementById(id)
 document.querySelectorAll('[data-icon]').forEach((i) => (i.innerHTML = icon(i.dataset.icon)))
 for (const face of ['16px Cond', '16px Barlow']) document.fonts.load(face).catch(() => {})
@@ -231,9 +242,9 @@ function atlas() {
     c.lineWidth = 1.5
     c.stroke()
   }
-  for (let h of [...houses, ...streetCover, ...props]) {
+  for (let h of [...houses, ...civicSites, ...streetCover, ...props]) {
     if (['rock', 'crate', 'wall'].includes(h.kind)) continue
-    c.fillStyle = h.kind ? '#547282' : '#f4d7ad'
+    c.fillStyle = h.id ? '#e29a47' : h.kind ? '#547282' : '#f4d7ad'
     c.fillRect(h.x - h.w / 2, h.z - h.d / 2, h.w, h.d)
     c.lineWidth = 0.9
     c.strokeStyle = '#253b45'

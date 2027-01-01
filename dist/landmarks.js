@@ -1,3 +1,4 @@
+import { architecture } from './architecture.js'
 import { marketBus } from './interchange.js'
 import { market } from './marthandam.js'
 import { publicSpaces } from './neighborhoods.js'
@@ -5,7 +6,7 @@ import { street } from './street.js'
 import { loadTamil } from './tamil.js'
 import * as T from './three.js'
 import { towns, bays, arches, wings, riverX, lake } from './district.js'
-import { randomStream } from './island.js'
+import { civicSites, randomStream } from './island.js'
 
 const wood = 0x653721,
   dark = 0x382722,
@@ -32,7 +33,7 @@ function builder(at, t, signs) {
 // The small font subset is included for devices without Tamil system fonts.
 const fonts = typeof document === 'undefined' ? null : loadTamil().catch(() => {})
 // All bilingual route boards share one texture and draw call.
-function lettering(scene, signs) {
+export function lettering(scene, signs) {
   if (typeof document === 'undefined') return
   const canvas = document.createElement('canvas')
   // Repeated shop names reuse a single atlas slot on every facade.
@@ -112,7 +113,7 @@ function station(draw) {
     drawBus(draw, u, i)
   })
 }
-function drawBus({ b, p, box, sign }, u, i, roof = 0xe6e3d8) {
+export function drawBus({ b, p, box, sign }, u, i, roof = 0xe6e3d8) {
   const paint = [0xa24136, 0xd4993d, 0xe1ad42, 0xc58c2c, 0xae443d, 0x376685][i]
   box(u, 0.43, -2, 2.5, 0.36, 10.2, iron)
   box(u, 1.78, -2, 2.7, 2.81, 10.4, paint)
@@ -521,6 +522,13 @@ export function* landmarks(scene, at, gl, shadow) {
     if (key === 'station' || key === 'market') street(draw, key)
     draw.b.layer = 0
     water?.finish()
+  }
+  for (const { id, x, y, z, angle, scale, w, d } of civicSites) {
+    const b = at(x, z)
+    b.layer = 0
+    b.box(x, y - 0.38, z, w + 0.36, 0.79, d + 0.36, stone)
+    architecture(b, signs, id, x, y, z, angle, scale)
+    shadow(x, z, w * 0.77, d * 0.73)
   }
   yield* publicSpaces((t) => builder(at, t, signs), shadow)
   if (gl) lettering(scene, signs)

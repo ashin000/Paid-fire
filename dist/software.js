@@ -50,7 +50,7 @@ export class SoftwareRenderer {
         depth = 0
       if (a > 0) col = pack(251 - 166 * k, 237 - 45 * k, 196 + 38 * k)
       else {
-        let d = (camera.position.y - 0.03) / Math.max(0.00001, -a)
+        let d = (camera.position.y - (this.waterLevel ?? 0.03)) / Math.max(0.00001, -a)
         depth = 1 / Math.max(this.near, d)
         let t = Math.min(1, d / 410),
           v = Math.round(6 * Math.sin(d * 1.7))

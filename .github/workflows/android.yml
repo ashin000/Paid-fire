@@ -38,7 +38,7 @@ jobs:
           (cd build && sha256sum LastShore-Web.zip > LastShore-Web.zip.sha256)
       - uses: actions/upload-artifact@v6
         with:
-          name: LastShore-Highlands
+          name: LastShore-Crossroads
           path: |
             build/LastShore.apk
             build/LastShore.apk.sha256
@@ -75,7 +75,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: LastShore-Highlands
+          name: LastShore-Crossroads
       - uses: actions/download-artifact@v7
         with:
           name: LastShore-PC
@@ -86,5 +86,5 @@ jobs:
           sha256sum -c LastShore.apk.sha256 LastShore-Web.zip.sha256 LastShore-Windows-x64.zip.sha256
           gh release create "android-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" LastShore.apk LastShore.apk.sha256 LastShore-Web.zip LastShore-Web.zip.sha256 LastShore-Windows-x64.zip LastShore-Windows-x64.zip.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Last Shore Highlands #$GITHUB_RUN_NUMBER" \
-            --notes "Last Shore Highlands 7.0.1 for Android 8+ and Windows x64. On Windows extract the whole ZIP and open LastShore.exe. Use F11 for fullscreen, Shift to sprint and right click or E to scope. Android adds a one-tap sprint lock. This patch fixes terrain showing through bends and dark foliage on reduced graphics settings. In Free Roam choose Hill roads on the map to visit five mountain viewpoints. Drop into Marthandam for the curved ramps, bus bay and traffic. Open Map and select Aerial view to inspect the two-level flyover or Road guide to follow 12 stops to Kanniyakumari. Use the current browser game or Highlands on every device for shared rooms. Android installs separately with its own saves and a temporary test key. The portable preview has no custom publisher signature."
+            --title "Last Shore Crossroads #$GITHUB_RUN_NUMBER" \
+            --notes "Last Shore Crossroads 8.0.0 for Android 8+ and Windows x64. On Windows extract the whole ZIP and open LastShore.exe. Use F11 for fullscreen, Shift to sprint and right click or E to scope. Android adds a one-tap sprint lock. Select City Drive on the home screen to drive the 2,808 m Marthandam flyover or the service road and visit town landmarks. Use WASD or the on-screen pedals, C for camera and R for reset. The offline drive is separate from the compact battle island. Update all room clients to Crossroads 8.0. Android installs separately with its own saves and a temporary test key. The portable preview has no custom publisher signature."

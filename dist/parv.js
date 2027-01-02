@@ -55,7 +55,11 @@ export function parvMesh(b, signs) {
     b.layer = 7
     stripe(l, l + 1, -3.5, 3.5, y + 0.072, z + 0.072, 0x52555a)
     b.layer = 0
-    stripe(l, l + 1, -3.48, 3.48, y - 0.47, z - 0.47, 0x5f605f)
+    stripe(l, l + 1, -3.48, 3.48, y - 0.106, z - 0.106, 0x6c6961)
+    for (const r of [-2.8, -1.4, 0, 1.4, 2.8]) {
+      face(l, l + 1, r, y - 0.466, z - 0.466, y - 0.103, z - 0.103, 0x728184)
+      stripe(l, l + 1, r - 0.142, r + 0.142, y - 0.47, z - 0.47, 0x455659)
+    }
     if (l % 5 !== 0 && l % 5 !== 1) stripe(l, l + 1, -0.06, 0.06, y + 0.09, z + 0.09, 0xeee8cd)
     for (const k of [-1, 1]) {
       const color = l % 2 ? 0x242930 : 0xe5e2d4
@@ -65,6 +69,13 @@ export function parvMesh(b, signs) {
     }
   }
   for (const l of [-8, 0, 8]) {
+    const h = top(l) - 0.49
+    for (const j of [-1, 1]) {
+      const L = l + j * 0.445
+      b.quad(p(L, h, -3.33), p(L, h, 3.33), p(L, h - 0.412, 3.33), p(L, h - 0.412, -3.33), 0xb4b1a4)
+      b.tri(p(L, h - 0.411, j * 0.32), p(L, h - 0.411, j * 1.69), p(L, h - 1.06, j * 0.32), 0xaaa79d)
+    }
+    stripe(l - 0.445, l + 0.445, -3.33, 3.33, h - 0.412, h - 0.412, 0x6b6965)
     b.cyl(...p(l, base, 0), 0.69, 0.68, top(l) - base - 0.46, 0x9b988d, 10)
     b.cyl(...p(l, base + 0.05, 0), 0.7, 0.71, 0.59, 0x25262b, 10)
     b.cyl(...p(l, base + 0.65, 0), 0.7, 0.71, 0.14, 0xebb948, 10)
@@ -73,13 +84,48 @@ export function parvMesh(b, signs) {
     const k = Math.sign(r)
     const sheet = (a, h, col, w = 3.2) =>
       stripe(l - w, l + w, r - 1.26, r + 1.26, base + a + h, base + a + h, col)
+    // A flagged pavement joins both waiting areas to the service lanes.
+    stripe(l - 4.63, l + 4.63, k * 4.04, k * 9.14, base + 0.052, base + 0.052, 0x92816c)
+    for (let j = -5; j < 5; j++) {
+      const a = l + j * 0.904
+      stripe(a, a + 0.904, k * 4.08, k * 4.44, base + 0.081, base + 0.081, j % 2 ? 0x24282f : 0xf3efde)
+    }
+    stripe(l - 3.32, l + 3.32, k * 3.92, k * 3.79, base + 0.08, base + 0.08, 0xebc255)
     sheet(0.02, 0.06, 0x93897e)
     sheet(2.6, 0.23, 0x225f72)
     for (const j of [-1, 1]) {
       for (const t of [-1, 1]) b.cyl(...p(l + j * 2.75, base, r + t * 0.92), 0.081, 0.081, 2.79, 0x3c494d, 6)
       face(l - 3.2, l + 3.2, r + j * 1.26, base + 2.36, base + 2.36, base + 2.83, base + 2.83, 0x174553)
     }
-    face(l - 3, l + 3, r + k, base + 0.14, base + 0.14, base + 2.75, base + 2.75, 0x467e89)
+    for (let i = 0; i < 8; i++) {
+      const a = l - 3 + i * 0.75
+      b.layer = 8
+      face(
+        a,
+        a + 0.75,
+        r + k,
+        base + 0.14,
+        base + 0.14,
+        base + 2.66,
+        base + 2.66,
+        i % 2 ? 0x24619e : 0x256b9e,
+      )
+      b.layer = 0
+      b.cyl(...p(a, base + 0.13, r + k), 0.035, 0.035, 2.58, 0x363e45, 6)
+    }
+    for (const j of [-1, 1]) {
+      face(
+        l - 3.1,
+        l + 3.1,
+        r + k + j * 0.051,
+        base + 1.21,
+        base + 1.21,
+        base + 1.298,
+        base + 1.298,
+        0xf7e1a8,
+      )
+      face(l - 3.18, l + 3.18, r + j * 1.282, base + 2.73, base + 2.73, base + 2.86, base + 2.86, 0x4289bd)
+    }
     stripe(l - 1.84, l + 1.84, r + k * 0.05, r + k * 0.64, base + 0.52, base + 0.52, 0xd2b181)
     face(l - 1.84, l + 1.84, r + k * 0.64, base + 0.44, base + 0.44, base + 1, base + 1, 0xb47943)
     for (const t of [-1.45, 1.45]) b.cyl(...p(l + t, base, r + 0.35 * k), 0.09, 0.09, 0.54, 0x35373e, 6)

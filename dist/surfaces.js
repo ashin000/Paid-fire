@@ -1,3 +1,4 @@
+import { districtAtlas } from './occlusion.js'
 import * as T from './three.js'
 import { roads, trunk } from './roads.js'
 import { MAP_EDGE } from './island.js'
@@ -85,12 +86,14 @@ export function scanLibrary(renderer, clouds) {
   for (const tag in groups) ready[tag] = { value: 0 }
   const shared = new Map(),
     uploads = []
-  const asphalt = { value: null }
+  const asphalt = { value: null },
+    district = { value: null }
   let started = false
   function load() {
     if (started) return
     started = true
     asphalt.value = roadMask(renderer)
+    district.value = districtAtlas(renderer)
     const loader = new T.TextureLoader()
     const aniso = Math.min(2, renderer.capabilities.getMaxAnisotropy())
     let cursor = 0
@@ -146,6 +149,10 @@ export function scanLibrary(renderer, clouds) {
       mat.customProgramCacheKey = () => tag
       mat.onBeforeCompile = (shader) => {
         let vars = groups[tag].map((k) => 'uniform sampler2D ' + key(k) + ';').join('\n')
+        if (tag !== 'fabric') {
+          shader.uniforms.districtAtlas = district
+          vars += '\nuniform sampler2D districtAtlas;'
+        }
         if (tag === 'ground') {
           shader.uniforms.roadAtlas = asphalt
           vars += '\nuniform sampler2D roadAtlas;'
@@ -252,10 +259,13 @@ const ground = `
  track=mix(track,vec3(.68,.662,.555),line*clamp(.61+footpath.r-tarStain,.3,.93));
  vec3 base=mix(mix(meadow,track,path),sand*vec3(2.15,2.06,1.88),beach*(1.-path));
  vec2 court=abs(world-vec2(-146.,-42.));
+ vec3 lots=texture2D(districtAtlas,world/${(2 * MAP_EDGE).toFixed(1)}+.5).rgb;
  float walk=1.-smoothstep(2.28,2.71,abs(world.x+146.));
  float square=1.-smoothstep(0.,.42,max(court.x-20.,court.y-10.));
  float tiled=max(square,walk*step(-44.,world.y)*step(world.y,-11.));
+ tiled=max(tiled,(1.-path)*lots.b);
  if(tiled>.001)base=mix(base,texture2D(tex_paving,world*.35).rgb*1.28,tiled);
+ base*=1.-.64*lots.r;
  float variation=.835+.055*sin(.41*world.x+.14*world.y)+edge*.24+.42*patchiness;
  float puddles=smoothstep(.09,.28,texture2D(tex_road,scanUV*.13).g)*path;
  film*=mix(.22,.96,puddles);
@@ -287,6 +297,20 @@ const scenery = `
   diffuseColor.rgb=mix(texture2D(tex_wood,uv*.74).rgb*1.48,diffuseColor.rgb,.32);
  }else if(kind>=4.5&&kind<5.5){
   diffuseColor.rgb=mix(texture2D(tex_bark,uv*vec2(.48,.56)).rgb*1.6,diffuseColor.rgb,.14);
+ }else if(kind>12.5){
+   // Polished indoor tile. A fine grout line and a subtle stone vein
+   // replace the outdoor cobbles on the floors of the public buildings.
+   vec2 grid=abs(fract(uv*1.58)-.5);
+   float seam=smoothstep(.474,.499,max(grid.x,grid.y));
+   float grain=texture2D(tex_stone,uv*.28).g;
+   vec3 tint=mix(vec3(.461,.394,.302),vec3(.78,.736,.66),smoothstep(.055,.43,grain));
+   float ao=texture2D(districtAtlas,sPos.xz/${(2 * MAP_EDGE).toFixed(1)}+.5).r;
+   diffuseColor.rgb=mix(diffuseColor.rgb*.81,tint*(1.-.52*seam)*(1.-.66*ao),an.y);
+   film=.55;
+ }else if(kind>11.5){
+   float bead=.5+.5*sin(47.*sPos.y+clock*18.+sPos.x*4.);
+   diffuseColor.rgb=mix(vec3(.095,.54,.72),vec3(.86,.97,1.),bead*bead);
+   film=1.;
  }else if(kind>10.5){
    scanUV=uv*.29;
    vec3 tar=texture2D(tex_road,scanUV).rgb;
@@ -315,8 +339,10 @@ const scenery = `
   vec3 reflected=texture2D(reflectedSky,lookup).rgb;
   float grime=texture2D(tex_wall,uv*.42).r;
   float grazing=1.-abs(dot(viewRay,normalize(sNorm)));
-  float sheen=.038+.11*smoothstep(-.16,.18,ray.y)+.22*grazing*grazing;
-  diffuseColor.rgb=diffuseColor.rgb*.59+reflected*reflected*sheen*(.85+grime*.4);
+  float sheen=.08+.31*smoothstep(-.16,.27,ray.y)+.33*grazing*grazing;
+  vec3 skyTone=mix(vec3(.046,.085,.121),reflected,smoothstep(-.14,.12,ray.y));
+  diffuseColor.rgb=diffuseColor.rgb*.68+skyTone*sheen*(.85+grime*.4);
+  diffuseColor.rgb+=vec3(.028,.072,.096)*smoothstep(.0,.39,ray.y);
   film=.79;
  }else if(kind>6.5){
   scanUV=uv*.22;
@@ -327,6 +353,15 @@ const scenery = `
   scanNormal.xy*=1.6;
  }else if(kind>5.5){
   diffuseColor.rgb*=vec3(.61,.82,.72);
+ }
+ if((kind>6.5&&kind<7.5)||(kind>9.5&&kind<10.5)){
+   vec3 lots=texture2D(districtAtlas,sPos.xz/${(2 * MAP_EDGE).toFixed(1)}+.5).rgb;
+   diffuseColor.rgb*=1.-.624*lots.r;
+   if(kind<7.5){
+      float track=smoothstep(.04,.62,lots.g);
+      diffuseColor.rgb*=.85-.31*track;
+      film=mix(film,.59,.35*track);
+   }
  }
  scanNormal.xy*=.6;
  film*=.35+.47*an.y;

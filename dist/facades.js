@@ -1,3 +1,5 @@
+import { busBays, streetFront, templeGate } from './civic.js'
+import { towerDetail, campus, nave, districtChurch, kottar } from './heritage.js'
 // Original architecture in game metres. Front faces local +Z. The walls and
 // cover come directly from the server's plan, including all clear door widths.
 const sides = [-1, 1],
@@ -58,6 +60,15 @@ function workshop(b, signs, o) {
           a = (Math.PI * j) / 20
         tri(p(0, 0, i * 0.02), p(a, rr, i * 0.02), p(a + 0.158, rr, i * 0.02), c)
       }
+    for (let j = 0; j < 60; j++) {
+      const a = (j * Math.PI) / 30
+      const at = (da, rr) => p(a + da, rr * r, 0.053)
+      if (j % 5 === 0) {
+        const leaf = p(a, 0.15 * r, 0.051)
+        tri(at(-0.072, 0.54), leaf, at(0.072, 0.54), 0x92774e)
+        quad(at(-0.049, 0.48), at(0.049, 0.48), at(0.029, 0.36), at(-0.029, 0.36), ivory)
+      } else quad(at(-0.013, 0.76), at(0.013, 0.76), at(0.013, 0.83), at(-0.013, 0.83), slate)
+    }
     for (let j = 0; j < 12; j++) {
       const a = (j * Math.PI) / 6
       quad(
@@ -125,7 +136,7 @@ function interior(g, o) {
   const wall = id === 'church' ? stone : id === 'clock' ? 0xb13d3f : id === 'anand' ? 0x9a4334 : cream
   const material = id === 'church' ? 9 : 1
   const color = { floor: 0x9e8366, step: 0x89634d, wall, pillar: ivory, rail: 0x554237 }
-  box(0, -0.49, 0, w + 0.27, 1.11, d + 0.27, id === 'palace' ? 0x77533a : 0xb09f8b, id === 'palace' ? 4 : 10)
+  box(0, -0.49, 0, w + 0.27, 1.11, d + 0.27, id === 'palace' ? 0x77533a : 0xb09f8b, id === 'palace' ? 4 : 13)
   for (const { x, z, w: width, d: depth, hi, lo, part } of o.pieces) {
     if (part === 'ceiling') {
       box(0, ceiling + 0.081, 0, w + 0.26, 0.17, d + 0.26, id === 'clock' ? oak : 0xbeb397, 1)
@@ -185,7 +196,7 @@ function interior(g, o) {
   }
 }
 function manimedai(g) {
-  const { box, cyl, clock, tri, sign } = g
+  const { box, cyl, clock, sign } = g
   // Open lower chamber, side stair, lookout gallery, four clock dials and copper cap.
   cyl(0, -0.1, 0, 5.4, 0.195, 0x9f8874, 48)
   for (const k of sides) {
@@ -234,10 +245,7 @@ function manimedai(g) {
     [15.33, 6.94, ivory],
   ])
     box(0, h, 0, w, 0.19, w, col)
-  for (const k of sides) {
-    tri([-3.43, 15.39, 3.43 * k], [3.43, 15.39, 3.43 * k], [0, 19.89, 0], k === 1 ? 0xe9c086 : 0xaa7844)
-    tri([k * 3.43, 15.39, -3.43], [k * 3.43, 15.39, 3.43], [0, 19.89, 0], 0xb4905d)
-  }
+  towerDetail(g)
   cyl(0, 19.54, 0, 0.13, 1.68, metal, 8, 0.019)
   cyl(0, 20.13, 0, 0.29, 0.37, gold, 8, 0.12)
 }
@@ -325,10 +333,26 @@ function college(g) {
     for (const x of [7.7, 15]) {
       box(k * x, 1.85, -5.77, 4.55, 1.64, 0.15, oak, 4)
       box(k * x, 1.85, -5.67, 4.33, 1.41, 0.08, 0x204438)
+      // Chalk diagrams and writing on each classroom board.
+      for (let j = 0; j < 7; j++) {
+        const y = 2.294 - 0.155 * j
+        box(k * x - 1.31, y, -5.615, 0.93 + 0.32 * Math.cos(j * 22), 0.022, 0.017, 0xbdcbb2)
+        box(k * x - 0.21, y, -5.615, 0.72 + 0.213 * Math.sin(j * 7), 0.022, 0.017, 0x949f81)
+        box(k * x + 0.62 + j * 0.188, 1.44 + j * 0.045, -5.615, 0.102, 0.14 + j * 0.09, 0.014, 0xd7d7a9)
+      }
+      box(k * x + 0.62, 1.353, -5.61, 0.024, 0.985, 0.018, 0xd7d7a9)
+      box(k * x + 1.23, 1.367, -5.61, 1.43, 0.024, 0.018, 0xd7d7a9)
+      box(k * x, 1.078, -5.56, 4.5, 0.055, 0.203, ochre)
+      for (const z of [-3.3, -0.61]) {
+        const X = k * x
+        box(X + 0.76, 0.878, z, 0.74, 0.047, 0.54, 0x385c69)
+        box(X + 0.76, 0.905, z, 0.73, 0.013, 0.52, 0xfff0cb)
+        box(X + 0.76, 0.919, z, 0.042, 0.014, 0.52, ochre)
+      }
       for (let j = 0; j < 6; j++)
         box(k * x - 0.59 + j * 0.24, 0.89, -3.3, 0.148, 0.18, 0.29, [wine, blue, cream][j % 3])
     }
-  sign(0, 2.96, 8.82, 5.87, 0.74, '', 'MAIN BLOCK', 0x334553)
+  campus(g)
 }
 function sanctuary(g, o) {
   const { box, cyl, arch, clock, sign, tri, quad, rock, pine } = g
@@ -401,19 +425,15 @@ function sanctuary(g, o) {
         cyl(k * 2.29, y + 0.91, d + 0.38 + j * 2.03, 0.121, 0.135, 0x973734, 8, 0.054)
       }
     }
+    districtChurch(g, o)
     sign(-4.87, 5.71, d + 0.18, 3.52, 1.06, 'மார்த்தாண்டம்', 'CSI DISTRICT CHURCH', 0x394847)
   } else {
-    for (const k of sides) {
-      box(k * 4.61, 7.45, d, 2.02, 6.18, 1.73, ivory, 1)
-      cyl(k * 4.61, 10.42, d, 1.44, 4.72, 0x566977, 6, 0.052)
-      cross(k * 4.61, 14.92, d, 0.53)
-      arch(k * 4.61, 6.23, d + 0.93, 0.96, 2.86, gold, true)
-    }
-    cross(0, 11.69, 0, 0.87)
-    sign(0, 6.81, d + 0.18, 6.57, 1.12, ...boards.xavier)
+    kottar(g, o)
+    sign(0, 6.81, d + 0.54, 5.12, 1.12, ...boards.xavier)
   }
   for (let i = -2; i <= 2; i++) box(0, 7.45, i * 2.51, w * 2, 0.27, 0.22, oak, 4)
-  cross(0, 2.2, -d + 0.31, 1.66)
+  nave(g, o)
+  cross(0, 2.2, -d + 0.39, 1.66)
 }
 
 function publicHall(g, o) {
@@ -428,6 +448,7 @@ function publicHall(g, o) {
     sign(0, 3.51, f + 1.92, w * 0.84, 0.96, ...boards[id])
     for (const k of sides) box(side * k, 1.79, f + 1.64, 0.21, 3.58, 0.21, steelColor)
     for (let i = -2; i <= 2; i++) sign(i * w * 0.19, 2.91, f + 0.48, 1.29, 0.58, '', '0' + (i + 3), blue)
+    busBays(g, o)
     if (id === 'thuck') {
       for (const [i, name] of ['POORVIKA', 'DEEPA METALS', 'DARLING RETAIL'].entries()) {
         const x = (i - 1) * 4.74
@@ -437,23 +458,7 @@ function publicHall(g, o) {
     }
     return
   }
-  if (id === 'temple') {
-    for (const k of sides) {
-      for (let i = 0; i < 5; i++) box((2.17 + i * 0.82) * k, 1.79, f + 0.023, 0.4, 3.63, 0.09, red)
-      cyl(k * 1.96, 0.13, f + 0.28, 0.18, 3.52, cream)
-      const r = 6.7 * k
-      quad([r, 4.16, f + 0.96], [r, 4.16, -f - 0.96], [0, 6.93, -f - 0.66], [0, 6.93, f + 0.66], 0xae512d, 2)
-      tri([-6, 3.7, f * k], [6, 3.7, f * k], [0, 6.89, f * k], ivory)
-      for (let j = 0; j < 8; j++) box((j + 0.5) * 0.78 * k, 4.09, f + 0.31, 0.18, 0.22, 0.81, oak)
-    }
-    for (let i = 0; i < 4; i++) {
-      box(0, 6.04 + i * 0.77, f - 0.71, 4.61 - i * 0.92, 0.79, 3.2 - i * 0.47, 0xd6b978, 1)
-      box(0, 6.41 + i * 0.77, f - 0.71, 4.94 - i * 0.92, 0.15, 3.5 - i * 0.47, 0x813b2a)
-    }
-    cyl(0, 8.97, f - 0.71, 0.31, 0.71, gold, 8, 0.084)
-    sign(0, 3.72, f + 1.06, 5.83, 0.9, ...boards[id])
-    return
-  }
+  if (id === 'temple') return templeGate(g, o, boards[id])
   const palette = id === 'anand' ? red : id === 'nmcc' ? 0xa45e3c : cream
   box(0, (h + 3.68) / 2, 0, w, h - 3.68, d, palette, 1)
   box(0, h, 0, w + 0.63, 0.28, d + 0.53, ivory)
@@ -472,28 +477,24 @@ function publicHall(g, o) {
     const n = id === 'mall' ? 3 : 1
     for (let i = 0; i < n; i++) {
       const y = 4.98 + i * 2.38
-      box(0, y, k * (f + 0.04), w - 0.54, 1.87, 0.17, glass, 8)
-      for (let j = -4; j <= 4; j++) box((j * (w - 0.74)) / 9, y, k * (f + 0.131), 0.11, 2.14, 0.12, ivory)
-      box(0, y - 0.99, k * (f + 0.28), w, 0.15, 0.55, ivory)
+      if (k < 0) {
+        box(0, y, k * (f + 0.04), w - 0.54, 1.87, 0.17, glass, 8)
+        for (let j = -4; j <= 4; j++) box((j * (w - 0.74)) / 9, y, k * (f + 0.131), 0.11, 2.14, 0.12, ivory)
+        box(0, y - 0.99, k * (f + 0.28), w, 0.15, 0.55, ivory)
+      }
       box(k * (side + 0.02), y, 0, 0.15, 1.83, d - 0.97, glass, 8)
+    }
+    if (id === 'mall') {
+      for (let j = -2; j <= 2; j++) {
+        box(k * (side + 0.09), 6.39, j * 1.89, 0.496, 8.97, 0.22, 0x696e73)
+        box(k * (side + 0.076), 1.91, j * 1.89, 0.16, 2.46, 1.421, 0x255077, 8)
+      }
+      box(k * (side + 0.33), 3.37, 0, 0.25, 0.31, d, 0xb2ac99)
+      sign(k * (side + 0.362), 6.932, 0.11, 5.51, 1.47, '', 'Rajas Mall', 0xe9e7dc, (k * Math.PI) / 2)
     }
     box(k * (side - 0.46), h / 2, f, 0.61, h, 0.63, palette, 1)
   }
-  if (id === 'anand')
-    for (const k of sides)
-      for (let i = 0; i < 7; i++) box(k * (4 + i * 0.4), 3.55, f + 0.27, 0.16, 6.97, 0.21, ivory)
-  if (id === 'rail') {
-    box(0, 6.48, 0, 6.32, 2.76, d - 0.1, cream, 1)
-    g.clock(0, 6.72, f + 0.02, 0.94)
-    for (const i of [-1, 1])
-      for (let j = 0; j < 5; j++) box(i * (2.4 + j * 1.37), 1.97, f + 0.12, 0.17, 3.8, 0.35, accent)
-  }
-  if (id === 'nmcc')
-    for (const k of sides) {
-      box(2.26 * k, 2.22, 4.87, 0.81, 4.5, 0.78, palette, 1)
-      box(2.26 * k, 4.53, 4.87, 1.11, 0.28, 1.12, cream)
-    }
-  sign(0, id === 'rail' ? 4.39 : id === 'nmcc' ? 6.67 : h - 0.96, f + 0.5, w * 0.84, 1.38, ...boards[id])
+  streetFront(g, o, boards[id])
 }
 const steelColor = 0x4b6066
 export function renderRoom(batch, signs, o) {

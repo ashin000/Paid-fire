@@ -1,3 +1,4 @@
+import { plazas } from './plazas.js'
 import { climbs, roads, trunk, stations, mountain } from './roads.js'
 import { roadDist, hillEdges } from './island.js'
 import { reserved } from './district.js'
@@ -90,6 +91,8 @@ function pavement(grid) {
 }
 export function* hillRoads(at, grid) {
   const { surface, patch } = pavement(grid)
+  plazas(at, surface, patch)
+  yield 'Paving forecourts'
 
   const plains = roads.filter((path) => !mountain(path)).map((path) => ({ path, points: stations(path) }))
   for (const { path, points } of [...climbs, ...plains]) {

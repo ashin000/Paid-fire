@@ -72,8 +72,8 @@ export function daylight(scene, renderer) {
     const { rain, dusk, flash } = m.weather
     light.color.setHex(0xffedd0).lerp(tint.setHex(0xffa251), dusk).lerp(tint.setHex(0xd0e8ff), rain)
     fill.color.setHex(0xdcecf6).lerp(tint.setHex(0xb2b1dc), dusk).lerp(tint.setHex(0xbacbdd), rain)
-    light.intensity = 2.62 - 1.08 * m.weather.cloud - 0.71 * dusk - 1.12 * rain
-    fill.intensity = 2.46 + 0.5 * m.weather.cloud - 0.54 * dusk - 0.84 * rain + flash * 1.8
+    light.intensity = 3.1 - 1.08 * m.weather.cloud - 0.71 * dusk - 1.12 * rain
+    fill.intensity = 2.04 + 0.5 * m.weather.cloud - 0.54 * dusk - 0.84 * rain + flash * 1.8
     // Keep both the light camera and its depth map unchanged between updates.
     if (
       high &&

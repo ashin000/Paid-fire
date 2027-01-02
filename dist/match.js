@@ -1,3 +1,4 @@
+import { localTraffic, atVehicle, updateService } from './service.js'
 import { traffic, drive, carAt } from './traffic.js'
 import { hillStops } from './roads.js'
 import {
@@ -124,6 +125,7 @@ export class Match {
   constructor(roam, events = () => {}, seed = Date.now(), landing = 0, sharedLoot = null) {
     this.roam = roam
     this.traffic = roam ? traffic() : null
+    this.service = roam ? localTraffic() : null
     this.events = events
     this.rand = randomStream(seed)
     this.projectiles = []
@@ -201,6 +203,7 @@ export class Match {
     this.zoom = false
     this.pitch = pitch
     if (this.traffic && carAt(this.traffic, this.me)) this.traffic = traffic()
+    if (this.service && atVehicle(this.service, this.me)) this.service = localTraffic()
     this.pin = null
     this.camera(0, true)
     this.notify(site.name)
@@ -332,7 +335,9 @@ export class Match {
       scope = this.zoom && !fall
     let factor = immediate ? 1 : 1 - Math.exp(-dt * 14)
     // Magnification is a ratio of focal lengths, not of FOV angles.
-    const normal = 55.5
+    // Leave the battle and calibrated optic views alone. In exploration,
+    // use a wider lens for tall landmarks and narrow interior corridors.
+    const normal = this.roam && !scope ? 65.5 : 55.5
     const lens = (2 * Math.atan(Math.tan((normal * Math.PI) / 360) / this.weapon.optic) * 180) / Math.PI
     c.fov = mix(c.fov, fall ? 69 : scope ? lens : normal + p.run * 2.9, factor)
     if (scope) {
@@ -554,7 +559,11 @@ export class Match {
       lastZ = p.z,
       lastY = p.y
     let mag = move(p, (a * u + b * s) * speed, (a * s - b * u) * speed, dt)
-    if (this.traffic && carAt(this.traffic, p) && !carAt(this.traffic, { x: lastX, y: lastY, z: lastZ })) {
+    if (
+      this.traffic &&
+      ((carAt(this.traffic, p) && !carAt(this.traffic, { x: lastX, y: lastY, z: lastZ })) ||
+        (atVehicle(this.service, p) && !atVehicle(this.service, { x: lastX, y: lastY, z: lastZ })))
+    ) {
       p.x = lastX
       p.z = lastZ
       p.y = lastY
@@ -660,7 +669,10 @@ export class Match {
       p.flash = Math.max(0, p.flash - dt)
       p.noise = Math.max(0, p.noise - dt)
     }
-    if (this.traffic && !this.descent) drive(this.traffic, this.me, dt)
+    if (this.traffic && !this.descent) {
+      drive(this.traffic, this.me, dt)
+      updateService(this.service, this.me, dt)
+    }
     this.control(dt, input)
     this.camera(dt)
     if (this.descent) return

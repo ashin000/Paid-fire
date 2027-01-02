@@ -467,9 +467,9 @@ export class View {
   resize(quality = 'auto', weather = 'dynamic') {
     if (this.renderer.isWebGLRenderer && quality === 'high') {
       const cap = this.renderer.capabilities
-      // The scenery shader needs eleven maps, the panorama and a shadow sampler.
+      // The scenery shader needs eleven maps, district atlas, panorama and a shadow sampler.
       if (
-        cap.maxTextures < 13 ||
+        cap.maxTextures < 14 ||
         (!cap.isWebGL2 && !this.renderer.extensions.has('OES_standard_derivatives'))
       )
         quality = 'auto'

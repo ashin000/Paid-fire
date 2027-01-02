@@ -26,7 +26,7 @@ export class IslandRoom extends DurableObject {
     ws.addEventListener('error', drop)
     ws.addEventListener('message', (e) => this.room.message(ws, e.data))
     const protocol = Number(url.searchParams.get('v'))
-    if (protocol !== 10) this.room.reject(ws, 'Update to Last Shore Townscape to play online.')
+    if (protocol !== 10) this.room.reject(ws, 'Update to Last Shore Heritage to play online.')
     else
       this.room.join(ws, {
         protocol,

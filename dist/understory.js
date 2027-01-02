@@ -1,3 +1,4 @@
+import { inCourtyard } from './plazas.js'
 import * as T from './three.js'
 import { randomStream, groundHeight, inside, trees, houses, roadDist, shore, TAU } from './island.js'
 import { reserved, towns, riverX } from './district.js'
@@ -90,6 +91,7 @@ export function understory(scene) {
   const random = randomStream(39210)
   // Only plant in the margins. Shrubs are soft cover, not obstacles.
   function seed(x, z, h) {
+    if (inCourtyard(x, z)) return
     const id = key(Math.floor(x / step), Math.floor(z / step))
     if (!cells.has(id)) cells.set(id, [])
     cells.get(id).push([x, groundHeight(x, z), z, h, random() * TAU])
@@ -123,7 +125,8 @@ export function understory(scene) {
     for (let i = 0; i < 48; i++) {
       const x = (u + r()) * step,
         z = (v + r()) * step
-      if (reserved(x, z) || roadDist(x, z) < 3.8 || inside(x, z) || shore(x, z) < 12) continue
+      if (reserved(x, z) || roadDist(x, z) < 3.8 || inside(x, z) || inCourtyard(x, z) || shore(x, z) < 12)
+        continue
       list.push([x, groundHeight(x, z), z, 0.18 + r() * 0.23, r() * TAU])
     }
     return list

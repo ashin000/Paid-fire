@@ -70,7 +70,18 @@ function spanMesh({ b, quad, box, pole, p, sign }) {
       b.layer = 11
       quad(a, c, e, d, 0x3c3d3d)
       b.layer = 0
-      quad(offset(d, -0.75), offset(e, -0.75), offset(c, -0.75), offset(a, -0.75), 0x484744)
+      // Concrete underside and exposed I-section beams, all within the
+      // existing deck depth so service-lane clearance is unchanged.
+      quad(offset(d, -0.26), offset(e, -0.26), offset(c, -0.26), offset(a, -0.26), 0x706e68)
+      const count = path === carriageways[0] ? 5 : 3
+      for (let gi = 0; gi < count; gi++) {
+        const f = (gi + 0.5) / count
+        const F = (u, t, h) => offset(lerp(u ? d : a, u ? e : c, f + t / count), h)
+        quad(F(0, 0, -0.26), F(1, 0, -0.26), F(1, 0, -0.745), F(0, 0, -0.745), 0x485760)
+        quad(F(0, -0.095, -0.746), F(1, -0.095, -0.746), F(1, 0.095, -0.746), F(0, 0.095, -0.746), 0x27383c)
+        if (j % 6 === 0)
+          quad(F(0, -0.091, -0.28), F(0, 0.091, -0.28), F(0, 0.091, -0.741), F(0, -0.091, -0.741), 0x506568)
+      }
       for (const [i, top, next, opposite, far, guard] of [
         [0, a, d, c, e, l],
         [1, c, e, a, d, r],
@@ -134,10 +145,40 @@ function spanMesh({ b, quad, box, pole, p, sign }) {
       box(u, y + 5.49, z - k * 2, 0.43, 0.044, 0.74, 0xf2e4b0)
     }
   }
-  for (const [x, z, w, d, h] of piers) {
+  for (const [index, [x, z, w, d, h]] of piers.entries()) {
     const side = z > 6
-    box(x, (h - 0.75) / 2, z, w, h - 0.75, d, 0x969693, 1)
-    box(x, h - 1.113, z, side ? 5.8 : 2, 0.75, side ? 2 : 8.7, 0x9e9d95, 1)
+    box(x, (h - 0.75) / 2, z, w, h - 0.75, d, 0xb2b6b0)
+    box(x, h - 1.113, z, side ? 5.8 : 2, 0.75, side ? 2 : 8.7, 0x909d9f)
+    const name = 'P–' + String(index + 1).padStart(2, '0')
+    for (const j of [-1, 1]) {
+      sign(x + j * (w / 2 + 0.016), 2.32, z, 1.02, 0.526, '', name, 0x274451, (j * Math.PI) / 2)
+      sign(x, 2.32, z + j * (d / 2 + 0.016), 1.02, 0.526, '', name, 0x274451, j > 0 ? 0 : Math.PI)
+      for (const y of [h - 1.49, h - 0.84])
+        box(x, y, z, side ? 5.91 : 2.17, 0.091, side ? 2.16 : 8.81, 0x4b595b)
+      for (const u of [-0.4, 0, 0.4]) {
+        box(x + u, 1.02, z + j * d * 0.5, 0.081, 0.081, 0.044, steel)
+        box(x + j * w * 0.5, 1.02, z + u, 0.044, 0.081, 0.081, steel)
+      }
+      box(x + j * w * 0.478, (h - 0.49) * 0.5, z, 0.079, h - 1.39, d + 0.042, 0x839192)
+      box(
+        x + j * (side ? 1.61 : 0),
+        h - 1.61,
+        z + j * (side ? 0 : 2.68),
+        side ? 0.882 : 0.256,
+        0.14,
+        side ? 0.256 : 0.882,
+        steel,
+      )
+      box(
+        x + j * (side ? 1.61 : 0),
+        h - 1.7,
+        z + j * (side ? 0 : 2.68),
+        side ? 0.781 : 0.223,
+        0.042,
+        side ? 0.223 : 0.781,
+        0xffecc2,
+      )
+    }
     for (const y of [0.23, 0.64]) box(x, y, z, w + 0.09, 0.36, d + 0.12, y < 0.5 ? rail : 0xe5bb57)
   }
   // Side-road centre follows the bend rather than the world axis.

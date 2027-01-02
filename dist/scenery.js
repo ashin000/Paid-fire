@@ -264,6 +264,13 @@ export function panorama(scene, gl) {
 uniform float t,rain,dusk,flash,ready;
 uniform sampler2D clouds,clear;
 uniform float fair,skyCover;
+// Distant gneiss outcrop seen beyond the college. It belongs to the sky
+// only. Parallax shifts its profile as the camera crosses the forecourt.
+float ridgeNoise(vec2 p){
+ vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ vec4 q=fract(sin(dot(i,vec2(71.1,137.5))+vec4(0.,71.1,137.5,208.6))*41523.354);
+ return mix(mix(q.x,q.y,f.x),mix(q.z,q.w,f.x),f.y);
+}
 void main(){
  vec3 d=normalize(v);
  float h=clamp(d.y,0.,1.);
@@ -276,6 +283,22 @@ void main(){
  vec3 daylight=mix(base*vec3(.78,.88,1.)+high*.135,high*vec3(.98,1.,1.04),sunlight);
  vec3 sky=mix(base,daylight,fair*smoothstep(.0,.08,h));
  sky=mix(sky,photo*vec3(.984,1.025,1.073)+vec3(.075,.081,.10),ready*skyCover*smoothstep(0.,.085,h));
+ float campus=(1.-smoothstep(24.,68.,abs(cameraPosition.x+111.)))*(1.-smoothstep(14.,44.,abs(cameraPosition.z-32.)));
+ if(campus>.001&&d.z>.234&&d.y>0.){
+    vec2 slopes=d.xy/d.z;
+    vec2 q=slopes*(1.-(cameraPosition.z-32.)*.0067)+vec2((cameraPosition.x+111.)*.007,(cameraPosition.y-8.)*.011);
+    float w=q.x-.32;
+    float jag=ridgeNoise(vec2(w*6.3,5.))* .063 +ridgeNoise(vec2(w*39.2,1.))*.026+ridgeNoise(vec2(w*122.,6.))*.012;
+    float rim=.633-.41*smoothstep(.18,1.68,abs(w))+jag;
+    float hill=(1.-smoothstep(rim-.004,rim,q.y))*smoothstep(.04,.13,h);
+    vec2 uv2=vec2(q.x*1.92+.34*q.y,q.y*.71);
+    float crag=ridgeNoise(uv2*7.)*.54+ridgeNoise(uv2*21.)*.29+ridgeNoise(uv2*107.)*.17;
+    float canopy=ridgeNoise(q*69.)*.61+ridgeNoise(q*213.)*.39;
+    vec3 rock=mix(vec3(.194,.196,.225),vec3(.519,.463,.418),smoothstep(.19,.91,crag));
+    vec3 ridge=mix(rock,vec3(.089,.141,.094)+canopy*vec3(.178,.251,.103),1.-smoothstep(.516,.742,q.y+canopy*.227+crag*.071));
+    ridge=mix(ridge,horizon,.17+.33*(1.-smoothstep(.14,.6,h)));
+    sky=mix(sky,ridge,hill*campus);
+ }
  float sun=max(0.,dot(d,normalize(vec3(.42,.116,-.83))));
  sky=mix(sky,sky*mix(vec3(1.2,.79,.54),vec3(.41,.48,.71),smoothstep(.0,.52,h))+
    vec3(.64,.38,.17)*pow(sun,63.)+smoothstep(.9992,.99965,sun),dusk);

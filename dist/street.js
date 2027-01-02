@@ -102,7 +102,7 @@ export function auto(draw, u, v) {
   block(-1.487, 0.803, 0, 0.03, 0.17, 0.507, 0xe1a42f)
   for (let j = 0; j < 5; j++) block(-1.488, 0.541 + j * 0.032, 0, 0.028, 0.016, 0.858, trim)
 }
-function cycle(draw, x, z, i) {
+export function cycle(draw, x, z, i) {
   const { box, p, b } = draw
   wheel(draw, x - 0.51, 0.315, z, 0.27, 0.07, true)
   wheel(draw, x + 0.62, 0.315, z, 0.27, 0.065, true)

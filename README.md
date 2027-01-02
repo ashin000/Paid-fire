@@ -1,4 +1,4 @@
-# Last Shore Heritage
+# Last Shore Overpass
 
 [Play Last Shore online](https://last-shore.ashinravindran4.workers.dev/) · [Download Windows and Android builds](https://github.com/ashin000/Paid-fire/releases)
 
@@ -6,7 +6,9 @@ An original third-person battle royale and exploration game for Android, Windows
 
 ![Original cover illustration for Last Shore](dist/kumari.png)
 
-## Heritage edition
+## Overpass edition
+
+The main Marthandam deck spans 156 game metres east to west, up from 124. The Market Road approach reaches 67 metres from the junction, up from 55. Parvathipuram now spans 58 metres along the highway, up from 44. The new sections have gentler slopes and additional piers. In Free Roam, choose either flyover and open **Map → Aerial view** to see the approaches and service roads.
 
 All landmarks are part of the main island. Use the landing pin to start at a landmark or open the Free Roam map, pick a site and tap **Travel**. Try the road to the fountain at St. Xavier’s College, walk up the garden steps into the CSI church, or take the right-hand stair inside Manimedai to reach the gallery. The college ridge is distant scenery. The buildings have playable ground floors and simplified interiors. Decorative upper levels are closed except for the tower gallery.
 
@@ -43,9 +45,9 @@ The packaging script verifies the official Electron archive, runs a desktop smok
 
 [Android APK runs](https://github.com/ashin000/Paid-fire/actions/workflows/android.yml) · [Download a published preview](https://github.com/ashin000/Paid-fire/releases)
 
-The **Android and Windows** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Heritage** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
+The **Android and Windows** workflow tests the game and room logic, signs a preview APK, verifies the signature, and exercises the bundled game using simulated touch controls. The **LastShore-Overpass** artifact includes the APK, a web archive and SHA-256 checksums. Runs on `main` publish these files in a GitHub prerelease.
 
-**Last Shore Heritage 11.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Townscape, Last Shore Roadside, Last Shore Crossroads, Last Shore Highlands, Last Shore Junction, Last Shore Frontier, Last Shore Streets, Last Shore Ghats, Last Shore Cape, Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Heritage preview, which erases that preview’s local progress. The only Android permission is internet access. The solo modes work offline, including all surface textures.
+**Last Shore Overpass 12.0.0** targets Android 8+ with an updated Android System WebView. The app has a separate application ID, so it installs alongside Last Shore Heritage, Last Shore Townscape, Last Shore Roadside, Last Shore Crossroads, Last Shore Highlands, Last Shore Junction, Last Shore Frontier, Last Shore Streets, Last Shore Ghats, Last Shore Cape, Last Shore Motion, Last Shore HD, Last Shore Online and Last Shore Preview. Profiles and progress stay in each app. Each CI run signs with a temporary test key. A future build with the same ID and a different signature will require removing the previous Overpass preview, which erases that preview’s local progress. The only Android permission is internet access. The solo modes work offline, including all surface textures.
 
 ## Hill roads
 
@@ -121,7 +123,7 @@ The verified APK is written to `build/LastShore.apk`.
 3. Tap **Create room** and share the invite or six-character code. Invite links open the browser game. In the APK, paste the link or code into the join field.
 4. Once everyone joins, the host taps **Start match**. Online games continue while the menu is open. Use **Back to room** after a round.
 
-Room protocol 10 requires all participants to use Heritage, Townscape or the current browser version. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
+Room protocol 11 requires all participants to use Overpass or the current browser version because the road geometry has changed. Anyone with the code can join before a match starts. When the host leaves, the next player hosts. A mid-match disconnect eliminates the player. Rejoining is available between rounds. Rooms disappear when empty.
 
 The room server runs at `last-shore.ashinravindran4.workers.dev`. Each room uses a Cloudflare Durable Object. The server controls movement limits, loot, damage and the storm, and clients interpolate poses. Messages carry call signs and gameplay inputs. The app has no account system or chat.
 

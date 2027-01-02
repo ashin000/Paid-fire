@@ -200,7 +200,7 @@ export class Friends {
       '/rooms/' +
       (code || 'new') +
       '?' +
-      new URLSearchParams({ name, mode, v: '10' })
+      new URLSearchParams({ name, mode, v: '11' })
     const ws = (this.ws = new WebSocket(url))
     const fail = (message) => {
       if (this.ws === ws) {

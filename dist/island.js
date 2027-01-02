@@ -10,7 +10,7 @@ import {
 } from './quarters.js'
 import { parvFloor, parvGround, parvSolids, busStops, atParv } from './parv.js'
 import { roadSurface } from './roadbed.js'
-import { junction, flyoverFloor } from './interchange.js'
+import { junction, flyoverFloor, span, bend } from './interchange.js'
 import { roads, stops, climbs, hillStops } from './roads.js'
 export { roads }
 import { towns, coast, frontier, deepWater, reserved, sculpt, buildColliders, onDeck } from './district.js'
@@ -81,12 +81,15 @@ export function placeAt(p) {
   const dz = (t) => p.z - t.z
   const { bridge, station, palace } = towns
   if (dx(bridge) <= 56 && Math.abs(dz(bridge)) <= 9) return 'Mathoor Thotti Palam'
+  if (dist(p, stops[5]) < 3.05) return stops[5].name
+  if (parvFloor(p.x, p.z) !== null) return 'Parvathipuram'
   if (dx(station) <= station.w && dz(station) >= -station.d && dz(station) <= 34) return 'Vadasery Bus Stand'
   if (
     (dx(palace) <= palace.w && Math.abs(dz(palace)) <= palace.d) ||
     (dx(palace) < 6 && dz(palace) >= 0 && dz(palace) <= 43)
   )
     return 'Padmanabhapuram Palace'
+  if (dist(p, stops[1]) < 3.05) return stops[1].name
   if (flyoverFloor(p.x, p.z) !== null) return 'Marthandam'
   for (const t of hillStops) if (dist(p, t) < 12) return t.name
   const building = plot(p.x, p.z, 1)
@@ -151,7 +154,10 @@ function natural(x, z) {
   return beach
 }
 function raw(x, z) {
-  if (Math.abs(x - junction.x) < 65 && Math.abs(z - junction.z) < 19) return junction.y
+  const u = x - junction.x,
+    v = z - junction.z
+  if (Math.abs(u) <= span + 3 && ((Math.abs(u) <= 66 && Math.abs(v) < 19) || Math.abs(v - bend(u)) < 13))
+    return junction.y
   // Preserve the flat footprint under hard-surfaced landmarks.
   if (Math.abs(x + 41) <= 23 && z > 25 && z < 75) return 5.5
   if (Math.abs(x + 175) >= 54 && Math.abs(x + 175) <= 59 && Math.abs(z + 163) <= 3.4) return 21

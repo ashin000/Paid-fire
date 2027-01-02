@@ -1,4 +1,5 @@
-import { junction } from './interchange.js'
+import { west, east, atParv, parvFloor } from './parv.js'
+import { junction, span, spur, bend } from './interchange.js'
 import { stops as coastalStops, hillStops } from './roads.js'
 import { items, weapons, MAX_HP, MAX_ARMOR } from './arsenal.js'
 import { ORIGIN, Friends, OnlineMatch, roomCode } from './online.js'
@@ -529,29 +530,46 @@ function aerial() {
 }
 function aerialFrame() {
   const p = m.me,
-    fly = dist(p, junction) < 63
-  const focus = fly ? junction : p
+    top = photoView === 0
+  const fly =
+    dist(p, junction) < span + 6 &&
+    (Math.abs(p.z - junction.z - bend(p.x - junction.x)) < 24 ||
+      (Math.abs(p.x - junction.x) < 31 && p.z > junction.z))
+  const middle = atParv((west + east) / 2, 0)
+  const parv = !fly && (dist(p, middle) < 20 || parvFloor(p.x, p.z) !== null)
+  const focus = fly ? junction : parv ? { ...middle, y: parvFloor(middle.x, middle.z) } : p
   const u = focus.x,
-    v = focus.z + (fly ? 14.8 : 0)
-  const yaw = photoView === 0 ? Math.PI : 1.31 + ((photoView - 1) * Math.PI * 2) / 3
-  const top = photoView === 0,
-    d = top ? 0 : 43
+    v = focus.z + (fly ? (spur + bend(-span) - 5) / 2 : 0)
+  const approach = atParv(east, 0)
+  const yaw = top
+    ? parv
+      ? Math.atan2(approach.z - middle.z, approach.x - middle.x)
+      : Math.PI
+    : 1.31 + ((photoView - 1) * Math.PI * 2) / 3
+  const d = top ? 0 : 43
+  // Keep the approaches in frame on narrow displays as well as widescreen.
+  const aspect = innerWidth / innerHeight
+  const altitude = fly
+    ? Math.max(spur - bend(-span) + 20, ((span + 10) * 2) / aspect)
+    : parv
+      ? Math.max(30, (east - west + 13) / aspect)
+      : 78 * clamp(1.7 / aspect, 1, 1.9)
   // Free Roam is paused. This camera never changes a shot, position or the server state.
   const framing = clamp((1.7 * innerHeight) / innerWidth, 1, 1.9)
   if (fly && photoView === 1) {
     view.draw(m, 0, {
-      x: focus.x + 61,
-      y: focus.y + 29.5,
-      z: focus.z + 5,
-      yaw: -1.535,
+      x: focus.x + span - 1,
+      y: focus.y + 34,
+      z: focus.z + bend(span - 1),
+      yaw: -1.49,
       pitch: -0.323,
-      fov: 37 * framing,
+      fov: 41 * framing,
     })
     return
   }
   view.draw(m, 0, {
     x: u - Math.sin(yaw) * d,
-    y: focus.y + (top ? (fly ? 59 : 78) * framing : 39 * framing),
+    y: focus.y + (top ? altitude : 39 * framing),
     z: v + Math.cos(yaw) * d,
     yaw,
     pitch: top ? -1.569 : -Math.atan2(34 * framing, d),

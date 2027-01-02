@@ -22,11 +22,11 @@ export class Room {
       ws.close(4000, message)
     } catch {}
   }
-  join(ws, { code, create, name, mode, protocol = 10 }) {
+  join(ws, { code, create, name, mode, protocol = 11 }) {
     if (create && this.members.size) return this.reject(ws, 'Code taken. Please create a new room.')
     if (!create && !this.members.size)
       return this.reject(ws, 'Room not found. Check the code or ask for a new invite.')
-    if (protocol !== 10) return this.reject(ws, 'Update to Last Shore Heritage to play together.')
+    if (protocol !== 11) return this.reject(ws, 'Update to Last Shore Overpass to play together.')
     if (create && (mode === 'drive' || mode === 'clash'))
       return this.reject(ws, 'Choose Royale, Versus or Co-op.')
     if (this.game) return this.reject(ws, 'Match in progress. Join after this round.')

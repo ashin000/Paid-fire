@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { junction as j, rise, bend, forkEdges, axis, flyoverFloor } from '../dist/interchange.js'
+import { junction as j, span, spur, rise, bend, forkEdges, axis, flyoverFloor } from '../dist/interchange.js'
 import { landings, placeAt, blocked, height, groundHeight, trace } from '../dist/island.js'
 import { move } from '../dist/physics.js'
 import { roads, stops, trunk } from '../dist/roads.js'
@@ -66,13 +66,13 @@ test('All road centre lines stay open to a player with clearance', () => {
 })
 test('Both traffic arms connect Market Road to both ends of the flyover in either direction', () => {
   for (const side of [-1, 1]) {
-    const path = [site(0, 57), site(axis(42), 42), site(axis(34) + side * 2, 34)]
+    const path = [site(0, spur + 2), site(axis(42), 42), site(axis(34) + side * 2, 34)]
     for (let v = 30; v >= 6; v -= 2) {
       const [a, b] = forkEdges(v, side)
       path.push(site((a + b) / 2, v))
     }
     path.push(site(side * 18, 3), site(side * 23, 0))
-    for (let u = 26; u <= 64; u += 2) path.push(site(side * u, bend(side * u)))
+    for (let u = 26; u <= span + 2; u += 2) path.push(site(side * u, bend(side * u)))
     const deck = walk(path.slice(0, 10))
     assert.equal(deck.y, j.y + rise)
     for (const course of [path, [...path].reverse()]) assert(walk(course).y < j.y + 0.25)

@@ -223,9 +223,10 @@ export function street(draw, site) {
   sign(16.412, 1.748, 14.923, 2.6, 1.365, 'வடசேரி', 'VADASERY', 0x244a52)
   // Worn edge lines, centre dashes and the open bus exit lane.
   for (const side of [-1, 1]) {
-    box(side * 12, 0.043, 17.76, 20, 0.012, 0.094, 0xddd9cd)
+    // Leave a break where the Parvathipuram ramp meets the forecourt.
+    box(side < 0 ? -7 : 12, 0.043, 17.76, side < 0 ? 10 : 20, 0.012, 0.094, 0xddd9cd)
     box(side * 12, 0.043, 29.7, 20, 0.012, 0.089, 0xddd9cd)
-    for (let j = 0; j < 14; j++)
+    for (let j = 0; j < (side < 0 ? 7 : 14); j++)
       box(side * (3.68 + j * 1.312), 0.095, 15.835, 1.31, 0.149, 0.266, j % 2 ? 0x484c4c : 0xc5baa6, 1)
   }
   for (let j = -4; j < 5; j++) box(j * 5, 0.045, 23.02, 2.13, 0.013, 0.106, 0xe8e6db)

@@ -1,3 +1,4 @@
+import { west, east, atParv, busStops } from './parv.js'
 import { carriageways, shops, church } from './interchange.js'
 import { trunk, stops, hillStops, climbs, mountain } from './roads.js'
 import { towns, coast, frontier, lake, riverX, bays, wings, taxiRanks } from './district.js'
@@ -242,6 +243,22 @@ function atlas() {
     c.lineWidth = 1.5
     c.stroke()
   }
+  // Project the full deck and shelter pads onto the same road map as the junction.
+  c.beginPath()
+  for (const [l, r] of [
+    [west, -3.5],
+    [east, -3.5],
+    [east, 3.5],
+    [west, 3.5],
+  ]) {
+    const { x, z } = atParv(l, r)
+    c.lineTo(x, z)
+  }
+  c.closePath()
+  c.fill()
+  c.stroke()
+  c.fillStyle = '#68b2dc'
+  for (const { x, z } of busStops) c.fillRect(x - 1.5, z - 1.5, 3, 3)
   for (let h of [...houses, ...civicSites, ...streetCover, ...props]) {
     if (['rock', 'crate', 'wall'].includes(h.kind)) continue
     c.fillStyle = h.id ? '#e29a47' : h.kind ? '#547282' : '#f4d7ad'

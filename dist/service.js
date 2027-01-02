@@ -1,9 +1,9 @@
 // Ambient vehicles on Marthandam's two service lanes in Free Roam. The
 // southbound offset narrows around the stationary bus in the fork.
-import { junction, bend } from './interchange.js'
+import { junction, bend, span } from './interchange.js'
 
 export const routes = ['bus', 'bus', 'bike', 'bike', 'auto', 'auto']
-const end = 53
+export const serviceEnd = span - 13
 export function lane(u, dir) {
   const t = Math.min(1, Math.max(0, (Math.abs(u - 4.5) - 6) / 15))
   const outside = Math.max(0, Math.min(1, (Math.abs(u) - 37) / 11))
@@ -43,10 +43,10 @@ export function atVehicle(stream, p) {
 }
 export function updateService(stream, p, dt) {
   for (const c of stream) {
-    let free = 2 * end
+    let free = 2 * serviceEnd
     for (const other of stream) {
       if (other === c || c.dir !== other.dir) continue
-      const gap = ((other.u - c.u) * c.dir + 2 * end) % (2 * end)
+      const gap = ((other.u - c.u) * c.dir + 2 * serviceEnd) % (2 * serviceEnd)
       free = Math.min(free, gap - other.length - c.length - 1.77)
     }
     const u = p.x - junction.x
@@ -64,8 +64,8 @@ export function updateService(stream, p, dt) {
     )
     c.speed += Math.max(-dt * 5, Math.min(dt * 2.67, desired - c.speed))
     c.u += Math.max(0, Math.min(c.speed * dt, free)) * c.dir
-    if (Math.abs(c.u) > end) {
-      c.u -= 2 * end * c.dir
+    if (Math.abs(c.u) > serviceEnd) {
+      c.u -= 2 * serviceEnd * c.dir
       // Don't materialise around a player waiting at the loop boundary.
       c.hidden = Math.abs(c.u - u) < c.length + 1.76
     }

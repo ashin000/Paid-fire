@@ -9,30 +9,49 @@ export const busStops = [
   [-6, -7.36, 'NAGERCOIL', 'நாகர்கோவில்'],
   [7, 7.36, 'THUCKALAY', 'தக்கலை'],
 ].map(([l, r, en, ta]) => ({ l, r, en, ta, ...atParv(l, r) }))
+// Use a longer western approach to keep both shelter pads and the
+// Vadasery bus forecourt clear. Elevations, mesh, map and solids use these limits.
+export const west = -32,
+  east = 26
+export const parvPiers = [-17, -8, 0, 8, 14]
 const base = 5.48
+const fromWest = -12,
+  fromEast = 9
+const reach = Math.max(-west, east)
+const inRange = (x, z, pad) => Math.abs(x + 82.5) <= reach + pad && Math.abs(z - 37.32) <= reach + pad
+
 export function parvGround(x, z, y) {
-  if (x < -112 || x > -49 || z < 6 || z > 70) return y
+  if (!inRange(x, z, 15)) return y
   const [l, r] = local(x, z)
-  const t = clamp(Math.max(Math.abs(l) - 23, Math.abs(r) - 10) / 6)
+  const t = clamp(Math.max(west - l - 1, l - east - 1, Math.abs(r) - 10) / 6)
   return base + (y - base) * t * t * (3 - 2 * t)
 }
-const top = (l) => base + 4.38 * clamp((22 - Math.abs(l)) / 14)
-export function parvFloor(x, z, feet) {
-  if (x < -104 || x > -61 || z < 19 || z > 56) return null
+// Rounded transitions keep the grade down on the centre of each ramp.
+export function parvTop(l) {
+  const t = clamp(Math.min((l - west) / (fromWest - west), (east - l) / (east - fromEast)))
+  const fillet = 0.14
+  const round = (q) => (q * q) / (2 * fillet * (1 - fillet))
+  const fraction = t < fillet ? round(t) : t > 1 - fillet ? 1 - round(1 - t) : (t - fillet / 2) / (1 - fillet)
+  return base + 4.38 * fraction
+}
+export function parvFloor(x, z, feet = Infinity) {
+  if (!inRange(x, z, 0)) return null
   const [l, r] = local(x, z)
-  return Math.abs(r) < 3.48 && Math.abs(l) < 22 && feet >= top(l) - 0.48 ? top(l) : null
+  if (Math.abs(r) >= 3.48 || l < west - 1e-6 || l > east + 1e-6) return null
+  const y = parvTop(l)
+  return feet >= y - 0.48 ? y : null
 }
 export function parvSolids(add) {
   const part = (l, r, w, d, lo, hi, deck = false) => {
     const { x, z } = atParv(l, r)
     add(x, z, w, d, lo, hi, deck)
   }
-  for (let l = -21.875; l < 22; l += 0.25) {
-    const y = top(l)
+  for (let l = west + 0.125; l < east; l += 0.25) {
+    const y = parvTop(l)
     for (let r = -3.25; r <= 3.26; r += 0.5) part(l, r, 0.64, 0.61, y - 0.47, y, true)
     for (const r of [-3.45, 3.45]) part(l, r, 0.36, 0.36, y - 0.2, y + 0.86)
   }
-  for (const l of [-8, 0, 8]) part(l, 0, 1.12, 1.12, base - 0.2, top(l) - 0.45)
+  for (const l of parvPiers) part(l, 0, 1.12, 1.12, base - 0.2, parvTop(l) - 0.45)
   for (const { l, r } of busStops) {
     const k = Math.sign(r)
     for (let i = -3; i <= 3; i += 0.36) part(l + i, r + k, 0.42, 0.42, base - 0.12, base + 2.64)
@@ -49,9 +68,9 @@ export function parvMesh(b, signs) {
   }
   const stripe = (l, n, r, t, y, h, c) => b.quad(p(l, y, r), p(n, h, r), p(n, h, t), p(l, y, t), c)
   const face = (l, n, r, y, h, q, d, c) => b.quad(p(l, y, r), p(n, h, r), p(n, d, r), p(l, q, r), c)
-  for (let l = -22; l < 22; l++) {
-    const y = top(l),
-      z = top(l + 1)
+  for (let l = west; l < east; l++) {
+    const y = parvTop(l),
+      z = parvTop(l + 1)
     b.layer = 7
     stripe(l, l + 1, -3.5, 3.5, y + 0.072, z + 0.072, 0x52555a)
     b.layer = 0
@@ -60,7 +79,7 @@ export function parvMesh(b, signs) {
       face(l, l + 1, r, y - 0.466, z - 0.466, y - 0.103, z - 0.103, 0x728184)
       stripe(l, l + 1, r - 0.142, r + 0.142, y - 0.47, z - 0.47, 0x455659)
     }
-    if (l % 5 !== 0 && l % 5 !== 1) stripe(l, l + 1, -0.06, 0.06, y + 0.09, z + 0.09, 0xeee8cd)
+    if ((l - west) % 5 >= 2) stripe(l, l + 1, -0.06, 0.06, y + 0.09, z + 0.09, 0xeee8cd)
     for (const k of [-1, 1]) {
       const color = l % 2 ? 0x242930 : 0xe5e2d4
       for (const r of [3.3, 3.61]) face(l, l + 1, k * r, y - 0.45, z - 0.45, y + 0.86, z + 0.86, color)
@@ -68,15 +87,15 @@ export function parvMesh(b, signs) {
       stripe(l, l + 1, k * 3, k * 2.9, y + 0.09, z + 0.09, 0xffdf75)
     }
   }
-  for (const l of [-8, 0, 8]) {
-    const h = top(l) - 0.49
+  for (const l of parvPiers) {
+    const h = parvTop(l) - 0.49
     for (const j of [-1, 1]) {
       const L = l + j * 0.445
       b.quad(p(L, h, -3.33), p(L, h, 3.33), p(L, h - 0.412, 3.33), p(L, h - 0.412, -3.33), 0xb4b1a4)
       b.tri(p(L, h - 0.411, j * 0.32), p(L, h - 0.411, j * 1.69), p(L, h - 1.06, j * 0.32), 0xaaa79d)
     }
     stripe(l - 0.445, l + 0.445, -3.33, 3.33, h - 0.412, h - 0.412, 0x6b6965)
-    b.cyl(...p(l, base, 0), 0.69, 0.68, top(l) - base - 0.46, 0x9b988d, 10)
+    b.cyl(...p(l, base, 0), 0.69, 0.68, parvTop(l) - base - 0.46, 0x9b988d, 10)
     b.cyl(...p(l, base + 0.05, 0), 0.7, 0.71, 0.59, 0x25262b, 10)
     b.cyl(...p(l, base + 0.65, 0), 0.7, 0.71, 0.14, 0xebb948, 10)
   }

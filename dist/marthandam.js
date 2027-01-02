@@ -1,5 +1,8 @@
 import {
   carriageways,
+  span,
+  spur,
+  deckLightLimit,
   mainLevel,
   bend,
   rise,
@@ -108,8 +111,8 @@ function spanMesh({ b, quad, box, pole, p, sign }) {
   quad([-16.5, rise - 0.75, 5], [16.5, rise - 0.75, 5], [16.5, rise, 5], [-16.5, rise, 5], blue)
   const top = (u, v, y = 0.025) => [u, mainLevel(u) + y, bend(u) + v]
   // Reflectors, dashed centre marking, stop bars and hatched merge areas.
-  for (let u = -61; u < 61; u += 0.5) {
-    if ((u + 61) % 5 < 2.5)
+  for (let u = 1 - span; u < span - 1; u += 0.5) {
+    if ((u + span - 1) % 5 < 2.5)
       quad(top(u, -0.073), top(u, 0.073), top(u + 0.5, 0.073), top(u + 0.5, -0.073), white)
     if (Number.isInteger(u / 4)) {
       box(u, mainLevel(u) + 0.04, bend(u), 0.17, 0.06, 0.14, 0xf5be44)
@@ -134,7 +137,7 @@ function spanMesh({ b, quad, box, pole, p, sign }) {
         white,
       )
     }
-    for (let u = -48; u <= 48; u += 16) {
+    for (let u = -deckLightLimit; u <= deckLightLimit; u += 16) {
       if (k > 0 && Math.abs(u) < 31) continue
       const y = mainLevel(u),
         z = bend(u) + k * 5
@@ -182,7 +185,7 @@ function spanMesh({ b, quad, box, pole, p, sign }) {
     for (const y of [0.23, 0.64]) box(x, y, z, w + 0.09, 0.36, d + 0.12, y < 0.5 ? rail : 0xe5bb57)
   }
   // Side-road centre follows the bend rather than the world axis.
-  for (let v = split + 0.25; v < 54.75; v += 0.25) {
+  for (let v = split + 0.25; v < spur - 0.25; v += 0.25) {
     const q = (v, u) => [axis(v) + u, sideLevel(v) + 0.032, v]
     if ((v - 0.5) % 4 < 2) quad(q(v, -0.07), q(v, 0.07), q(v + 0.25, 0.07), q(v + 0.25, -0.07), white)
     if (v % 4 === 0) box(axis(v), sideLevel(v) + 0.05, v, 0.2, 0.07, 0.15, brass)
@@ -284,8 +287,8 @@ function shopRow({ b, box, pole, sign, p }) {
 export function market(draw) {
   const { box, b, quad, p } = draw
   // Service lanes taper into the regional roads on all three approaches.
-  const width = (t) => 10.8 - 5.9 * Math.max(0, (Math.abs(t) - 49) / 13)
-  for (let u = -62; u < 62; u += 2) {
+  const width = (t) => 10.8 - 5.9 * Math.max(0, (Math.abs(t) - (span - 13)) / 13)
+  for (let u = -span; u < span; u += 2) {
     const ground = (x, k, offset = 0, y = 0.04) => [x, y, bend(x) + k * (width(x) - offset)]
     b.layer = 7
     quad(ground(u, -1), ground(u, 1), ground(u + 2, 1), ground(u + 2, -1), 0x5a5a58)
@@ -299,7 +302,7 @@ export function market(draw) {
         ground(u + 2, k, 0.88, 0.064),
         white,
       )
-      if (Math.abs(u) > 48) continue
+      if (Math.abs(u) > span - 18) continue
       b.layer = 10
       quad(
         ground(u, k, 0, 0.095),
@@ -311,11 +314,11 @@ export function market(draw) {
     }
   }
   const side = (v, k, offset = 0, y = 0.051) => [
-    k * (10.19 - 5.5 * Math.max(0, (v - 43) / 12) - offset),
+    k * (10.19 - 5.5 * Math.max(0, (v - (spur - 12)) / 12) - offset),
     y,
     v,
   ]
-  for (let v = 1; v < 55; v += 2) {
+  for (let v = 1; v < spur; v += 2) {
     b.layer = 7
     quad(side(v, -1), side(v, 1), side(v + 2, 1), side(v + 2, -1), 0x625f56)
     if (v >= 15)

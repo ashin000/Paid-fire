@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { blocked, height, dist, rooms, houses, groundHeight, landings } from '../dist/island.js'
 import { makeLoot, nearbyGun } from '../dist/arsenal.js'
 import { foyerHeight } from '../dist/quarters.js'
-import { atParv, busStops } from '../dist/parv.js'
+import { atParv, busStops, west, east } from '../dist/parv.js'
 import { move } from '../dist/physics.js'
 import { Arena } from '../server/arena.js'
 import { Batch } from '../dist/scenery.js'
@@ -83,7 +83,7 @@ test('Parvathipuram has opposing shelters, continuous ramps and a separate lower
   assert(busStops[0].r * busStops[1].r < 0)
   for (const k of [-1, 1]) {
     let h
-    for (let i = -230; i <= 230; i++) {
+    for (let i = (k > 0 ? west : -east) * 10 - 10; i <= (k > 0 ? east : -west) * 10 + 10; i++) {
       const { x, z } = atParv(i * 0.1 * k, 1.65 * k)
       const y = height(x, z, h)
       if (h != null) assert(Math.abs(y - h) < 0.1)

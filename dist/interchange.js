@@ -1,25 +1,39 @@
 // Local east/south metres. One cross-section model drives the mesh, the map,
 // the bot and player floors, ray tests and the authoritative multiplayer room.
-export const junction = { x: -287, z: -111, y: 6, w: 66, d: 29 }
-export const span = 62,
-  spur = 55,
+// Station offsets from the centre of the fork. The east arm passes the
+// Swamiyarmadam marker before the regional road splits at the new toe.
+export const span = 78,
+  spur = 67,
   rise = 6.4
+export const junction = { x: -287, z: -111, y: 6, w: 66, d: 29 }
+export const crest = 40,
+  sideCrest = 34,
+  stopOffset = 63
+export const deckLightLimit = span - 14
 const roadLevel = 0.096
 const bound = (n) => Math.min(1, Math.max(0, n))
-export const bend = (u) => Math.sign(u) * 5 * bound((Math.abs(u) - 31) / 31) ** 2
+export function bend(u) {
+  const x = Math.min(span, Math.abs(u))
+  const t = bound((x - 31) / (stopOffset - 31))
+  if (u >= 0) return 5 * t * t + Math.max(0, x - stopOffset) * 0.24
+  // Continue the west curve towards Kuzhithurai with a tangent tail.
+  return -5 * t * t - Math.max(0, x - stopOffset) * 0.397
+}
 function elevation(s) {
   const t = bound(s)
   return roadLevel + (rise - roadLevel) * t * t * (3 - 2 * t)
 }
-export const mainLevel = (u) => elevation((span - Math.abs(u)) / 31)
+export const mainLevel = (u) => elevation((span - Math.abs(u)) / (span - crest))
 // The two ramp mouths have different radii. The gore sits to the east
 // of the centreline, with a shallow S bend back into Market Road.
 export const mouth = [-30, 27],
   gore = [-16.5, 16.5],
   split = 27.5
-export const sideLevel = (v) => elevation((spur - v) / 27.5)
-export const axis = (v) =>
-  2.8 * (1 - bound((v - split) / (spur - split)) ** 2 * (3 - 2 * bound((v - split) / (spur - split))))
+export const sideLevel = (v) => elevation((spur - v) / (spur - sideCrest))
+export const axis = (v) => {
+  const t = bound((v - split) / (spur - split))
+  return 2.8 * (1 - t * t * (3 - 2 * t))
+}
 export function forkEdges(v, k) {
   const side = k === 1 ? 1 : 0
   const t = bound((v - 5) / (split - 5))
@@ -36,7 +50,7 @@ export function forkEdges(v, k) {
 export function flyoverFloor(x, z, feet = Infinity) {
   const u = x - junction.x,
     v = z - junction.z
-  if (u < -span || u > span || v < -10 || v > spur) return null
+  if (u < -span || u > span || v < bend(-span) - 5 || v > spur) return null
   let height
   if (Math.abs(v - bend(u)) <= 5) height = mainLevel(u)
   else if (v >= 5) {
@@ -66,13 +80,14 @@ for (const k of [-1, 1]) {
   carriageways.push(path)
 }
 export const piers = []
-for (const u of [-40, -29, -18, -7, 7, 18, 29, 40]) piers.push([u, bend(u), 1.66, 1.28, mainLevel(u)])
+for (const u of [-52, -41, -30, -19, -7, 7, 19, 30, 41, 52])
+  piers.push([u, bend(u), 1.66, 1.28, mainLevel(u)])
 for (const k of [-1, 1])
   for (const v of [9.5, 19]) {
     const [a, b] = forkEdges(v, k)
     piers.push([(a + b) / 2, v, 1.38, 1.38, rise])
   }
-for (const v of [29, 39]) piers.push([axis(v), v, 1.38, 1.6, sideLevel(v)])
+for (const v of [29, 39, 49]) piers.push([axis(v), v, 1.38, 1.6, sideLevel(v)])
 export const shops = []
 for (const k of [-1, 1]) {
   for (let i = -5; i <= 5; i++) {

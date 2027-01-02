@@ -8,7 +8,7 @@ import { Match } from '../dist/match.js'
 import { junction, piers, rise } from '../dist/interchange.js'
 import { market } from '../dist/marthandam.js'
 import { courtyards, inCourtyard } from '../dist/plazas.js'
-import { lane, localTraffic, updateService, atVehicle } from '../dist/service.js'
+import { serviceEnd, lane, localTraffic, updateService, atVehicle } from '../dist/service.js'
 
 test('All twelve landmark front doors remain clear in the rendered mesh and collision model', () => {
   assert.equal(civicSites.length, 12)
@@ -70,7 +70,7 @@ test('All flyover piers have a numbered plate facing each of the four approaches
 
 test('Both lower lanes clear the parked vehicles, bus, piers and ramp ends', () => {
   for (const dir of [-1, 1]) {
-    for (let j = -530; j <= 530; j++) {
+    for (let j = -serviceEnd * 10; j <= serviceEnd * 10; j++) {
       const u = j / 10
       const angle = Math.atan2(lane(u + 0.9, dir) - lane(u - 0.9, dir), 1.8)
       for (const offset of [-3.1, -1.55, 0, 1.55, 3.1]) {

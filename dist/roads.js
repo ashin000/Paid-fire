@@ -1,4 +1,5 @@
-import { junction, bend, span, spur, axis, split } from './interchange.js'
+import { west, east, atParv } from './parv.js'
+import { junction, bend, span, spur, axis, split, stopOffset } from './interchange.js'
 
 // Survey-inspired order in a compressed, north-up play space. Named coordinates
 // also anchor the in-game itinerary. Never request online tiles during a match.
@@ -7,7 +8,7 @@ const highway = []
 for (let u = -span; u <= span; u += 2) highway.push([junction.x + u, junction.z + bend(u)])
 export const stops = [
   ['Marthandam', junction.x, junction.z],
-  ['Swamiyarmadam', -224, -106],
+  ['Swamiyarmadam', junction.x + stopOffset, junction.z + bend(stopOffset)],
   ['Azhagiyamandapam', -191, -89],
   ['Thuckalay', -178, -26],
   ['Villukuri', -123, -8],
@@ -20,6 +21,20 @@ export const stops = [
   ['Kanniyakumari', 0, 319],
 ].map(([name, x, z]) => ({ name, x, z }))
 const points = stops.map(({ x, z }) => [x, z])
+highway.splice(
+  highway.findIndex(([x]) => x > points[1][0]),
+  0,
+  points[1],
+)
+const toe = (l) => {
+  const { x, z } = atParv(l, 0)
+  return [x, z]
+}
+const westRamp = toe(west),
+  eastRamp = toe(east),
+  approach = toe(west - 5)
+const depotTurn = [-56.5, 61]
+
 // Clip tight corners with tangent quadratic sections. At split points retain
 // exact junctions so that both the road mask and map stay connected.
 // Mountain waypoints carry a third coordinate, the designed road elevation.
@@ -69,9 +84,7 @@ const circle = Array.from({ length: 33 }, (_, i) => {
 export const trunk = smooth(
   [
     ...highway,
-    points[1],
-    [-211, -103],
-    [-200, -107],
+    [-199, -100],
     points[2],
     [-192, -75],
     [-183, -59],
@@ -81,13 +94,14 @@ export const trunk = smooth(
     [-146, -20],
     [-137, -16],
     points[4],
-    [-116, 1],
-    [-105, 7],
+    [-115, 2],
+    approach,
+    westRamp,
     points[5],
     [-89, 32.64],
     points[6],
-    [-64, 50.64],
-    [-63, 61],
+    eastRamp,
+    depotTurn,
     points[7],
     [-26, 63],
     [-18, 64],
@@ -106,10 +120,10 @@ export const trunk = smooth(
     points[11],
     [0, 351],
   ],
-  points,
+  [...points, approach, westRamp, eastRamp, highway[0], highway.at(-1)],
 )
 export const marketArm = Array.from({ length: 12 }, (_, i) => {
-  const v = split + 1.5 + (26 * i) / 11
+  const v = split + 1.5 + ((spur - split - 1.5) * i) / 11
   return [junction.x + axis(v), junction.z + v]
 })
 export const roads = [
@@ -179,7 +193,18 @@ export const roads = [
     [26, -118, 12],
   ]),
   smooth([[-256, 82], [-227, 61], [-211, 18], [-189, -2], points[3]]),
-  smooth([[-217, -104], [-225, -67], [-224, -32], [-211, 18], [-161, 32], [-127, 33], [-110, 31], points[5]]),
+  smooth([
+    highway.at(-1),
+    [-205.5, -95],
+    [-225, -67],
+    [-224, -32],
+    [-211, 18],
+    [-161, 32],
+    [-127, 33],
+    [-113, 26],
+    [-116, 18],
+    approach,
+  ]),
   [
     [-146, -20],
     [-146, -30],
@@ -290,7 +315,7 @@ export const roads = [
     [136, -5, 9],
   ]),
   smooth([
-    [-63, 61],
+    depotTurn,
     [-40, 89],
     points[8],
     ...circle.slice(9, 25),
@@ -313,12 +338,12 @@ export const roads = [
   ]),
   circle,
   smooth([
-    [-105, 7],
+    [-113, 26],
     [-108, 27],
     [-107, 36],
     [-111, 44],
   ]),
-  [[-367, -124], [-358, -120], highway[0]],
+  [[-374, -127], [-367, -124], highway[0]],
 ]
 
 // Resample by arc length. The same normals define paint, crash barriers,

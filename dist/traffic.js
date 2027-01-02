@@ -14,7 +14,7 @@ export function traffic() {
     const dir = i % 2 === 0 ? 1 : -1
     const c = {
       dir,
-      u: -56 + Math.floor(i / 2) * 25 + (dir < 0 ? 17 : 0),
+      u: ((Math.floor(i / 2) - 2) * 2 * span) / 5 + (dir > 0 ? -6 : 10),
       speed: 5.5,
       length: color ? 2.18 : 1.6,
     }

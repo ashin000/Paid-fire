@@ -1,4 +1,4 @@
-import { junction, flyoverVolumes } from './interchange.js'
+import { junction, flyoverVolumes, spur, span, bend } from './interchange.js'
 import { relief } from './relief.js'
 // Local site coordinates stay shared by the world mesh, navigation and collisions.
 export const towns = {
@@ -26,7 +26,7 @@ export const taxiRanks = {
     [-15, -10.15],
   ],
 }
-export const linePosts = [-21, -7, 14.7, 18.1]
+export const linePosts = [-25.6, -7, 14.7, 18.1]
 export const bays = [-17, -12, -7, 7, 12, 17]
 export const arches = Array.from({ length: 28 }, (_, i) => (i - 13.5) * 4)
 export const wings = [
@@ -160,7 +160,14 @@ export function reserved(x, z, pad = 0) {
     z < towns.station.z + 34 + pad
   )
     return true
-  if (Math.abs(x - junction.x) < 23 + pad && z >= junction.z && z <= junction.z + 60 + pad) return true
+  const u = x - junction.x,
+    v = z - junction.z
+  if (Math.abs(u) < span + pad && Math.abs(v - bend(u)) < 5.6 + pad) return true
+  if (
+    v >= 0 &&
+    ((Math.abs(u) < 23 + pad && v <= 60 + pad) || (Math.abs(u) < 11 + pad && v <= spur + 4 + pad))
+  )
+    return true
   for (const t of fields) if (Math.abs(x - t.x) < t.w + pad && Math.abs(z - t.z) < t.d + pad) return true
   return z < -333 && x > -196 - pad && x < -96 + pad && z > -385 - pad
 }
@@ -183,7 +190,11 @@ export function sculpt(x, z) {
       if (reservoir(u, v)) return 13.5
     }
     let edge = Math.max(Math.abs(u) - t.w, Math.abs(v) - (t === towns.station && v > 0 ? 34 : t.d))
-    if (t === junction && v >= 0) edge = Math.min(edge, Math.max(Math.abs(u) - 23, v - 60))
+    if (t === junction) {
+      // Blend the ends of the extended carriageways into the surrounding terrain.
+      edge = Math.min(edge, Math.max(Math.abs(u) - span - 3, Math.abs(v - bend(u)) - 13))
+      if (v >= 0) edge = Math.min(edge, Math.max(Math.abs(u) - 23, v - (spur + 5)))
+    }
     // The aqueduct is north of the highway. Keep the northern approach at valley height.
     if (t === junction && v < -23) edge = Math.max(edge, -v - 23)
     if (edge >= 16) continue
@@ -204,7 +215,8 @@ export function sculpt(x, z) {
   }
   const u = x - junction.x,
     v = z - junction.z
-  if ((Math.abs(u) <= 66 && Math.abs(v) < 19) || (Math.abs(u) < 21 && v >= 0 && v <= 57)) return junction.y
+  if ((Math.abs(u) <= span + 3 && Math.abs(v) < 19) || (Math.abs(u) < 21 && v >= 0 && v <= spur + 2))
+    return junction.y
   return h
 }
 // Feet above the deck land on the pedestrian walkway. Lower actors pass underneath.

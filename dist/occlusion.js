@@ -1,8 +1,8 @@
 import * as T from './three.js'
 import { rooms, houses, trees, MAP_EDGE } from './island.js'
 import { roads, trunk } from './roads.js'
-import { piers, junction } from './interchange.js'
-import { atParv } from './parv.js'
+import { piers, junction, span, spur, axis, bend } from './interchange.js'
+import { atParv, parvPiers } from './parv.js'
 
 // Static lighting and traffic wear use a single atlas. Each texel covers
 // ~42 cm at full size. No shadow geometry, per-frame uploads or GPU readbacks.
@@ -76,7 +76,7 @@ export function districtAtlas(renderer) {
     pool(x, z, 0.65, 61)
   }
   for (const [u, v] of piers) pool(junction.x + u, junction.z + v, 1.26, 98)
-  for (const l of [-8, 0, 8]) {
+  for (const l of parvPiers) {
     const { x, z } = atParv(l, 0)
     pool(x, z, 1.16, 126)
   }
@@ -84,12 +84,13 @@ export function districtAtlas(renderer) {
     c.lineWidth = width
     c.strokeStyle = '#300000'
     c.beginPath()
-    c.moveTo(-331, -111)
-    c.lineTo(-243, -111)
-    c.moveTo(-285, -74)
-    c.lineTo(-285, -94)
-    const a = atParv(-11, 0),
-      b = atParv(11, 0)
+    const reach = span - 24
+    c.moveTo(junction.x - reach, junction.z + bend(-reach))
+    for (let u = 2 - reach; u <= reach; u += 2) c.lineTo(junction.x + u, junction.z + bend(u))
+    c.moveTo(junction.x + axis(17), junction.z + 17)
+    for (let v = 19; v <= spur - 18; v += 2) c.lineTo(junction.x + axis(v), junction.z + v)
+    const a = atParv(parvPiers[0], 0),
+      b = atParv(parvPiers.at(-1), 0)
     c.moveTo(a.x, a.z)
     c.lineTo(b.x, b.z)
     c.stroke()

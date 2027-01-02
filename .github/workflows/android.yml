@@ -38,7 +38,7 @@ jobs:
           (cd build && sha256sum LastShore-Web.zip > LastShore-Web.zip.sha256)
       - uses: actions/upload-artifact@v6
         with:
-          name: LastShore-Heritage
+          name: LastShore-Overpass
           path: |
             build/LastShore.apk
             build/LastShore.apk.sha256
@@ -75,7 +75,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: LastShore-Heritage
+          name: LastShore-Overpass
       - uses: actions/download-artifact@v7
         with:
           name: LastShore-PC
@@ -86,5 +86,5 @@ jobs:
           sha256sum -c LastShore.apk.sha256 LastShore-Web.zip.sha256 LastShore-Windows-x64.zip.sha256
           gh release create "android-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" LastShore.apk LastShore.apk.sha256 LastShore-Web.zip LastShore-Web.zip.sha256 LastShore-Windows-x64.zip LastShore-Windows-x64.zip.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Last Shore Heritage #$GITHUB_RUN_NUMBER" \
-            --notes "Last Shore Heritage 11.0.0 for Android 8+ and Windows x64. On Windows extract the whole ZIP and open LastShore.exe. Use F11 for fullscreen, Shift to sprint and right click or E to scope. Android adds a one-tap sprint lock. One main map for exploration and combat. Heritage revises twelve landmark exteriors and the two flyovers from photo references. Select a landing with the pin or use Travel on the Free Roam map. Visit the college courtyard, climb Manimedai, walk through the CSI church and see moving traffic on both levels in Marthandam. Buildings and distances are approximate. Protocol 10 is unchanged. Android installs alongside Townscape with separate saves and a temporary test key. The portable preview has no custom publisher signature."
+            --title "Last Shore Overpass #$GITHUB_RUN_NUMBER" \
+            --notes "Last Shore Overpass 12.0.0 for Android 8+ and Windows x64. On Windows extract the whole ZIP and open LastShore.exe. Use F11 for fullscreen, Shift to sprint and right click or E to scope. Marthandam now spans 156 game metres, with a 67-metre Market Road approach. Parvathipuram spans 58 game metres. Select either location in Free Roam and open the map for Aerial view. Use Overpass or the updated browser game on all devices for online matches. Android installs alongside Heritage with separate saves and a temporary test key. The portable preview has no custom publisher signature."

@@ -1,3 +1,4 @@
+import { junction, span, spur, bend } from './interchange.js'
 import { plazas } from './plazas.js'
 import { climbs, roads, trunk, stations, mountain } from './roads.js'
 import { roadDist, hillEdges } from './island.js'
@@ -116,8 +117,9 @@ export function* hillRoads(at, grid) {
         b = points[i]
       // The interchange has its own surface and both protected service lanes.
       if (
-        (Math.abs(a.x + 287) < 61 && Math.abs(a.z + 111) < 10.3) ||
-        (Math.abs(a.x + 287) < 10 && a.z > -111 && a.z < -57) ||
+        (Math.abs(a.x - junction.x) < span - 1 &&
+          Math.abs(a.z - junction.z - bend(a.x - junction.x)) < 10.3) ||
+        (Math.abs(a.x - junction.x) < 10 && a.z > junction.z && a.z < junction.z + spur - 1) ||
         (Math.abs(a.z + 163) < 3.4 && Math.abs(a.x + 175) < 56) ||
         (a.x >= -63 && a.x < -19 && a.z > 24 && a.z < 58) ||
         (Math.abs(a.x) < 6 && a.z > 342) ||

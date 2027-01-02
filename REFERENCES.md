@@ -1,4 +1,4 @@
-# Heritage map references
+# Overpass map references
 
 The links below identify the visual references for this edition. The player also supplied photographs of the junctions, campus, church and clock tower. The models were built with original geometry and existing game materials. No map tiles, third-party photographs, game assets or online imagery are streamed into the game.
 
@@ -18,7 +18,7 @@ Use the landing pin to select a town or building. Distances, gradients, window c
 | [Anand Cinemas](https://www.mappls.com/4rk4kt) | The curved white and red street elevation and box office reference a local theatre photograph. The exact present-day appearance is uncertain. |
 | [Thuckalay bus stand](https://www.mappls.com/place-thuckalay%2Bbus%2Bstand-brammapuram%2Bsouth-padmanabhapuram-tamil%2Bnadu-629175-2L72Q7%40zdata%3DOC4yNDI4NTYwMDAwMDAxKzc3LjMxODM2NCsxNysyTDcyUTcrK25yed) | Covered bays with a strip of advertising panels. The shop names and sources are in the [map notes](README.md). Bay numbering is fictional. |
 | [Marthandam bus stand](https://mindtrip.ai/attraction/marthandam-tamil-nadu/marthandam-bus-stand/at-YbcEI5sz) | A low terminal with green fascia, marked stands and open bays. |
-| [Marthandam flyover](https://www.pragaticonsultants.org/s-projects-side-by-side-2) | The engineering description informed the steel piers and caps, girders and concrete deck. The reported 2,808 m length and 20–50 m spans are real-world figures. The playable main span uses 124 game metres with a separate fork. Pier numbers are game identifiers. |
+| [Marthandam flyover](https://www.pragaticonsultants.org/s-projects-side-by-side-2) | The engineering description informed the steel piers and caps, girders and concrete deck. The reported 2,808 m length and 20–50 m spans are real-world figures. The playable deck spans 156 game metres east to west. Its fork extends 67 game metres south of the junction. Pier numbers are game identifiers. |
 | [Parvathipuram flyover](https://www.kanyakumarians.com/parvathipuram-flyover-bridge-nagercoil) | Two blue shelters and light-coloured cross beams reference local street-level views. The ramps, deck and stops use compressed distances. |
 
 ## Checking the build
